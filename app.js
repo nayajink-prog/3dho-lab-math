@@ -39,18 +39,33 @@ const md = s => { const [, m, d] = s.split('-'); return `${+m}월 ${+d}일`; };
 
 /* ===== 음성 ===== */
 let VOICE = null;
-function pickVoice() { try { const vs = speechSynthesis.getVoices(); VOICE = vs.find(v => /ko[-_]KR/i.test(v.lang) && /google|yuna|heami|sunhi/i.test(v.name)) || vs.find(v => /^ko/i.test(v.lang)) || null; } catch (e) { } }
+// 기기 음성: 자연스러운 음성(Natural·Online·Google) 우선, 설정에서 고른 것이 있으면 그것
+function pickVoice() { try { const vs = speechSynthesis.getVoices().filter(v => /^ko/i.test(v.lang)); VOICE = vs.find(v => v.name === S.set.voice) || vs.find(v => /natural|online|neural/i.test(v.name)) || vs.find(v => /google/i.test(v.name)) || vs.find(v => /yuna|sunhi|heami/i.test(v.name)) || vs[0] || null; } catch (e) { } }
 if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-function speak(t, force) {
+// 미리 녹음한 성우 음성(voice/<키>.mp3): 고정 문장은 녹음 파일, 숫자가 바뀌는 문제 글은 기기 음성
+let VMAP = null;
+fetch('voice/index.json').then(r => r.ok ? r.json() : null).then(j => { VMAP = j; }).catch(() => { });
+const vkey = t => G.hash(t.replace(/\s+/g, ' ').trim()).toString(36);
+function tts(txt, force) {
   if (!('speechSynthesis' in window)) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.lang = 'ko-KR'; if (VOICE) u.voice = VOICE; u.rate = S.set.rate || 0.9; speechSynthesis.speak(u); } catch (e) { }
+}
+function speak(t, force) {
   if (!S.set.tts && !force) return;
-  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(G.speech(t)); u.lang = 'ko-KR'; if (VOICE) u.voice = VOICE; u.rate = S.set.rate || 0.9; speechSynthesis.speak(u); } catch (e) { }
+  const txt = G.speech(t), k = vkey(txt);
+  hush();
+  if (VMAP && VMAP[k]) { const a = AUD = new Audio('voice/' + k + '.mp3'); a.playbackRate = (S.set.rate || 0.9) < 0.95 ? 0.92 : 1; a.play().catch(() => { if (AUD === a) { AUD = null; tts(txt, force); } }); return; }
+  tts(txt, force);
 }
 const hush = () => { try { speechSynthesis.cancel(); } catch (e) { } if (AUD) { AUD.pause(); AUD = null; } };
 let AUD = null;
 function playOr(src, text, force) { hush(); if (!S.set.tts && !force) return; AUD = new Audio(src); AUD.play().catch(() => { AUD = null; speak(text, force); }); }
 
 /* ===== 공통 ===== */
+/* 누를 곳 강조: 지금 눌러야 할 것 하나만 반짝 */
+function nudge(...els) { document.querySelectorAll('.nudge').forEach(x => x.classList.remove('nudge')); els.flat().forEach(e => { if (e) { e.classList.remove('nudge'); void e.offsetWidth; e.classList.add('nudge'); } }); }
+function shake(e) { if (!e) return; e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); }
+function pop(e) { if (!e) return; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
 function toast(m) { const t = $('#toast'); t.innerHTML = H(m); t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 2600); }
 function sheet(html) { $('#sheetIn').innerHTML = html + `<div class="row" style="margin-top:14px"><button class="ghost" id="shClose">닫기</button></div>`; $('#sheet').classList.add('on'); $('#shClose').onclick = closeSheet; bindWords($('#sheetIn')); }
 function closeSheet() { $('#sheet').classList.remove('on'); }
@@ -167,9 +182,14 @@ function routeRun() {
   if (pr.inp === 'choice') app.querySelectorAll('.choices button').forEach(b => b.onclick = () => { st.sel = +b.dataset.c; app.querySelectorAll('.choices button').forEach(x => x.classList.toggle('sel', x === b)); });
   const firstInput = app.querySelector('#inp input'); if (firstInput) setTimeout(() => firstInput.focus({ preventScroll: true }), 50);
   app.querySelectorAll('#inp input').forEach(x => x.addEventListener('keydown', e => { if (e.key === 'Enter') $('#bOk').click(); }));
+  // 빈 칸 → 확인 버튼 순서로 강조
+  const guide = () => { if (st.done) return; const ins = [...app.querySelectorAll('#inp input')]; const need = ins.filter(x => x.name !== 'w' && !x.value.trim()); if (pr.inp === 'choice') nudge(st.sel == null ? null : $('#bOk')); else nudge(need.length ? null : $('#bOk')); };
+  app.querySelectorAll('#inp input').forEach(x => { x.addEventListener('input', () => { x.classList.toggle('filled', !!x.value.trim()); pop(x); guide(); }); });
+  if (pr.inp === 'choice') app.querySelectorAll('.choices button').forEach(b => b.addEventListener('click', () => { pop(b); guide(); }));
   function showPlayer(all) {
     const el = $('#pl'); el.className = 'player';
-    player(el, pr.steps, { endLabel: '그림 다 봤어요 ✓', onEnd: () => { el.innerHTML = ''; el.className = ''; }, startLast: all });
+    player(el, pr.steps, { endLabel: '그림 다 봤어요 ✓', onEnd: () => { el.innerHTML = ''; el.className = ''; if (st.done) nudge($('#bNext')); else { guide(); const f = app.querySelector('#inp input'); if (f) f.focus({ preventScroll: true }); } }, startLast: all });
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
   function readVal() {
     if (pr.inp === 'choice') return { c: st.sel };
@@ -178,13 +198,14 @@ function routeRun() {
   $('#bOk').onclick = () => {
     if (st.done) return;
     const v = readVal();
-    if (pr.inp === 'choice' && v.c == null) return toast('하나를 골라 주세요');
+    if (pr.inp === 'choice' && v.c == null) { shake($('#inp')); return toast('하나를 골라 주세요'); }
     const r = G.check(pr, v);
-    if (r.empty) return toast('답 칸을 채워 주세요');
+    if (r.empty) { const e = [...app.querySelectorAll('#inp input')].find(x => x.name !== 'w' && !x.value.trim()); shake(e || $('#inp')); if (e) e.focus(); return toast('답 칸을 채워 주세요'); }
     if (r.form) { fb.innerHTML = `<div class="fb tip">${H(r.form)}</div>`; bindWords(fb); speak(r.form); st.hint = true; return; }
     st.tries++;
     if (r.ok) return done(true, r.note);
     if (noHelp) return done(false);
+    shake($('#inp')); nudge(null);
     if (st.tries === 1) { st.hint = true; fb.innerHTML = `<div class="fb no">아쉬워요! 💡 힌트: ${H(pr.hint1)}</div>`; bindWords(fb); speak('힌트. ' + pr.hint1); }
     else if (st.tries === 2) { fb.innerHTML = `<div class="fb no">괜찮아요, 그림으로 같이 볼까요? 👇</div>`; showPlayer(); }
     else { fb.innerHTML = `<div class="fb no">조금 어려웠죠? 풀이를 같이 봐요.</div>`; acts.innerHTML = `<button class="primary" id="bSol">풀이 보기</button>`; $('#bSol').onclick = () => { st.sol = true; showPlayer(); done(false); }; }
@@ -199,6 +220,7 @@ function routeRun() {
     const nextBtn = `<button class="primary" id="bNext">${RUN.i + 1 >= RUN.items.length ? '결과 보기 ▶' : '다음 문제 ▶'}</button>`;
     acts.innerHTML = (!ok && !noHelp && !it.extra ? `<button class="ghost" id="bSim">비슷한 문제 풀기</button>` : '') + nextBtn;
     $('#bNext').onclick = () => { RUN.i++; routeRun(); };
+    nudge($('#bNext')); if (ok) pop(fb.firstElementChild);
     const sim = $('#bSim'); if (sim) sim.onclick = () => { RUN.items.splice(RUN.i + 1, 0, { u: it.u, lv: it.lv, seed: (it.seed ^ 0x9e3779b9) >>> 0, extra: true }); RUN.i++; routeRun(); };
   }
 }
@@ -223,6 +245,7 @@ function player(el, steps, o = {}) {
     el.querySelector('[data-a=prev]').onclick = () => { k--; draw(); };
     el.querySelector('[data-a=next]').onclick = () => { if (k < steps.length - 1) { k++; draw(); } else if (o.onEnd) { hush(); o.onEnd(); } };
     el.querySelector('[data-a=spk]').onclick = () => speak(steps[k].say, true);
+    nudge(el.querySelector('[data-a=next]'));
   }
   draw();
 }
@@ -343,7 +366,10 @@ function vHome() {
   const u = curUnit(p), rv = dueReviews(p), set = todaySet(p);
   const wrongDue = p.wrong.filter(w => w.due <= today()).length;
   let main = p.tour ? '' : `<div class="card hl"><h2>📘 처음이면 사용법부터!</h2><p>${cname()}랑 직접 눌러 보면서 3분 만에 배워요.</p><button class="primary" data-go="tour" style="width:100%">사용법 보기</button></div>`;
-  if (!p.diag) main = `<div class="card hl"><h2>🔍 10분 진단</h2><p>어디부터 시작하면 좋을지 찾아볼게요. 시험이 아니라 출발점 찾기예요. 힌트 없이 12문제!</p><button class="primary" id="bDiag" style="width:100%">진단 시작</button></div>`;
+  // 시작 순서: ① 진단 → ② 첫 단원 그림 설명·미리보기 → ③ 매일 오늘의 문제
+  const stage = !p.diag ? 0 : (u && p.units[u.id].st === 'open' && !Object.values(p.units).some(x => x.st === 'learn' || (x.badge && !x.viaDiag))) ? 1 : 2;
+  if (stage < 2) main += `<div class="card"><h2>📅 「오늘의 문제」는 여기서 열려요</h2><ol class="road">${['🔍 10분 진단으로 출발점 찾기', '🖼️ 첫 단원 그림 설명 보고 미리보기 5문제', '📅 다음부터 매일 「오늘의 문제」 + 연습지 출력'].map((t, i) => `<li class="${i < stage ? 'done' : i === stage ? 'now' : ''}">${i < stage ? '✅ ' : ''}${t}${i === stage ? ' <b>← 지금 여기</b>' : ''}</li>`).join('')}</ol></div>`;
+  if (!p.diag) main = `<div class="card hl"><h2>🔍 10분 진단</h2><p>어디부터 시작하면 좋을지 찾아볼게요. 시험이 아니라 출발점 찾기예요. 힌트 없이 12문제!</p><button class="primary" id="bDiag" style="width:100%">진단 시작</button></div>` + main;
   else {
     rv.forEach(x => { main += `<div class="card hl"><h2>🔁 3일 뒤 복습 · ${x.title}</h2><p>5문제 중 4개 맞히면 🏅 배지!</p><button class="primary" data-rv="${x.id}" style="width:100%">복습 도전</button></div>`; });
     if (u && p.units[u.id].st === 'open') main += `<div class="card hl"><h2>${u.icon} 새 단원 · ${u.no}. ${u.title}</h2><p>${H(u.intro)}</p><button class="primary" id="bLesson" style="width:100%">그림 설명 보고 시작하기</button></div>`;
@@ -369,6 +395,7 @@ function vHome() {
     <button class="tile" data-go="settings"><span class="ic">⚙️</span>설정</button>
   </div>`;
   wire();
+  nudge(app.querySelector('.card.hl .primary'));
   const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
   on('#bDiag', () => startRun('diag', null, itemsFor(p, 'diag')));
   on('#bLesson', () => go('lesson/' + u.id));
@@ -440,10 +467,12 @@ function vTour(i) {
   <div class="row">${i ? `<button class="ghost" id="tPrev">◀ 이전</button>` : `<button class="ghost" id="tSkip">건너뛰기</button>`}<button class="primary" id="tNext" ${s.need ? 'disabled' : ''}>${i < TOUR.length - 1 ? (s.need ? '해 보면 열려요' : '다음 ▶') : (p && !p.diag ? '진단하러 가기 ▶' : '홈으로 ▶')}</button></div>`;
   wire();
   const el = $('#tDemo'), nx = $('#tNext'), fb = el.querySelector('[data-fb]');
-  const pass = msg => { if (fb) { fb.innerHTML = `<div class="fb ok" style="margin-top:10px">${H(msg)}</div>`; bindWords(fb); } nx.disabled = false; nx.textContent = '다음 ▶'; speak(msg); };
+  const pass = msg => { if (fb) { fb.innerHTML = `<div class="fb ok" style="margin-top:10px">${H(msg)}</div>`; bindWords(fb); pop(fb.firstElementChild); } nx.disabled = false; nx.textContent = '다음 ▶'; speak(msg); nudge(nx); };
   speak(s.say);
+  // 해 볼 곳 강조: 체크 버튼·낱말·두 도움 버튼, 없으면 다음 버튼
+  nudge(s.need ? [...el.querySelectorAll('[data-try],.w,[data-easy],[data-pic],input')].filter(x => x.tagName !== 'INPUT' || !x.value).slice(0, 3) : nx);
   if (s.check) {
-    el.querySelector('[data-try]').onclick = () => { if (s.check(el)) pass(s.ok); else { fb.innerHTML = `<div class="fb tip" style="margin-top:10px">${H(s.no)}</div>`; speak(s.no); } };
+    el.querySelector('[data-try]').onclick = () => { if (s.check(el)) pass(s.ok); else { fb.innerHTML = `<div class="fb tip" style="margin-top:10px">${H(s.no)}</div>`; speak(s.no); shake(el.querySelector('[data-try]')); } };
   }
   if (s.word) el.querySelectorAll('.w').forEach(w => w.addEventListener('click', () => setTimeout(() => pass(s.ok), 50)));
   if (el.querySelector('[data-easy]')) {
@@ -501,6 +530,8 @@ function vSettings() {
   <div class="row" style="margin-top:10px"><button class="ghost" id="sSwitch">다른 사람으로 바꾸기</button></div></div>
   <div class="card"><h2>읽어주기</h2><div class="switch"><span>소리 내어 읽기</span><button class="ghost sm" id="sTts">${S.set.tts ? '켜짐 🔊' : '꺼짐 🔇'}</button></div>
   <div class="switch"><span>읽는 속도</span><span class="row" style="flex:none;gap:6px"><button class="ghost sm ${S.set.rate < 0.95 ? 'primary' : ''}" data-r="0.85">천천히</button><button class="ghost sm ${S.set.rate >= 0.95 ? 'primary' : ''}" data-r="1">보통</button></span></div>
+  <label class="f">기기 목소리 (문제 읽기용)</label><select id="sVoice">${(('speechSynthesis' in window) ? speechSynthesis.getVoices().filter(v => /^ko/i.test(v.lang)) : []).map(v => `<option ${VOICE && v.name === VOICE.name ? 'selected' : ''}>${v.name}</option>`).join('') || '<option>이 기기에는 한국어 목소리가 없어요</option>'}</select>
+  <p class="sub">사용법·아빠의 마음·낱말 설명은 성우 녹음으로 나와요. 숫자가 바뀌는 문제 글만 기기 목소리로 읽어요. 이름에 "Natural"이나 "Online"이 붙은 목소리가 가장 자연스러워요.</p>
   <button class="ghost sm" id="sTest" style="margin-top:10px">🔊 들어 보기</button></div>
   <div class="card"><h2>아빠 기록 시트 (구글)</h2><p class="sub">아빠가 알려 준 주소와 비밀 코드를 한 번만 넣어요.</p>
   <label class="f">시트 연결 주소</label><input type="url" id="sUrl" value="${S.set.url}" placeholder="https://script.google.com/macros/s/.../exec">
@@ -511,7 +542,8 @@ function vSettings() {
   wire();
   $('#sTts').onclick = () => { S.set.tts = !S.set.tts; save(); vSettings(); };
   app.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { S.set.rate = +b.dataset.r; save(); vSettings(); });
-  $('#sTest').onclick = () => speak('분모가 다른 분수는 먼저 통분해요. 2분의 1은 6분의 3이에요.', true);
+  $('#sTest').onclick = () => tts('분모가 다른 분수는 먼저 통분해요. 2분의 1은 6분의 3이에요.', true);
+  const sv = $('#sVoice'); if (sv) sv.onchange = () => { S.set.voice = sv.value; save(); pickVoice(); tts('이 목소리로 문제를 읽어 줄게요. 2분의 1 더하기 3분의 1은 얼마일까요?', true); };
   $('#sSwitch').onclick = () => { S.cur = null; save(); go('start'); };
   const keep = () => { p.nick = $('#sNick').value.trim() || p.nick; p.char = $('#sChar').value.trim() || p.char; S.set.url = $('#sUrl').value.trim(); S.set.key = $('#sKey').value.trim(); save(); };
   $('#sSave').onclick = () => { keep(); toast('저장했어요'); go('home'); };

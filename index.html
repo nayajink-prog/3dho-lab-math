@@ -60,7 +60,23 @@ button{font:inherit;cursor:pointer}
 .easy{background:var(--bg);border:1.5px solid var(--acc);border-radius:12px;padding:12px;margin:0 0 12px;font-size:1.02rem}
 .ans{display:flex;align-items:center;justify-content:center;gap:10px;margin:8px 0 14px;flex-wrap:wrap}
 .ans input{width:78px;height:56px;font-weight:800;font-size:1.5rem;font-family:inherit;text-align:center;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
-.ans input:focus{outline:none;border-color:var(--acc)}
+.ans input{transition:transform .15s,border-color .15s,box-shadow .15s}
+.ans input:focus{outline:none;border-color:var(--acc);transform:scale(1.08);box-shadow:0 0 0 5px color-mix(in srgb,var(--acc) 25%,transparent)}
+.ans input.filled{border-color:var(--ok)}
+.choices button{transition:transform .15s,border-color .15s,background .15s}
+.choices button.sel{background:color-mix(in srgb,var(--acc) 12%,var(--bg));box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 20%,transparent)}
+button:active{transform:scale(.96)}
+@keyframes nudgeK{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--a) 70%,transparent);transform:scale(1)}50%{box-shadow:0 0 0 9px color-mix(in srgb,var(--a) 0%,transparent);transform:scale(1.045)}}
+.nudge{animation:nudgeK 1.3s ease-in-out infinite;position:relative;z-index:1}
+@keyframes popK{0%{transform:scale(1)}40%{transform:scale(1.14)}100%{transform:scale(1)}}
+.pop{animation:popK .28s ease-out}
+@keyframes shakeK{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
+.shake{animation:shakeK .4s ease-in-out}
+.road{margin:6px 0 0;padding-left:0;list-style:none}
+.road li{padding:9px 12px;border-radius:12px;margin:6px 0;border:1.5px dashed var(--line);color:var(--sub);font-weight:700}
+.road li.done{border-style:solid;color:var(--ok)}
+.road li.now{border:2px solid var(--a);color:var(--ink);background:color-mix(in srgb,var(--a) 10%,transparent)}
+@media (prefers-reduced-motion:reduce){.nudge,.pop,.shake{animation:none}.nudge{outline:3px solid var(--a);outline-offset:2px}.ans input:focus{transform:none}}
 .ans .stack{display:flex;flex-direction:column;align-items:center;gap:6px}
 .ans .stack hr{width:86px;border:0;border-top:3px solid var(--ink);margin:0}
 .ans .whole input{width:64px}
@@ -108,7 +124,7 @@ canvas{width:100%;aspect-ratio:4/3;background:#fff;border-radius:12px;border:1.5
 .pens{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
 .pens button{width:38px;height:38px;border-radius:50%;border:3px solid var(--line)}
 .pens button.on{border-color:var(--acc)}
-input[type=text],input[type=url],input[type=password]{width:100%;font:inherit;padding:11px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+select,input[type=text],input[type=url],input[type=password]{width:100%;font:inherit;padding:11px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
 label.f{display:block;font-weight:700;margin:12px 0 6px}
 .switch{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:700;z-index:30;display:none;max-width:90vw}

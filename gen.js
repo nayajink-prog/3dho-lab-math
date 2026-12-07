@@ -35,8 +35,9 @@ const G = (() => {
       .replace(/\{(\d+)\/(\d+)\}/g, (_, n, d) => `${d}분의 ${n}`)
       .replace(/\[\[([^\]]+)\]\]/g, '$1')
       .replace(/<[^>]+>/g, ' ')
+      .replace(/\s*→\s*/g, ', ').replace(/[「」📖]/gu, '')
       .replace(/[🎉🍫🍕🍞✨👍💡🔍✂️➕➖🟰]/gu, '')
-      .replace(/×/g, ' 곱하기 ').replace(/÷/g, ' 나누기 ').replace(/=/g, ' 는 ').replace(/\+/g, ' 더하기 ').replace(/−/g, ' 빼기 ')
+      .replace(/×/g, ' 곱하기 ').replace(/÷/g, ' 나누기 ').replace(/(\S)\s*=\s*/g, (_, c) => c + (/[0-9]/.test(c) ? (BAT.includes(c) ? '은 ' : '는 ') : /[가-힣]/.test(c) && (c.charCodeAt(0) - 0xAC00) % 28 ? '은 ' : '는 ')).replace(/\+/g, ' 더하기 ').replace(/−/g, ' 빼기 ')
       .replace(/\s+/g, ' ').trim();
   }
 
