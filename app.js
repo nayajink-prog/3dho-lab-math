@@ -45,6 +45,9 @@ if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged 
 // 미리 녹음한 성우 음성(voice/<키>.mp3): 고정 문장은 녹음 파일, 숫자가 바뀌는 문제 글은 기기 음성
 let VMAP = null;
 fetch('voice/index.json').then(r => r.ok ? r.json() : null).then(j => { VMAP = j; }).catch(() => { });
+// 문제 읽기(문제 글·쉬운 말·힌트·그림 풀이) 성우 녹음: voice_tools/make_qvoice.mjs가 진도 순서로 채워 간다. 없는 문장은 기기 음성.
+let QMAP = null;
+fetch('voiceq/index.json').then(r => r.ok ? r.json() : null).then(j => { QMAP = j; }).catch(() => { });
 const vkey = t => G.hash(t.replace(/\s+/g, ' ').trim()).toString(36);
 function tts(txt, force) {
   if (!('speechSynthesis' in window)) return;
@@ -54,7 +57,8 @@ function speak(t, force) {
   if (!S.set.tts && !force) return;
   const txt = G.speech(t), k = vkey(txt);
   hush();
-  if (VMAP && VMAP[k]) { const a = AUD = new Audio('voice/' + k + '.mp3'); a.playbackRate = (S.set.rate || 0.9) < 0.95 ? 0.92 : 1; a.play().catch(() => { if (AUD === a) { AUD = null; tts(txt, force); } }); return; }
+  const dir = VMAP && VMAP[k] ? 'voice/' : QMAP && QMAP[k] ? 'voiceq/' : '';
+  if (dir) { const a = AUD = new Audio(dir + k + '.mp3'); a.playbackRate = (S.set.rate || 0.9) < 0.95 ? 0.92 : 1; a.play().catch(() => { if (AUD === a) { AUD = null; tts(txt, force); } }); return; }
   tts(txt, force);
 }
 const hush = () => { try { speechSynthesis.cancel(); } catch (e) { } if (AUD) { AUD.pause(); AUD = null; } };
