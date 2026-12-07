@@ -92,10 +92,11 @@ function go(r) { hush(); location.hash = r; }
 window.addEventListener('hashchange', route);
 
 /* ===== 캐릭터 (동글 빵) ===== */
+// 캐릭터: ChatGPT 표정 시트(캐릭터차_시트_원본.webp)를 voice_tools/slice_sheet.py로 6칸 자른 것
+const CHAR_IMG = { smile: 'char/hi.png', hi: 'char/hi.png', wow: 'char/yay.png', yay: 'char/yay.png', think: 'char/think.png', cheer: 'char/cheer.png', oops: 'char/oops.png', explain: 'char/explain.png' };
+const fbc = (cls, mood, html) => `<div class="fb ${cls} withc">${charSvg(mood, 52)}<div>${html}</div></div>`;
 function charSvg(mood = 'smile', size = 74) {
-  const eyes = mood === 'wow' ? `<circle cx="38" cy="58" r="4.5" fill="#3b2a1a"/><circle cx="62" cy="58" r="4.5" fill="#3b2a1a"/>` : `<path d="M33 59q5-6 10 0M57 59q5-6 10 0" stroke="#3b2a1a" stroke-width="3.2" fill="none" stroke-linecap="round"/>`;
-  const mouth = mood === 'wow' ? `<ellipse cx="50" cy="70" rx="4" ry="5" fill="#a3443a"/>` : `<path d="M45 68q5 5 10 0" stroke="#3b2a1a" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
-  return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true"><path d="M50 14c3-8 12-10 16-6-6 1-10 5-12 10z" fill="#5fae5b"/><path d="M50 18c-2-6-9-8-12-5 5 1 8 4 9 8z" fill="#7cc576"/><ellipse cx="50" cy="60" rx="38" ry="31" fill="#f4d29c" stroke="#8a5a2b" stroke-width="3"/><path d="M20 48q30-22 60 0" fill="none" stroke="#d99a4e" stroke-width="5" stroke-linecap="round"/>${eyes}<ellipse cx="29" cy="67" rx="6" ry="3.6" fill="#f2a1a1" opacity=".8"/><ellipse cx="71" cy="67" rx="6" ry="3.6" fill="#f2a1a1" opacity=".8"/>${mouth}<ellipse cx="17" cy="72" rx="6" ry="5" fill="#f4d29c" stroke="#8a5a2b" stroke-width="2.5"/><ellipse cx="83" cy="72" rx="6" ry="5" fill="#f4d29c" stroke="#8a5a2b" stroke-width="2.5"/></svg>`;
+  return `<img class="chr chr-${mood}" src="${CHAR_IMG[mood] || CHAR_IMG.smile}" width="${size}" height="${size}" alt="" draggable="false">`;
 }
 const cname = () => (P() && P().char) || '빵빵이';
 
@@ -206,16 +207,16 @@ function routeRun() {
     if (r.ok) return done(true, r.note);
     if (noHelp) return done(false);
     shake($('#inp')); nudge(null);
-    if (st.tries === 1) { st.hint = true; fb.innerHTML = `<div class="fb no">아쉬워요! 💡 힌트: ${H(pr.hint1)}</div>`; bindWords(fb); speak('힌트. ' + pr.hint1); }
-    else if (st.tries === 2) { fb.innerHTML = `<div class="fb no">괜찮아요, 그림으로 같이 볼까요? 👇</div>`; showPlayer(); }
-    else { fb.innerHTML = `<div class="fb no">조금 어려웠죠? 풀이를 같이 봐요.</div>`; acts.innerHTML = `<button class="primary" id="bSol">풀이 보기</button>`; $('#bSol').onclick = () => { st.sol = true; showPlayer(); done(false); }; }
+    if (st.tries === 1) { st.hint = true; fb.innerHTML = fbc('no', 'think', `아쉬워요! 💡 힌트: ${H(pr.hint1)}`); bindWords(fb); speak('힌트. ' + pr.hint1); }
+    else if (st.tries === 2) { fb.innerHTML = fbc('no', 'explain', '괜찮아요, 그림으로 같이 볼까요? 👇'); showPlayer(); }
+    else { fb.innerHTML = fbc('no', 'oops', '조금 어려웠죠? 풀이를 같이 봐요.'); acts.innerHTML = `<button class="primary" id="bSol">풀이 보기</button>`; $('#bSol').onclick = () => { st.sol = true; showPlayer(); done(false); }; }
   };
   function done(ok, note) {
     st.done = true;
     const sc = ok && !st.sol ? (st.hint ? 0.5 : 1) : 0;
     RUN.res[RUN.i] = { u: it.u, lv: it.lv, wi: it.wi, extra: !!it.extra, sc, hint: st.hint, secs: Math.round((Date.now() - st.t) / 1000), q: G.speech(pr.q) };
-    if (ok) { const msg = sc === 1 ? pick(['정답! 최고예요 🎉', '맞았어요! 👍', '와, 정확해요 ✨']) : '정답! 힌트를 보고 해냈어요 👍'; fb.innerHTML = `<div class="fb ok">${msg}${note ? '<br><span style="font-weight:600">' + H(note) + '</span>' : ''}</div>`; bindWords(fb); speak(msg.replace(/[🎉👍✨]/g, '') + (note ? ' ' + note : '')); }
-    else if (noHelp) { fb.innerHTML = `<div class="fb tip">진단은 맞고 틀리고보다 "어디부터 할지" 찾는 거예요. 다음으로 가요!</div>`; }
+    if (ok) { const msg = sc === 1 ? pick(['정답! 최고예요 🎉', '맞았어요! 👍', '와, 정확해요 ✨']) : '정답! 힌트를 보고 해냈어요 👍'; fb.innerHTML = fbc('ok', 'yay', `${msg}${note ? '<br><span style="font-weight:600">' + H(note) + '</span>' : ''}`); bindWords(fb); speak(msg.replace(/[🎉👍✨]/g, '') + (note ? ' ' + note : '')); }
+    else if (noHelp) { fb.innerHTML = fbc('tip', 'cheer', '진단은 맞고 틀리고보다 "어디부터 할지" 찾는 거예요. 다음으로 가요!'); }
     else { fb.innerHTML += `<div class="fb tip">정답: ${H(pr.ansT)}</div>`; }
     const nextBtn = `<button class="primary" id="bNext">${RUN.i + 1 >= RUN.items.length ? '결과 보기 ▶' : '다음 문제 ▶'}</button>`;
     acts.innerHTML = (!ok && !noHelp && !it.extra ? `<button class="ghost" id="bSim">비슷한 문제 풀기</button>` : '') + nextBtn;
@@ -295,7 +296,7 @@ function finishRun() {
   const row = { date: d, nick: p.nick, kind: KIND[r.kind], unit: r.u ? U(r.u).title : '전체', label: r.label, correct: full, half, total, score, hints, mins: Math.round(secs / 60 * 10) / 10, words: [...r.words].join(','), note: title.replace(/[^\p{L}\p{N}\s!]/gu, '').trim() };
   sendRow(row);
   RUN.summary = row;
-  app.innerHTML = head('home') + `<div class="card hl" style="text-align:center">${charSvg(badge || full === total ? 'wow' : 'smile', 96)}<h1>${title}</h1>${badge ? `<div class="badge">🏅</div><p><b>${U(badge).title}</b></p>` : ''}<p>${msg}</p>
+  app.innerHTML = head('home') + `<div class="card hl" style="text-align:center">${charSvg(badge || full === total ? 'yay' : 'cheer', 110)}<h1>${title}</h1>${badge ? `<div class="badge">🏅</div><p><b>${U(badge).title}</b></p>` : ''}<p>${msg}</p>
     <div class="stat"><div><b>${full}</b>혼자 맞힘</div><div><b>${half}</b>힌트로 맞힘</div><div><b>${total - full - half}</b>다시 볼 문제</div></div>${extra}</div>
     ${badge ? `<div class="card"><h2>✏️ 내가 선생님</h2><p>${cname()}에게 「${U(badge).title}」을 그림으로 설명해 줄래요?</p><button class="primary" id="bTeach" style="width:100%">그림 그리러 가기</button></div>` : ''}
     <div class="row"><button class="ghost" id="bDad">📨 아빠에게 보내기</button><button class="primary" data-go="home">홈으로</button></div>`;
@@ -462,17 +463,17 @@ const TOUR = [
 function vTour(i) {
   const s = TOUR[i], p = P();
   app.innerHTML = head('home') + `<div class="prog">${TOUR.map((_, k) => `<i class="${k < i ? 'ok' : k === i ? 'cur' : ''}"></i>`).join('')}</div>
-  <div class="hello" style="margin-bottom:12px">${charSvg(i === TOUR.length - 1 ? 'wow' : 'smile', 64)}<div class="bubble">${H(s.say)}</div></div>
+  <div class="hello" style="margin-bottom:12px">${charSvg(i === TOUR.length - 1 ? 'yay' : i ? 'explain' : 'hi', 72)}<div class="bubble">${H(s.say)}</div></div>
   <div class="card hl" id="tDemo"><h2>${s.t}</h2>${s.demo()}</div>
   <div class="row">${i ? `<button class="ghost" id="tPrev">◀ 이전</button>` : `<button class="ghost" id="tSkip">건너뛰기</button>`}<button class="primary" id="tNext" ${s.need ? 'disabled' : ''}>${i < TOUR.length - 1 ? (s.need ? '해 보면 열려요' : '다음 ▶') : (p && !p.diag ? '진단하러 가기 ▶' : '홈으로 ▶')}</button></div>`;
   wire();
   const el = $('#tDemo'), nx = $('#tNext'), fb = el.querySelector('[data-fb]');
-  const pass = msg => { if (fb) { fb.innerHTML = `<div class="fb ok" style="margin-top:10px">${H(msg)}</div>`; bindWords(fb); pop(fb.firstElementChild); } nx.disabled = false; nx.textContent = '다음 ▶'; speak(msg); nudge(nx); };
+  const pass = msg => { if (fb) { fb.innerHTML = `<div class="fb ok" style="margin-top:10px">${H(msg)}</div>`; bindWords(fb); pop(fb.firstElementChild); } nx.disabled = false; nx.textContent = '다음 ▶'; speak(msg); nudge(nx); const c = app.querySelector('.hello .chr'); if (c) c.outerHTML = charSvg('yay', 72); };
   speak(s.say);
   // 해 볼 곳 강조: 체크 버튼·낱말·두 도움 버튼, 없으면 다음 버튼
   nudge(s.need ? [...el.querySelectorAll('[data-try],.w,[data-easy],[data-pic],input')].filter(x => x.tagName !== 'INPUT' || !x.value).slice(0, 3) : nx);
   if (s.check) {
-    el.querySelector('[data-try]').onclick = () => { if (s.check(el)) pass(s.ok); else { fb.innerHTML = `<div class="fb tip" style="margin-top:10px">${H(s.no)}</div>`; speak(s.no); shake(el.querySelector('[data-try]')); } };
+    el.querySelector('[data-try]').onclick = () => { if (s.check(el)) pass(s.ok); else { fb.innerHTML = `<div class="fb tip" style="margin-top:10px">${H(s.no)}</div>`; speak(s.no); shake(el.querySelector('[data-try]')); const c = app.querySelector('.hello .chr'); if (c) c.outerHTML = charSvg('think', 72); } };
   }
   if (s.word) el.querySelectorAll('.w').forEach(w => w.addEventListener('click', () => setTimeout(() => pass(s.ok), 50)));
   if (el.querySelector('[data-easy]')) {

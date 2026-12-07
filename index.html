@@ -72,11 +72,16 @@ button:active{transform:scale(.96)}
 .pop{animation:popK .28s ease-out}
 @keyframes shakeK{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
 .shake{animation:shakeK .4s ease-in-out}
+.chr{display:block;flex:none;margin:0 auto;object-fit:contain;transform-origin:50% 90%;animation:chrK 3.2s ease-in-out infinite}
+.chr-wow{animation:chrHop .9s ease-out 1,chrK 3.2s ease-in-out .9s infinite}
+@keyframes chrK{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-3px) rotate(-2deg)}}
+@keyframes chrHop{0%{transform:scale(.8)}35%{transform:translateY(-12px) scale(1.06)}65%{transform:translateY(0) scale(.97,1.03)}100%{transform:none}}
+.fb.withc{display:flex;gap:10px;align-items:center}.fb.withc .chr{margin:0}
 .road{margin:6px 0 0;padding-left:0;list-style:none}
 .road li{padding:9px 12px;border-radius:12px;margin:6px 0;border:1.5px dashed var(--line);color:var(--sub);font-weight:700}
 .road li.done{border-style:solid;color:var(--ok)}
 .road li.now{border:2px solid var(--a);color:var(--ink);background:color-mix(in srgb,var(--a) 10%,transparent)}
-@media (prefers-reduced-motion:reduce){.nudge,.pop,.shake{animation:none}.nudge{outline:3px solid var(--a);outline-offset:2px}.ans input:focus{transform:none}}
+@media (prefers-reduced-motion:reduce){.nudge,.pop,.shake,.chr{animation:none}.nudge{outline:3px solid var(--a);outline-offset:2px}.ans input:focus{transform:none}}
 .ans .stack{display:flex;flex-direction:column;align-items:center;gap:6px}
 .ans .stack hr{width:86px;border:0;border-top:3px solid var(--ink);margin:0}
 .ans .whole input{width:64px}
