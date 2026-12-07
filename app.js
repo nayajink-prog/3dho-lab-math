@@ -558,7 +558,7 @@ function printSet(set) {
   const circ = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬'.split('');
   const blank = pr => pr.inp === 'choice' ? pr.choices.map(c => `<div>○ ${H(c)}</div>`).join('') : pr.inp === 'mixed' ? `<div style="margin-top:3mm">답: <span class="pbox"></span> <span style="display:inline-flex;flex-direction:column;vertical-align:middle;gap:1mm"><span class="pbox"></span><span style="border-top:1.5px solid #000"></span><span class="pbox"></span></span></div>` : pr.inp === 'frac' ? `<div style="margin-top:3mm">답: <span style="display:inline-flex;flex-direction:column;vertical-align:middle;gap:1mm"><span class="pbox"></span><span style="border-top:1.5px solid #000"></span><span class="pbox"></span></span></div>` : `<div style="margin-top:3mm">답: <span class="pbox" style="width:22mm"></span></div>`;
   $('#print').innerHTML = `
-  <div class="pg"><h3><span>3Dho LAB 수학 · 오늘의 번호 <b>${set.label}</b></span><span>${md(set.date)} · ${p.nick}</span></h3>
+  <div class="pg"><h3><span>3Dho LAB 수학 · 오늘의 번호 <b>${set.label}</b></span><span>${md(set.date)} · ${p ? p.nick : '시험 출력'}</span></h3>
   <p style="margin:0 0 4mm">${U(set.u).no}. ${U(set.u).title} · 다 풀면 앱에서 <b>${set.label}</b> → 「풀기·답 입력」으로 답을 넣어요. 막히면 뒷면을 봐요 🔍</p>
   <div class="pq">${prs.map((pr, i) => `<div><span class="n">${circ[i]}</span>${set.items[i].wi ? '🔁 ' : ''}${H(pr.q).replace(/class="w"/g, 'style="font-weight:800"')}${blank(pr)}</div>`).join('')}</div></div>
   <div class="pg"><h3><span>🔍 막히면 보는 그림 힌트 · ${set.label}</span><span></span></h3>
@@ -567,10 +567,21 @@ function printSet(set) {
   setTimeout(() => window.print(), 100);
 }
 
+// 보호자 시험 출력: 프로필 없이 1단원 예시 10문제로 프린터·양면 방향 확인 (guide.html에서 연결)
+function vPrintTest() {
+  app.innerHTML = head() + `<h1>🖨️ 시험 출력</h1><div class="card hl"><p>프린터 확인용 예시 연습지예요(1단원 10문제). 아이 기록에는 남지 않아요.</p>
+  <ul><li>앞면: 문제와 답 쓰는 칸</li><li>뒷면: 막히면 보는 그림 힌트, 맨 아래 정답은 거꾸로</li></ul>
+  <p class="sub">양면 인쇄가 되면 "긴 쪽으로 넘기기"를 고르세요. 단면이면 2장이 나와요.</p>
+  <button class="primary" id="bPT" style="width:100%">시험 출력하기</button></div>`;
+  wire();
+  $('#bPT').onclick = () => printSet({ date: today(), u: 'u1', label: '시험', items: ['easy', 'easy', 'easy', 'easy', 'mid', 'mid', 'mid', 'mid', 'hard', 'hard'].map((lv, i) => ({ u: 'u1', lv, seed: 777 + i * 13 })) });
+}
+
 /* ===== 라우터 ===== */
 function route() {
   hush(); closeSheet();
   const h = location.hash.slice(1) || 'home';
+  if (h === 'printtest') return vPrintTest();
   if (!P() && !['start'].includes(h)) { if (h !== 'start') { vStart(); return; } }
   window.scrollTo(0, 0);
   if (h === 'start') return vStart();
