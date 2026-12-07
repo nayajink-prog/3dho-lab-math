@@ -333,7 +333,7 @@ function vName() {
   app.innerHTML = head() + `<div class="card hl" style="text-align:center">${charSvg('wow', 120)}<h1>이 친구 이름을 지어 줄래요?</h1><p>앞으로 같이 공부할 친구예요. 동글동글 빵 친구!</p><input type="text" id="cn" maxlength="8" placeholder="예: 빵빵이"><div style="height:12px"></div><button class="primary" id="bGo" style="width:100%">이 이름으로 할래요</button></div>`;
   wire();
   speak('이 친구 이름을 지어 줄래요?');
-  $('#bGo').onclick = () => { const n = $('#cn').value.trim() || '빵빵이'; const p = P(); p.char = n; p.intro = true; save(); toast(`안녕, ${n}!`); go('home'); };
+  $('#bGo').onclick = () => { const n = $('#cn').value.trim() || '빵빵이'; const p = P(); p.char = n; p.intro = true; save(); toast(`안녕, ${n}!`); go('tour'); };
 }
 function vHome() {
   const p = P();
@@ -342,7 +342,7 @@ function vHome() {
   flush();
   const u = curUnit(p), rv = dueReviews(p), set = todaySet(p);
   const wrongDue = p.wrong.filter(w => w.due <= today()).length;
-  let main = '';
+  let main = p.tour ? '' : `<div class="card hl"><h2>📘 처음이면 사용법부터!</h2><p>${cname()}랑 직접 눌러 보면서 3분 만에 배워요.</p><button class="primary" data-go="tour" style="width:100%">사용법 보기</button></div>`;
   if (!p.diag) main = `<div class="card hl"><h2>🔍 10분 진단</h2><p>어디부터 시작하면 좋을지 찾아볼게요. 시험이 아니라 출발점 찾기예요. 힌트 없이 12문제!</p><button class="primary" id="bDiag" style="width:100%">진단 시작</button></div>`;
   else {
     rv.forEach(x => { main += `<div class="card hl"><h2>🔁 3일 뒤 복습 · ${x.title}</h2><p>5문제 중 4개 맞히면 🏅 배지!</p><button class="primary" data-rv="${x.id}" style="width:100%">복습 도전</button></div>`; });
@@ -365,6 +365,7 @@ function vHome() {
     <button class="tile" data-go="gallery"><span class="ic">🎨</span>내가 선생님</button>
     <button class="tile" id="bShare"><span class="ic">📨</span>아빠에게 보내기</button>
     <button class="tile" data-go="dad1"><span class="ic">💌</span>아빠의 마음</button>
+    <button class="tile" data-go="tour"><span class="ic">📘</span>사용법</button>
     <button class="tile" data-go="settings"><span class="ic">⚙️</span>설정</button>
   </div>`;
   wire();
@@ -405,6 +406,65 @@ function vWords() {
   wire();
   app.querySelectorAll('[data-w2]').forEach(b => b.onclick = () => showWord(b.dataset.w2));
 }
+/* ===== 사용법 튜토리얼 (직접 해 보며 배우기) ===== */
+const TOUR = [
+  { t: '사용법을 알려 줄게!', say: '안녕! 나랑 같이 이 앱 쓰는 법을 하나씩 해 보자. 직접 눌러 보면서 배우는 거야.',
+    demo: () => `<div class="stat"><div><b>🔥</b>연속 일수</div><div><b>🏅</b>배지</div><div><b>🔁</b>복습 대기</div></div><p class="sub" style="margin-top:10px">홈 화면 맨 위에는 며칠째 하고 있는지, 배지 몇 개 모았는지, 다시 볼 문제가 몇 개인지 나와요.</p>` },
+  { t: '1. 매일 할 일은 「오늘의 문제」', say: '앱을 열면 오늘의 문제가 있어. 연습지를 출력해서 종이에 풀고, 다 풀면 답을 앱에 넣으면 돼.',
+    demo: () => `<div class="card hl" style="margin:0"><h2>📅 오늘의 문제 · 1-01</h2><p class="sub">문제 위에 있는 <b>오늘의 번호</b>가 연습지와 같아요</p><div class="row"><button class="ghost" disabled>🖨️ 연습지 출력</button><button class="primary" disabled>✏️ 풀기·답 입력</button></div></div>
+    <ol style="margin:12px 0 0;padding-left:20px"><li>🖨️ 연습지를 출력해요</li><li>✏️ 독서실에서 종이에 풀어요</li><li>🔍 막히면 연습지 <b>뒷면 그림 힌트</b>를 봐요</li><li>📱 집에 와서 「풀기·답 입력」에 답을 넣어요</li></ol>` },
+  { t: '2. 분수 답 쓰는 법', say: '분수는 위 칸에 위 숫자, 아래 칸에 아래 숫자를 써. 막대 과자 6조각 중 5조각을 먹었으면? 직접 써 보자!', need: true,
+    demo: () => `${G.bars([{ n: 6, f: 'aaaaa' }])}<p style="font-weight:700;text-align:center">6조각 중 5조각을 먹었어요. 분수로 쓰면?</p><div class="ans"><div class="stack"><input name="n" inputmode="numeric" placeholder="위"><hr><input name="d" inputmode="numeric" placeholder="아래"></div></div><button class="primary" data-try style="width:100%">확인</button><div data-fb></div>`,
+    check: el => el.querySelector('[name=n]').value.trim() === '5' && el.querySelector('[name=d]').value.trim() === '6', ok: '잘했어! {5/6}처럼 아래는 전체 조각 수, 위는 먹은 조각 수야.', no: '위 칸에 5, 아래 칸에 6을 써 볼까?' },
+  { t: '3. 통째 막대가 있을 때', say: '통째 막대가 있으면 왼쪽 통째 칸에 개수를 써. 통째 1개와 3조각 중 1조각이면? 써 보자!', need: true,
+    demo: () => `${G.bars([{ n: 3, f: 'aaa', lab: '1개' }, { n: 3, f: 'b' }])}<p style="font-weight:700;text-align:center">통째 막대 1개 + 3조각 중 1조각</p><div class="ans"><div class="whole"><div class="lbl">통째</div><input name="w" inputmode="numeric"></div><div class="stack"><input name="n" inputmode="numeric" placeholder="위"><hr><input name="d" inputmode="numeric" placeholder="아래"></div></div><p class="sub" style="text-align:center">통째 막대가 없으면 왼쪽 칸은 비워 둬요</p><button class="primary" data-try style="width:100%">확인</button><div data-fb></div>`,
+    check: el => el.querySelector('[name=w]').value.trim() === '1' && el.querySelector('[name=n]').value.trim() === '1' && el.querySelector('[name=d]').value.trim() === '3', ok: '완벽해! 이게 {1 1/3}이야. 이런 분수를 [[대분수]]라고 해.', no: '통째 칸에 1, 위에 1, 아래에 3을 써 볼까?' },
+  { t: '4. 모르는 낱말은 눌러 봐', say: '파란 밑줄이 있는 낱말은 눌러 볼 수 있어. 통분을 눌러 봐!', need: true,
+    demo: () => `<p class="qbox" style="text-align:center">${H('{1/2}과 {1/3}을 [[통분]]해 보자')}</p><p class="sub" style="text-align:center">👆 파란 밑줄 낱말을 눌러 보세요</p><div data-fb></div>`,
+    word: true, ok: '맞아! 모르는 말은 언제든 눌러서 쉬운 말과 그림으로 볼 수 있어. 「📖 낱말 사전」에도 다 모여 있어.' },
+  { t: '5. 도움 버튼 두 개', say: '문제가 무슨 말인지 모르겠으면 무슨 말이야 버튼, 그림으로 보고 싶으면 그림으로 보여줘 버튼을 눌러. 둘 다 눌러 봐!', need: true,
+    demo: () => `<p class="qbox">${H('{1/2} + {1/3} = ?')}</p><div class="helpers"><button data-easy>🗣️ 무슨 말이야?</button><button data-pic>🖼️ 그림으로 보여줘</button></div><div class="easy" data-easybox hidden>${H('막대 과자 {1/2}만큼이랑 {1/3}만큼을 합치면 얼마가 될까? 라는 뜻이에요.')}</div><div data-pl></div><div data-fb></div>` },
+  { t: '6. 틀려도 괜찮아', say: '틀리면 바로 답을 알려 주지 않고, 힌트, 그림, 풀이 순서로 도와줄 거야. 스스로 해내는 게 제일 멋진 거야.',
+    demo: () => `<table style="width:100%;border-collapse:collapse;font-size:.98rem">${[['1번 틀리면', '💡 힌트 한 줄'], ['2번 틀리면', '🖼️ 그림으로 같이 보기'], ['3번 틀리면', '📖 풀이 보기 + 비슷한 문제 한 번 더']].map(r => `<tr><td style="padding:8px;border:1px solid var(--line);font-weight:800">${r[0]}</td><td style="padding:8px;border:1px solid var(--line)">${r[1]}</td></tr>`).join('')}</table>
+    <div class="stat"><div><b style="color:var(--ok)">■</b>혼자 맞힘</div><div><b style="color:var(--warn)">■</b>힌트로 맞힘</div><div><b style="color:var(--bad)">■</b>다시 볼 문제</div></div><p class="sub" style="margin-top:8px">위쪽 막대 색으로 어떻게 풀었는지 보여요. 다시 볼 문제는 며칠 뒤에 새 숫자로 돌아와요.</p>` },
+  { t: '7. 배지 모으기', say: '단원 확인에서 열 문제 중 여덟 개, 그리고 삼 일 뒤 복습에서 다섯 문제 중 네 개를 맞히면 배지를 받아. 배지를 받으면 나한테 그림으로 설명해 줘!',
+    demo: () => `<ol style="padding-left:20px;margin:0"><li>✏️ 「오늘의 문제」로 연습 (이틀 이상)</li><li>🎯 「단원 확인 도전」 10문제 중 8개 → 다음 단원이 열려요</li><li>🔁 3일 뒤 「복습」 5문제 중 4개 → 🏅 배지!</li><li>🎨 「내가 선생님」 — ${cname()}에게 그림으로 설명해 주기</li></ol><div class="badge">🏅</div>` },
+  { t: '8. 이것도 알아 두자', say: '소리 버튼으로 읽어주기를 켜고 끌 수 있어. 다 하면 아빠에게 보내기를 눌러서 아빠한테 알려 줘. 이제 진단하러 가 볼까?',
+    demo: () => `<div class="grid2"><div class="tile">🔊<span class="sub">읽어주기 켜기·끄기 (오른쪽 위)</span></div><div class="tile">📨<span class="sub">아빠에게 보내기</span></div><div class="tile">🗺️<span class="sub">단원 지도</span></div><div class="tile">📘<span class="sub">사용법 다시 보기</span></div></div>` }
+];
+function vTour(i) {
+  const s = TOUR[i], p = P();
+  app.innerHTML = head('home') + `<div class="prog">${TOUR.map((_, k) => `<i class="${k < i ? 'ok' : k === i ? 'cur' : ''}"></i>`).join('')}</div>
+  <div class="hello" style="margin-bottom:12px">${charSvg(i === TOUR.length - 1 ? 'wow' : 'smile', 64)}<div class="bubble">${H(s.say)}</div></div>
+  <div class="card hl" id="tDemo"><h2>${s.t}</h2>${s.demo()}</div>
+  <div class="row">${i ? `<button class="ghost" id="tPrev">◀ 이전</button>` : `<button class="ghost" id="tSkip">건너뛰기</button>`}<button class="primary" id="tNext" ${s.need ? 'disabled' : ''}>${i < TOUR.length - 1 ? (s.need ? '해 보면 열려요' : '다음 ▶') : (p && !p.diag ? '진단하러 가기 ▶' : '홈으로 ▶')}</button></div>`;
+  wire();
+  const el = $('#tDemo'), nx = $('#tNext'), fb = el.querySelector('[data-fb]');
+  const pass = msg => { if (fb) { fb.innerHTML = `<div class="fb ok" style="margin-top:10px">${H(msg)}</div>`; bindWords(fb); } nx.disabled = false; nx.textContent = '다음 ▶'; speak(msg); };
+  speak(s.say);
+  if (s.check) {
+    el.querySelector('[data-try]').onclick = () => { if (s.check(el)) pass(s.ok); else { fb.innerHTML = `<div class="fb tip" style="margin-top:10px">${H(s.no)}</div>`; speak(s.no); } };
+  }
+  if (s.word) el.querySelectorAll('.w').forEach(w => w.addEventListener('click', () => setTimeout(() => pass(s.ok), 50)));
+  if (el.querySelector('[data-easy]')) {
+    const did = { e: false, p: false };
+    const upd = () => { if (did.e && did.p) pass('좋아! 막히면 이 두 버튼부터 눌러 봐. 그림 힌트를 보면 반 개로 쳐 주지만, 그래도 해내는 게 훨씬 멋져.'); };
+    el.querySelector('[data-easy]').onclick = () => { el.querySelector('[data-easybox]').hidden = false; speak('막대 과자 2분의 1만큼이랑 3분의 1만큼을 합치면 얼마가 될까? 라는 뜻이에요.', true); did.e = true; upd(); };
+    el.querySelector('[data-pic]').onclick = () => { const pl = el.querySelector('[data-pl]'); pl.className = 'player'; player(pl, demoSteps(), { endLabel: '그림 다 봤어요 ✓', onEnd: () => { pl.innerHTML = ''; pl.className = ''; } }); did.p = true; upd(); };
+  }
+  const prev = $('#tPrev'); if (prev) prev.onclick = () => vTour(i - 1);
+  const skip = $('#tSkip'); if (skip) skip.onclick = () => endTour();
+  nx.onclick = () => { if (i < TOUR.length - 1) { hush(); window.scrollTo(0, 0); vTour(i + 1); } else endTour(); };
+}
+function demoSteps() {
+  return [
+    { fig: G.bars([{ n: 2, f: 'a', lab: [1, 2] }, { n: 3, f: 'b', lab: [1, 3] }]), say: '조각 크기가 달라서 바로 더할 수 없어요.' },
+    { fig: G.bars([{ n: 6, f: 'aaa', lab: [3, 6] }, { n: 6, f: 'bb', lab: [2, 6] }]), say: '둘 다 6조각으로 자르면([[통분]]) {3/6}과 {2/6}이 돼요.' },
+    { fig: G.bars([{ n: 6, f: 'aaabb', lab: [5, 6] }]), say: '같은 크기 조각끼리 모으면 3 + 2 = 5조각. {5/6} 🎉' }
+  ];
+}
+function endTour() { const p = P(); if (p) { p.tour = true; save(); } hush(); go('home'); }
+
 let DRAW_TOPIC = '';
 function vGallery() {
   const p = P();
@@ -491,6 +551,7 @@ function route() {
   if (h === 'gallery') return vGallery();
   if (h === 'draw') return vDraw();
   if (h === 'settings') return vSettings();
+  if (h === 'tour') return vTour(0);
   vHome();
 }
 route();
