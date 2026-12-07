@@ -59,7 +59,8 @@ function speak(t, force) {
 }
 const hush = () => { try { speechSynthesis.cancel(); } catch (e) { } if (AUD) { AUD.pause(); AUD = null; } };
 let AUD = null;
-function playOr(src, text, force) { hush(); if (!S.set.tts && !force) return; AUD = new Audio(src); AUD.play().catch(() => { AUD = null; speak(text, force); }); }
+// 아빠 녹음 전용: 재생이 막혀도 성우 목소리로 바꿔 읽지 않는다(예전엔 Kira가 대신 읽었음). 중간에 멈춘 이전 재생의 실패는 무시한다.
+function playDad(src, force, blocked) { hush(); if (!S.set.tts && !force) return; const a = AUD = new Audio(src); a.play().catch(() => { if (AUD !== a) return; AUD = null; if (blocked) blocked(); }); }
 
 /* ===== 공통 ===== */
 /* 누를 곳 강조: 지금 눌러야 할 것 하나만 반짝 */
@@ -142,7 +143,9 @@ function todaySet(p) {
   const plan = firstWeek(p) ? ['easy', 'easy', 'easy', 'mid', 'mid'] : ['easy', 'easy', 'easy', 'easy', 'easy', 'easy', 'mid', 'mid', 'mid', 'hard'];
   plan.forEach((lv, i) => items.push({ u: u.id, lv, seed: H32(`${p.id}|d|${u.id}|${day}|${i}`) }));
   p.sets.daily = { date: d, kind: 'daily', u: u.id, label: `${u.no}-${String(day).padStart(2, '0')}`, items: uniq(items), done: false };
-  save(); return p.sets.daily;
+  save();
+  sendRow({ date: d, nick: p.nick, kind: '연습지', unit: u.title, label: p.sets.daily.label, correct: '', half: '', total: p.sets.daily.items.length, score: '', hints: '', mins: '', words: '', note: dadLink(p.sets.daily) });
+  return p.sets.daily;
 }
 
 /* ===== 풀기 ===== */
@@ -299,10 +302,12 @@ function finishRun() {
   app.innerHTML = head('home') + `<div class="card hl" style="text-align:center">${charSvg(badge || full === total ? 'yay' : 'cheer', 110)}<h1>${title}</h1>${badge ? `<div class="badge">🏅</div><p><b>${U(badge).title}</b></p>` : ''}<p>${msg}</p>
     <div class="stat"><div><b>${full}</b>혼자 맞힘</div><div><b>${half}</b>힌트로 맞힘</div><div><b>${total - full - half}</b>다시 볼 문제</div></div>${extra}</div>
     ${badge ? `<div class="card"><h2>✏️ 내가 선생님</h2><p>${cname()}에게 「${U(badge).title}」을 그림으로 설명해 줄래요?</p><button class="primary" id="bTeach" style="width:100%">그림 그리러 가기</button></div>` : ''}
-    <div class="row"><button class="ghost" id="bDad">📨 아빠에게 보내기</button><button class="primary" data-go="home">홈으로</button></div>`;
+    <div class="row"><button class="ghost" id="bDad">📨 아빠에게 보내기</button><button class="primary" data-go="home">홈으로</button></div>
+    <button class="ghost" id="bPhoto" style="width:100%;margin-top:8px">📷 그림·영상 찍어서 아빠에게</button>`;
   wire();
   speak(title + '. ' + msg);
   $('#bDad').onclick = () => shareDad(row);
+  $('#bPhoto').onclick = () => pickMedia(row.label || row.kind);
   const t = $('#bTeach'); if (t) t.onclick = () => { DRAW_TOPIC = U(badge).title; go('draw'); };
   RUN = null;
 }
@@ -312,8 +317,57 @@ function shareDad(row) {
   const p = P();
   const txt = row ? `[3Dho 수학] ${p.nick} ${md(row.date)}\n${row.kind}${row.label ? ' ' + row.label : ''} · ${row.unit}\n혼자 맞힘 ${row.correct} / 힌트로 맞힘 ${row.half} / 전체 ${row.total}\n힌트 쓴 문제 ${row.hints}개 · ${row.mins}분${row.words ? '\n눌러 본 낱말: ' + row.words : ''}\n연속 ${streak(p)}일째 🔥`
     : `[3Dho 수학] ${p.nick} ${md(today())}\n연속 ${streak(p)}일째 🔥 · 배지 ${G.UNITS.filter(u => p.units[u.id].badge).length}개`;
-  if (navigator.share) navigator.share({ text: txt }).catch(() => { });
-  else { navigator.clipboard && navigator.clipboard.writeText(txt).then(() => toast('복사했어요. 카톡에 붙여 넣어 아빠에게 보내요!')).catch(() => sheet(`<pre style="white-space:pre-wrap">${txt}</pre>`)); }
+  const ds0 = p.sets.daily && p.sets.daily.date === today() ? p.sets.daily : null;
+  const txt2 = ds0 ? txt + `\n📄 아빠용 연습지 ${ds0.label}: ${dadLink(ds0)}` : txt;
+  if (navigator.share) navigator.share({ text: txt2 }).catch(() => { });
+  else { navigator.clipboard && navigator.clipboard.writeText(txt2).then(() => toast('복사했어요. 카톡에 붙여 넣어 아빠에게 보내요!')).catch(() => sheet(`<pre style="white-space:pre-wrap">${txt2}</pre>`)); }
+}
+
+/* ===== 아빠에게 사진·영상 ===== */
+// 종이에 그린 그림·설명하는 영상을 카톡으로 보낸다. 파일을 고른 뒤 버튼을 한 번 더 눌러야 공유 창이 열린다(브라우저 규칙).
+function pickMedia(tag) {
+  const f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*,video/*';
+  f.onchange = () => { const file = f.files && f.files[0]; if (file) mediaSheet(file, tag); };
+  f.click();
+}
+function mediaSheet(file, tag) {
+  const url = URL.createObjectURL(file), vid = file.type.startsWith('video');
+  sheet(`<h2>📷 아빠에게 보내기</h2>${vid ? `<video src="${url}" controls playsinline style="width:100%;border-radius:12px;background:#000"></video><p class="sub">영상은 1분 안쪽이 잘 보내져요.</p>` : `<img src="${url}" style="width:100%;border-radius:12px">`}
+  <button class="primary" id="mSend" style="width:100%;margin-top:10px">카톡으로 보내기</button>`);
+  $('#mSend').onclick = () => shareFile(file, tag);
+}
+function shareFile(file, tag) {
+  const p = P(), text = `[3Dho 수학] ${p ? p.nick + ' ' : ''}${md(today())}${tag ? ' · ' + tag : ''}`;
+  if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], text }).then(() => closeSheet()).catch(() => { });
+  else toast('이 기기에서는 바로 못 보내요. 카톡에서 사진을 직접 골라 보내 주세요.');
+}
+function dataUrlFile(d, name) {
+  const [h, b] = d.split(','), bin = atob(b), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return new File([u8], name, { type: h.match(/:(.*?);/)[1] });
+}
+
+/* ===== 아빠용 연습지 보기 (#dv/...) ===== */
+// 문제는 (단원, 난이도, 씨앗)으로 똑같이 다시 만들 수 있어서, 링크에 그 값만 담는다. 이름·점수는 담지 않는다.
+const LV = { e: 'easy', m: 'mid', h: 'hard' };
+const CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮'.split('');
+const encSet = st => [st.label, st.date, st.u, st.items.map(it => `${it.u}.${it.lv[0]}.${(it.seed >>> 0).toString(36)}${it.wi ? '.r' : ''}`).join('_')].join('~');
+const dadLink = st => location.href.split('#')[0] + '#dv/' + encSet(st);
+function vDadView(code) {
+  let st;
+  try {
+    const [label, date, u, its] = decodeURIComponent(code).split('~');
+    st = { label, date, u, items: its.split('_').map(x => { const [uu, l, sd, r] = x.split('.'); return { u: uu, lv: LV[l], seed: parseInt(sd, 36), wi: !!r }; }) };
+    if (!U(st.u) || !/^\d{4}-\d\d-\d\d$/.test(date) || st.items.some(x => !U(x.u) || !x.lv || isNaN(x.seed))) throw 0;
+  } catch (e) { app.innerHTML = head() + '<div class="card"><p>연습지 링크가 잘못됐어요. 카톡의 링크를 다시 눌러 주세요.</p></div>'; wire(); return; }
+  const prs = st.items.map(it => G.make(it.u, it.lv, it.seed));
+  app.innerHTML = head() + `<h1>👨 아빠용 연습지</h1><p class="sub">${md(st.date)} · 번호 <b>${H(st.label)}</b> · ${U(st.u).no}. ${U(st.u).title} · ${prs.length}문제</p>
+  <div class="card hl"><h2>통화 때 이렇게</h2><ul style="margin:0;padding-left:20px"><li>"오늘 몇 번이 제일 헷갈렸어?"</li><li>답 대신 "그림으로 그리면 어떻게 돼?"</li><li>아이가 설명하면, 아래 그림 풀이와 맞춰 보기만 해요.</li></ul><p class="sub" style="margin:8px 0 0">🔁 표시는 예전에 틀려서 다시 나온 문제예요.</p></div>
+  ${prs.map((pr, i) => `<div class="card dv"><div class="dq"><b>${CIRC[i]}</b> ${st.items[i].wi ? '🔁 ' : ''}${H(pr.q)}</div>
+  <details><summary>정답</summary><p style="font-size:1.15rem"><b>${H(pr.ansT)}</b></p></details>
+  <details><summary>그림 풀이 (${pr.steps.length}단계)</summary>${pr.steps.map((s2, k) => `<div class="dstep">${s2.fig}<p class="say">${k + 1}. ${H(s2.say)}</p></div>`).join('')}</details></div>`).join('')}
+  <p class="sub" style="text-align:center">아이가 보는 그림 힌트와 같은 그림이에요.</p>`;
+  wire();
 }
 function sendRow(row) {
   if (!S.set.url) return;
@@ -345,12 +399,11 @@ function vNew() {
 }
 function vDad(i) {
   const d = DAD[i];
-  app.innerHTML = head() + `<p class="sub">아빠의 마음 · ${i + 1}번째 (전체 3개)</p><div class="card hl dad"><h1>${d.title}</h1><ul>${d.lines.map(l => `<li>${l}</li>`).join('')}</ul><button class="ghost sm" id="bListen">🔊 다시 듣기</button></div>
+  app.innerHTML = head() + `<p class="sub">아빠의 마음 · ${i + 1}번째 (전체 3개)</p><div class="card hl dad"><h1>${d.title}</h1><ul>${d.lines.map(l => `<li>${l}</li>`).join('')}</ul><button class="ghost sm" id="bListen">🔊 아빠 목소리 듣기</button></div>
   <div class="row">${i ? `<button class="ghost" data-go="dad${i}">◀ 이전</button>` : ''}<button class="primary" id="bN">${i < 2 ? '다음 ▶' : '좋아, 해 볼게!'}</button></div>`;
   wire();
-  const text = d.title + '. ' + d.lines.join(' ');
-  playOr(d.audio, text);
-  $('#bListen').onclick = () => playOr(d.audio, text, true);
+  playDad(d.audio, false, () => nudge($('#bListen')));
+  $('#bListen').onclick = () => playDad(d.audio, true, () => toast('소리를 못 틀었어요. 잠시 뒤 다시 눌러 주세요.'));
   $('#bN').onclick = () => { if (i < 2) go('dad' + (i + 2)); else { const p = P(); if (!p.char) go('name'); else { p.intro = true; save(); go('home'); } } };
 }
 function vName() {
@@ -391,6 +444,7 @@ function vHome() {
     <button class="tile" data-go="words"><span class="ic">📖</span>낱말 사전</button>
     <button class="tile" data-go="gallery"><span class="ic">🎨</span>내가 선생님</button>
     <button class="tile" id="bShare"><span class="ic">📨</span>아빠에게 보내기</button>
+    <button class="tile" id="bPhoto"><span class="ic">📷</span>그림·영상 보내기</button>
     <button class="tile" data-go="dad1"><span class="ic">💌</span>아빠의 마음</button>
     <button class="tile" data-go="tour"><span class="ic">📘</span>사용법</button>
     <button class="tile" data-go="settings"><span class="ic">⚙️</span>설정</button>
@@ -406,6 +460,7 @@ function vHome() {
   on('#bCheck', () => startRun('check', u.id, itemsFor(p, 'check', u.id)));
   on('#bWrong', () => startRun('similar', null, p.wrong.filter(w => w.due <= today()).slice(0, 5).map((w, i) => ({ u: w.u, lv: w.lv, seed: H32(p.id + 'x' + Date.now() + i), wi: w.id }))));
   on('#bShare', () => shareDad(null));
+  on('#bPhoto', () => pickMedia(set && !set.done ? set.label : ''));
   app.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => startRun('review', b.dataset.rv, itemsFor(p, 'review', b.dataset.rv)));
 }
 function vLesson(uid) {
@@ -501,7 +556,7 @@ function vGallery() {
   app.innerHTML = head('home') + `<h1>🎨 내가 선생님</h1><p>${cname()}에게 배운 걸 그림으로 설명해 줘요. 그림은 여기에 모여요.</p><button class="primary" data-go="draw" style="width:100%;margin-bottom:14px">새 그림 그리기</button>
   ${p.gallery.length ? `<div class="gal">${p.gallery.map((g, i) => `<img src="${g.img}" alt="${g.topic}" data-i="${i}">`).join('')}</div>` : '<p class="sub">아직 그림이 없어요. 단원을 통과하면 그려 봐요!</p>'}`;
   wire();
-  app.querySelectorAll('[data-i]').forEach(im => im.onclick = () => { const g = p.gallery[+im.dataset.i]; sheet(`<h2>${g.topic || '내 그림'}</h2><p class="sub">${md(g.date)}</p><img src="${g.img}" style="width:100%;border-radius:12px;background:#fff"><div class="row" style="margin-top:10px"><button class="ghost" id="gDel">지우기</button></div>`); $('#gDel').onclick = () => { if (confirm('이 그림을 지울까요?')) { p.gallery.splice(+im.dataset.i, 1); save(); closeSheet(); vGallery(); } }; });
+  app.querySelectorAll('[data-i]').forEach(im => im.onclick = () => { const g = p.gallery[+im.dataset.i]; sheet(`<h2>${g.topic || '내 그림'}</h2><p class="sub">${md(g.date)}</p><img src="${g.img}" style="width:100%;border-radius:12px;background:#fff"><div class="row" style="margin-top:10px"><button class="ghost" id="gDel">지우기</button><button class="primary" id="gSend">📨 아빠에게</button></div>`); $('#gSend').onclick = () => shareFile(dataUrlFile(g.img, 'drawing.jpg'), '내가 선생님 · ' + (g.topic || '그림')); $('#gDel').onclick = () => { if (confirm('이 그림을 지울까요?')) { p.gallery.splice(+im.dataset.i, 1); save(); closeSheet(); vGallery(); } }; });
 }
 function vDraw() {
   const topic = DRAW_TOPIC || '오늘 배운 것';
@@ -582,6 +637,7 @@ function route() {
   hush(); closeSheet();
   const h = location.hash.slice(1) || 'home';
   if (h === 'printtest') return vPrintTest();
+  if (h.startsWith('dv/')) { window.scrollTo(0, 0); return vDadView(h.slice(3)); }
   if (!P() && !['start'].includes(h)) { if (h !== 'start') { vStart(); return; } }
   window.scrollTo(0, 0);
   if (h === 'start') return vStart();
