@@ -32,10 +32,13 @@ b.k{background:#eef3fb;padding:1px 6px;border-radius:6px}
 <li>☐ <b>약분 안 한 답도 정답</b>인지 — 예: 답이 3/4인 문제에 6/8을 써도 정답, 아래에 "약분하면 3/4이에요" 안내. 문제에 「기약분수로」「대분수로」가 적힌 문제만 그 모양으로 써야 정답이에요</li>
 <li>☐ 연습지 <b>각 쪽 오른쪽 아래 쪽 번호</b>(1/4, 2/4 …, 아이폰에서 출력해도 나와요)와 앞면 맨 아래 <b>"다 풀면: 앱에 답 입력 → 📷 사진 찍어 아빠에게"</b> 줄이 보이는지</li>
 <li>☐ 답 입력이 끝나면 결과 화면 맨 위에 <b>「📷 풀이 사진 찍고 결과 보내기」 큰 버튼</b>과 "마지막 1단계 남았어요"가 나오는지</li>
+<li>☐ <b>⚙️ 설정</b> 아래에 앱 버전 <b>v2026.12.08-6</b>과 「📋 업데이트 내역」이 보이는지 (버전이 낮으면 「🔄 최신 버전으로 업데이트」)</li>
 <li>☐ 단원 목록에 <b>2부(약수와 배수 ~ 그래프)</b>가 보이는지 (10분 진단은 분수만 봐요)</li>
 <li>☐ <b>문제 읽어 주기 목소리</b> — 🔊를 눌러 2~3문제 들어 보기. 아빠가 "목소리 업데이트됐어"라고 카톡하면 확인해 주세요. 문제 글·힌트가 앱 안내와 같은 <b>여자 성우 목소리</b>로 나오면 정상이에요. 그래프 단원 일부 어려운 문제는 원래 폰 기계 목소리로 읽어요.</li>
 <li>☐ 문제마다 <b>소리 크기</b>가 비슷한지</li></ol>
 <div class="tip">이상한 게 있으면 <b>그 화면을 캡처해서 아빠에게 카톡</b>만 해 주세요. 고치는 건 아빠가 해요.</div></div>
+
+<div class="card"><h2>📋 업데이트 내역</h2><p class="sub">앱이 바뀐 날과 바뀐 점이에요(최신이 위). 앱 홈 맨 위에 "새 버전이 있어요"가 보이면 <b class="k">업데이트</b>를 누르거나, <b class="k">⚙️ 설정 → 🔄 최신 버전으로 업데이트</b>를 눌러 주세요. 기록과 진도는 그대로예요.</p><ul id="chlog" style="margin:6px 0 0;padding-left:20px"></ul></div>
 
 <div class="card hl"><h2>한눈에 보기</h2>
 <ol><li><b>앱 설치</b> — 아이 폰(또는 탭) 홈 화면에 추가</li>
@@ -115,7 +118,10 @@ b.k{background:#eef3fb;padding:1px 6px;border-radius:6px}
 
 <p class="sub" style="text-align:center">문제가 생기면 화면 사진을 아빠에게 보내 주세요.</p>
 </main>
+<script src="changelog.js"></script>
 <script>
+// 업데이트 내역: 앱과 같은 changelog.js
+if(typeof CHANGELOG!=="undefined")document.getElementById("chlog").innerHTML=CHANGELOG.map(c=>`<li style="margin-bottom:6px"><b>${c.d}</b> · <span class="sub">${c.v}</span><br>${c.t.join(" / ")}</li>`).join("");
 document.querySelectorAll('.tabs').forEach(t=>t.querySelectorAll('button').forEach(b=>b.onclick=()=>{
   const card=t.parentElement;t.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
   card.querySelectorAll('[data-os]').forEach(x=>x.classList.toggle('on',x.dataset.os===b.dataset.t));}));

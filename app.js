@@ -1,7 +1,7 @@
 /* 3Dho LAB 수학 — 화면과 기록 */
 'use strict';
-// 앱 버전(설정 화면 아래에 표시). 고칠 때마다 sw.js 캐시 버전과 함께 올린다
-const APP_VER = 'v2026.12.08-5';
+// 앱 버전 = changelog.js 맨 위 줄(설정 화면에 표시). 고칠 때마다 changelog.js에 한 줄 추가하고 sw.js 캐시 버전도 올린다
+const APP_VER = (typeof CHANGELOG !== 'undefined' && CHANGELOG[0] && CHANGELOG[0].v) || 'v?';
 
 /* ===== 아빠의 마음 (아빠가 고칠 문장) ===== */
 const DAD = [
@@ -79,7 +79,7 @@ function playDad(src, force, blocked) { hush(); if (!S.set.tts && !force) return
 function nudge(...els) { document.querySelectorAll('.nudge').forEach(x => x.classList.remove('nudge')); els.flat().forEach(e => { if (e) { e.classList.remove('nudge'); void e.offsetWidth; e.classList.add('nudge'); } }); }
 function shake(e) { if (!e) return; e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); }
 function pop(e) { if (!e) return; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
-function toast(m) { const t = $('#toast'); t.innerHTML = H(m); t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 2600); }
+function toast(m, ms) { const t = $('#toast'); t.innerHTML = H(m); t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', ms || 2600); }
 function sheet(html) { $('#sheetIn').innerHTML = html + `<div class="row" style="margin-top:14px"><button class="ghost" id="shClose">닫기</button></div>`; $('#sheet').classList.add('on'); $('#shClose').onclick = closeSheet; bindWords($('#sheetIn')); }
 function closeSheet() { $('#sheet').classList.remove('on'); }
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
@@ -562,7 +562,7 @@ function vHome() {
     if (wrongDue && (!set || set.done)) main += `<div class="card"><h2>🔁 다시 볼 문제 ${wrongDue}개</h2><button class="ghost" id="bWrong" style="width:100%">복습하기</button></div>`;
   }
   const badges = G.UNITS.filter(x => p.units[x.id].badge).length;
-  app.innerHTML = head() + `<div class="hello">${charSvg('smile')}<div class="bubble">안녕 ${p.nick}! ${cname()}랑 오늘도 한 칸 가 볼까?</div></div>
+  app.innerHTML = head() + `${NEWVER ? `<div class="card hl" style="display:flex;align-items:center;gap:10px;padding:10px 14px"><span style="flex:1;font-weight:800">🔄 새 버전이 있어요 <span class="sub">(${NEWVER})</span></span><button class="primary sm" id="bUpd">업데이트</button></div>` : ''}<div class="hello">${charSvg('smile')}<div class="bubble">안녕 ${p.nick}! ${cname()}랑 오늘도 한 칸 가 볼까?</div></div>
   <div class="stat" style="margin:12px 0 14px"><div><b>${streak(p)}</b>연속 일수 🔥</div><div><b>${badges}</b>배지 🏅</div><div><b>${p.wrong.length}</b>복습 대기 🔁</div></div>
   ${main}
   <div class="grid2">
@@ -578,6 +578,7 @@ function vHome() {
   wire();
   nudge(app.querySelector('.card.hl .primary'));
   const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
+  on('#bUpd', () => doUpdate(true));
   on('#bDiag', () => startRun('diag', null, itemsFor(p, 'diag')));
   on('#bLesson', () => go('lesson/' + u.id));
   on('#bDaily', () => startRun('daily', set.u, set.items, set.label));
@@ -708,11 +709,17 @@ function vDraw() {
     toast(`${cname()}: 와, 이제 알겠어! 고마워 🎉`); go('gallery');
   };
 }
+// 업데이트 내역(날짜별, 최신이 위)
+function changelogHtml() {
+  return `<ul style="margin:8px 0 0;padding-left:18px">${(typeof CHANGELOG !== 'undefined' ? CHANGELOG : []).map(c => `<li style="margin-bottom:6px"><b>${c.d}</b> · <span class="sub">${c.v}</span><br>${c.t.map(H).join(' / ')}</li>`).join('')}</ul>`;
+}
 function vSettings() {
   const p = P();
   app.innerHTML = head('home') + `<h1>⚙️ 설정</h1>
   <div class="card"><h2>공부하는 사람</h2><label class="f">별명</label><input type="text" id="sNick" value="${p.nick}"><label class="f">캐릭터 이름</label><input type="text" id="sChar" value="${p.char || ''}">
   <div class="row" style="margin-top:10px"><button class="ghost" id="sSwitch">다른 사람으로 바꾸기</button></div><p class="sub" style="margin:10px 0 0;text-align:right">앱 버전 ${APP_VER}</p></div>
+  <div class="card"><h2>🔄 앱 업데이트</h2><p class="sub" style="margin:0 0 8px">지금 버전 <b>${APP_VER}</b> · 기록과 진도는 그대로 남아요.</p><button class="ghost" id="sUpd" style="width:100%">🔄 최신 버전으로 업데이트</button>
+  <details style="margin-top:10px"><summary style="font-weight:800;cursor:pointer">📋 업데이트 내역</summary>${changelogHtml()}</details></div>
   <div class="card"><h2>읽어주기</h2><div class="switch"><span>소리 내어 읽기</span><button class="ghost sm" id="sTts">${S.set.tts ? '켜짐 🔊' : '꺼짐 🔇'}</button></div>
   <div class="switch"><span>읽는 속도</span><span class="row" style="flex:none;gap:6px"><button class="ghost sm ${S.set.rate < 0.95 ? 'primary' : ''}" data-r="0.85">천천히</button><button class="ghost sm ${S.set.rate >= 0.95 ? 'primary' : ''}" data-r="1">보통</button></span></div>
   <label class="f">기기 목소리 (문제 읽기용)</label><select id="sVoice">${(('speechSynthesis' in window) ? speechSynthesis.getVoices().filter(v => /^ko/i.test(v.lang)) : []).map(v => `<option ${VOICE && v.name === VOICE.name ? 'selected' : ''}>${v.name}</option>`).join('') || '<option>이 기기에는 한국어 목소리가 없어요</option>'}</select>
@@ -730,6 +737,7 @@ function vSettings() {
   $('#sTest').onclick = () => tts('분모가 다른 분수는 먼저 통분해요. 2분의 1은 6분의 3이에요.', true);
   const sv = $('#sVoice'); if (sv) sv.onchange = () => { S.set.voice = sv.value; save(); pickVoice(); tts('이 목소리로 문제를 읽어 줄게요. 2분의 1 더하기 3분의 1은 얼마일까요?', true); };
   $('#sSwitch').onclick = () => { S.cur = null; save(); go('start'); };
+  $('#sUpd').onclick = () => doUpdate(true);
   const keep = () => { p.nick = $('#sNick').value.trim() || p.nick; p.char = $('#sChar').value.trim() || p.char; S.set.url = $('#sUrl').value.trim(); S.set.key = $('#sKey').value.trim(); save(); };
   $('#sSave').onclick = () => { keep(); toast('저장했어요'); go('home'); };
   $('#sSend').onclick = () => { keep(); if (!S.set.url) return toast('주소를 먼저 넣어 주세요'); sendRow({ date: today(), nick: p.nick, kind: '연결 시험', unit: '-', label: '', correct: 0, half: 0, total: 0, score: 0, hints: 0, mins: 0, words: '', note: '시트 연결 확인' }); toast('보냈어요! 아빠 시트에 한 줄이 생겼는지 확인해 주세요'); };
@@ -770,6 +778,31 @@ function vPrintTest() {
   wire();
   $('#bPT').onclick = () => printSet({ date: today(), u: 'u1', label: '시험', items: ['easy', 'easy', 'easy', 'easy', 'mid', 'mid', 'mid', 'mid', 'hard', 'hard'].map((lv, i) => ({ u: 'u1', lv, seed: 777 + i * 13 })) });
 }
+
+/* ===== 앱 업데이트 ===== */
+// 새 버전 확인: 서버의 changelog.js 맨 위 버전과 지금 버전(APP_VER)을 비교. 기록·진도(localStorage)와 녹음 캐시는 건드리지 않는다.
+let NEWVER = null, SWREG = null;
+const latestRemote = () => fetch('changelog.js', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => (/v:\s*'([^']+)'/.exec(t) || [])[1] || null).catch(() => null);
+function markNew(v) { if (!v || v === APP_VER || NEWVER === v) return; NEWVER = v; if ((location.hash.slice(1) || 'home') === 'home' && !RUN) vHome(); } // 홈에서만 띠를 띄운다(문제 푸는 중엔 X)
+async function checkUpdate() { markNew(await latestRemote()); }
+async function doUpdate(manual) {
+  try { if (SWREG) await SWREG.update(); } catch (e) { }
+  const v = await latestRemote();
+  if (v && v !== APP_VER) {
+    toast('새 버전으로 바꾸는 중…');
+    const w = SWREG && (SWREG.installing || SWREG.waiting);
+    if (w && 'serviceWorker' in navigator) { try { w.postMessage('skip'); } catch (e) { } await new Promise(r => { const t = setTimeout(r, 3000); navigator.serviceWorker.addEventListener('controllerchange', () => { clearTimeout(t); r(); }, { once: true }); }); }
+    location.reload(); return;
+  }
+  if (manual) toast(v ? `최신 버전이에요 (${APP_VER})` : '인터넷이 연결되면 다시 눌러 주세요');
+}
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(reg => {
+  SWREG = reg;
+  reg.addEventListener('updatefound', () => { const w = reg.installing; if (w) w.addEventListener('statechange', () => { if (w.state === 'activated' && navigator.serviceWorker.controller) checkUpdate(); }); });
+}).catch(() => { }));
+setTimeout(checkUpdate, 1500);
+// 업데이트 직후 한 번: "v…로 업데이트됐어요 · 바뀐 점"
+(() => { let last = null; try { last = localStorage.getItem('m3dho-ver'); localStorage.setItem('m3dho-ver', APP_VER); } catch (e) { } if (last && last !== APP_VER && typeof CHANGELOG !== 'undefined' && CHANGELOG[0]) setTimeout(() => toast(`${APP_VER}로 업데이트됐어요 · 바뀐 점: ${CHANGELOG[0].t.join(' / ')}`, 6000), 800); })();
 
 /* ===== 라우터 ===== */
 function route() {
