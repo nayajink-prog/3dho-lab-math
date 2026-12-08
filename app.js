@@ -1,7 +1,7 @@
 /* 3Dho LAB 수학 — 화면과 기록 */
 'use strict';
 // 앱 버전(설정 화면 아래에 표시). 고칠 때마다 sw.js 캐시 버전과 함께 올린다
-const APP_VER = 'v2026.12.08-3';
+const APP_VER = 'v2026.12.08-4';
 
 /* ===== 아빠의 마음 (아빠가 고칠 문장) ===== */
 const DAD = [
@@ -389,16 +389,19 @@ function pickMedia(tag, onSent, accept) {
 function mediaSheet(file, tag, onSent) {
   const url = URL.createObjectURL(file), vid = file.type.startsWith('video');
   const can = !!(navigator.canShare && navigator.canShare({ files: [file] }));
-  sheet(`<h2>📷 아빠에게 보내기</h2>${vid ? `<video src="${url}" controls playsinline style="width:100%;border-radius:12px;background:#000"></video><p class="sub">영상은 1분 안쪽이 잘 보내져요.</p>` : `<img src="${url}" style="width:100%;border-radius:12px">`}
+  sheet(`<h2>📷 아빠에게 보내기</h2><p style="font-size:1.25rem;font-weight:900;margin:0 0 8px;color:#1f66d1">카톡에서 「아빠」를 골라 보내요</p>${vid ? `<video src="${url}" controls playsinline style="width:100%;border-radius:12px;background:#000"></video><p class="sub">영상은 1분 안쪽이 잘 보내져요.</p>` : `<img src="${url}" style="width:100%;border-radius:12px">`}
   <button class="primary" id="mSend" style="width:100%;margin-top:10px">카톡으로 보내기</button>
-  ${onSent && !can ? `<button class="ghost" id="mDone" style="width:100%;margin-top:8px">카톡에서 직접 보냈어요 ✔</button>` : ''}`);
-  $('#mSend').onclick = () => shareFile(file, tag, onSent);
+  ${onSent ? `<div id="mDoneBox" ${can ? 'hidden' : ''}><p class="sub" style="margin:10px 0 4px;text-align:center">아빠에게 보냈으면 꼭 눌러 주세요 👇</p><button class="primary" id="mDone" style="width:100%">보냈어요 ✔</button></div>` : ''}`);
+  // 카톡 공유는 끝나도 성공 신호가 안 오는 일이 많다 → 공유 창을 연 뒤에는 항상 「보냈어요 ✔」로 기록(onSent)
+  $('#mSend').onclick = () => { shareFile(file, tag, onSent); const bx = $('#mDoneBox'); if (bx) bx.hidden = false; };
   const md2 = $('#mDone'); if (md2) md2.onclick = () => { closeSheet(); onSent(); };
 }
 function shareFile(file, tag, onSent) {
   const p = P(), text = `[3Dho 수학] ${p ? p.nick + ' ' : ''}${md(today())}${tag ? ' · ' + tag : ''}`;
-  if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], text }).then(() => { closeSheet(); if (onSent) onSent(); }).catch(() => { });
-  else toast('이 기기에서는 바로 못 보내요. 카톡에서 사진을 직접 골라 보내 주세요.');
+  if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], text })
+    .then(() => { closeSheet(); if (onSent) onSent(); })
+    .catch(e => { if (e && e.name === 'AbortError') return; toast('보냈으면 「보냈어요 ✔」를 눌러 주세요.'); }); // 실패해도 확인 버튼은 남겨 둔다
+  else toast('이 기기에서는 바로 못 보내요. 카톡에서 사진을 직접 골라 아빠에게 보낸 뒤 「보냈어요 ✔」를 눌러요.');
 }
 // 오늘의 문제 풀이 사진: 보내면 오늘 공부 끝. 아빠 시트에 「풀이 사진」 줄이 남는다(사진 자체는 카톡으로만).
 function paperPhoto() {
