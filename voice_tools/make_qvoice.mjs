@@ -4,6 +4,7 @@
 //  - 잘린 개수가 문장 수와 다르면 그 묶음은 버리고 다음에 더 작은 묶음으로 다시 한다.
 //  - 이미 있는 문장은 건너뛴다. make_voice.mjs(고정 문장, pages/voice)와 따로 돈다.
 // 사용: node voice_tools/make_qvoice.mjs [--units u1,u2] [--batches 5] [--size 12] [--out 폴더] [--list] [--batch [--job 10]]
+//  --batch --resume: 전에 맡긴 배치 결과만 받아 옴(새로 맡기지 않음)
 //  --batch: Batch API로 한꺼번에 맡긴다(일반 요청의 하루 한도와 따로, 요금 절반, 몇 분~24시간)
 import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync, readdirSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -124,6 +125,29 @@ if (args.includes('--batch')) {
   const H = { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey };
   const req = b => ({ contents: [{ parts: [{ text: readText(b) }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICE } } } } });
   const jf = join(HERE, 'qbatch_jobs.json'); // 맡긴 작업 기록(중간에 끊겨도 다시 받을 수 있게)
+  // --resume: 전에 맡긴 배치 작업(qbatch_jobs.json)의 결과만 받아 와 자른다(다시 맡기지 않아 요금이 안 든다). 받은 작업은 done 표시.
+  if (args.includes('--resume') && existsSync(jf)) {
+    const old = JSON.parse(readFileSync(jf, 'utf8'));
+    for (const job of old) {
+      if (job.done) continue;
+      if (job.bs.every(b => b.every(t => idx[key(t)]))) { job.done = true; continue; }
+      const r = await fetch(`${API}${job.name}`, { headers: H });
+      if (!r.ok) { console.log(`  ${job.name} 조회 실패 ${r.status}: ${(await r.text()).slice(0, 120)}`); if (r.status === 403) break; continue; }
+      const d = await r.json(), st = d.metadata?.state || '';
+      if (!/SUCCEEDED/.test(st)) { console.log(`  ${job.name} ${st}`); if (/FAILED|CANCELLED|EXPIRED/.test(st)) job.done = true; continue; }
+      (d.response?.inlinedResponses?.inlinedResponses || []).forEach((x, j) => {
+        const b = job.bs[x.metadata?.key != null ? +x.metadata.key : j];
+        if (b.every(t => idx[key(t)])) return;
+        const p = x.response?.candidates?.[0]?.content?.parts?.find(y => y.inlineData);
+        if (!p) return;
+        n++; if (cut(b, p.inlineData, '_' + j)) console.log(`묶음 ${n}: ${b.length}문장 만듦 (누적 ${ok})`);
+      });
+      job.done = true; writeFileSync(jf, JSON.stringify(old));
+    }
+    writeFileSync(jf, JSON.stringify(old));
+    console.log(`이어받기 끝: ${ok}문장. 남은 문장은 --resume 없이 다시 실행하면 새로 맡긴다`);
+    batches.splice(0); // 이번 실행은 받아오기만
+  }
   for (let round = 1; batches.length && round <= 6; round++) {
     const cur = batches.splice(0), jobs = [];
     for (let i = 0; i < cur.length; i += JOB) {
