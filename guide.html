@@ -330,5 +330,7 @@ $('#delCode').onclick=()=>{LS('g3-code',null);SUM=null;renderAll(ENC?null:'none'
 $('#delKey').onclick=()=>{LS('g3-key',null);sendState();renderSettings()};
 
 route();sendState();loadData();
+// 보호자만 쓰는 폰도 아이 앱과 같은 sw.js(화면·자료는 늘 새로, 오프라인이면 캐시)
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 </body></html>
