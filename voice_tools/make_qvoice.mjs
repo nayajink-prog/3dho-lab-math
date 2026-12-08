@@ -4,6 +4,7 @@
 //  - 잘린 개수가 문장 수와 다르면 그 묶음은 버리고 다음에 더 작은 묶음으로 다시 한다.
 //  - 이미 있는 문장은 건너뛴다. make_voice.mjs(고정 문장, pages/voice)와 따로 돈다.
 // 사용: node voice_tools/make_qvoice.mjs [--units u1,u2] [--batches 5] [--size 12] [--out 폴더] [--list] [--batch [--job 10]]
+//  --partial: 경계 수가 맞는 묶음에서 길이가 맞는 문장만 살림(나머지는 qredo.json → 한 문장씩 다시)
 //  --recut: 보관해 둔 버린 소리(qfail/)를 요청 없이 다시 잘라 봄
 //  --batch --resume: 전에 맡긴 배치 결과만 받아 옴(새로 맡기지 않음)
 //  --batch: Batch API로 한꺼번에 맡긴다(일반 요청의 하루 한도와 따로, 요금 절반, 몇 분~24시간)
@@ -76,7 +77,7 @@ async function tts(text) {
   }
 }
 
-let ok = 0, bad = 0, n = 0, tokIn = 0, tokOut = 0; // usageMetadata 합계(비용 계산용)
+let ok = 0, bad = 0, n = 0, tokIn = 0, tokOut = 0, partial = 0; const PARTIAL = args.includes('--partial'); // usageMetadata 합계(비용 계산용)
 const tally = u => { if (u) { tokIn += u.promptTokenCount || 0; tokOut += u.candidatesTokenCount || 0; } };
 // 문장마다 줄을 비워 두면 문장 사이에 긴 쉼이 생긴다
 // 괄호는 문장 안에 긴 쉼을 만들어 잘못 잘리므로 읽을 때만 쉼표로 바꾼다
@@ -115,14 +116,30 @@ function cut(b, d, tag = '') {
   const syl = t => (t.match(/[가-힣]/g) || []).length + (t.match(/\d/g) || []).length * 1.2;
   const per = (total - inner.reduce((a, [s, e]) => a + (e - s), 0)) / b.reduce((a, t) => a + syl(t), 0);
   const rate2 = lens.map((L, i) => L / (syl(b[i]) * per));
-  const fail = b.length > 1 && (inner.length !== b.length - 1 || rate2.some(x => x < 0.6 || x > 1.6));
+  let fail = b.length > 1 && (inner.length !== b.length - 1 || rate2.some(x => x < 0.6 || x > 1.6));
+  // 부분 회수(--partial): 경계 수는 맞는데 일부만 어긋나면, 자기 길이비 0.75~1.3이고 양옆도 0.6~1.6인 문장만 살린다.
+  // 나머지 문장만 다시 만들면 된다(돈 낸 소리를 최대한 쓴다). 숫자·글자 검수는 받아쓰기에서 한 번 더 한다.
+  let keep = null;
+  if (fail && PARTIAL && inner.length === b.length - 1) {
+    const okR = i => i < 0 || i >= b.length || (rate2[i] >= 0.6 && rate2[i] <= 1.6);
+    keep = b.map((t, i) => rate2[i] >= 0.75 && rate2[i] <= 1.3 && okR(i - 1) && okR(i + 1));
+    if (keep.some(Boolean)) fail = false; else keep = null;
+  }
   if (fail) { console.log(`  묶음 버림(쉼 ${inner.length}/${b.length - 1}, 길이비 ${rate2.map(x => x.toFixed(1)).join(' ')})`); bad++; unlinkSync(raw);
     // 버린 소리도 이미 돈을 낸 것이라 지우지 않고 보관(voice_tools/qfail/, 커밋 안 함) → --recut로 다시 자르기 시험
     { const fd = join(HERE, 'qfail'); mkdirSync(fd, { recursive: true }); const h = key(b.join('|')); writeFileSync(join(fd, h + '.json'), JSON.stringify(b)); try { execFileSync(ff, ['-y', '-loglevel', 'error', '-i', wav, '-c:a', 'flac', join(fd, h + '.flac')]); } catch { } unlinkSync(wav); }
     // 버린 묶음은 반으로 나눠 맨 앞에 다시 넣는다(한 문장이면 자를 필요가 없어 실패하지 않음)
     if (b.length > 1) batches.unshift(b.slice(0, b.length >> 1), b.slice(b.length >> 1));
     return false; }
+  if (keep) { // 버린 문장은 qfail에 원본 소리와 함께 남기고, 다시 만들 목록(qredo.json)에 적는다
+    const fd = join(HERE, 'qfail'); mkdirSync(fd, { recursive: true }); const h = key(b.join('|'));
+    writeFileSync(join(fd, h + '.json'), JSON.stringify(b)); try { execFileSync(ff, ['-y', '-loglevel', 'error', '-i', wav, '-c:a', 'flac', join(fd, h + '.flac')]); } catch { }
+    const rf = join(HERE, 'qredo.json'), redo = existsSync(rf) ? JSON.parse(readFileSync(rf, 'utf8')) : [];
+    b.forEach((t, i) => { if (!keep[i] && !redo.includes(t)) redo.push(t); }); writeFileSync(rf, JSON.stringify(redo, null, 0));
+    console.log(`  부분 회수: ${keep.filter(Boolean).length}/${b.length}`); partial += keep.filter(x => !x).length;
+  }
   b.forEach((t, i) => {
+    if (keep && !keep[i]) return;
     const k = key(t), mp3 = join(OUT, k + '.mp3');
     execFileSync(ff, ['-y', '-loglevel', 'error', '-ss', cuts[i].toFixed(3), '-to', cuts[i + 1].toFixed(3), '-i', wav, '-af',
       `silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse,atempo=${TEMPO},apad=pad_dur=0.15`,
@@ -142,7 +159,7 @@ if (args.includes('--recut')) {
     if (!existsSync(fl) || b.every(t => idx[key(t)])) continue;
     const tmp = join(OUT, '_recut.wav'); execFileSync(ff, ['-y', '-loglevel', 'error', '-i', fl, tmp]);
     const before = bad;
-    if (cut(b, { data: readFileSync(tmp).toString('base64'), mimeType: 'audio/wav' }, '_rc')) { unlinkSync(join(fd, f)); unlinkSync(fl); console.log(`다시 자름: ${b.length}문장 (누적 ${ok})`); }
+    if (cut(b, { data: readFileSync(tmp).toString('base64'), mimeType: 'audio/wav' }, '_rc')) { if (b.every(t => idx[key(t)])) { unlinkSync(join(fd, f)); unlinkSync(fl); } console.log(`다시 자름: ${b.filter(t => idx[key(t)]).length}/${b.length}문장 (누적 ${ok})`); }
     else { bad = before; batches.splice(0, 2); } // 다시 실패하면 그대로 둔다(cut이 새로 보관한 사본과 반쪽 재시도는 무시)
     try { unlinkSync(tmp); } catch { }
   }
