@@ -1,62 +1,156 @@
 {
-  "updated": "12월 8일 22:17",
-  "nick": "린",
-  "progress": {
-    "done": 3,
-    "total": 16,
-    "pct": 19
+ "updated": "12월 8일 22:17",
+ "nick": "린",
+ "progress": {
+  "done": 3,
+  "total": 16,
+  "pct": 19
+ },
+ "unit": {
+  "no": 4,
+  "title": "분모가 다른 덧셈·뺄셈",
+  "state": "연습 중 (오늘의 문제 2/4일)"
+ },
+ "streak": 3,
+ "recent": [
+  {
+   "date": "2026-12-08",
+   "kind": "오늘의 문제",
+   "score": 9,
+   "total": 10,
+   "hints": 1,
+   "photo": false
   },
-  "unit": {
-    "no": 4,
-    "title": "분모가 다른 덧셈·뺄셈",
-    "state": "연습 중 (오늘의 문제 2/4일)"
+  {
+   "date": "2026-12-08",
+   "kind": "추가 연습",
+   "score": 7,
+   "total": 10,
+   "hints": 0,
+   "photo": null
   },
-  "streak": 3,
-  "recent": [
-    {
-      "date": "2026-12-08",
-      "kind": "오늘의 문제",
-      "score": 9,
-      "total": 10,
-      "hints": 1,
-      "photo": false
-    },
-    {
-      "date": "2026-12-08",
-      "kind": "추가 연습",
-      "score": 7,
-      "total": 10,
-      "hints": 0,
-      "photo": null
-    },
-    {
-      "date": "2026-12-07",
-      "kind": "오늘의 문제",
-      "score": 8.5,
-      "total": 10,
-      "hints": 2,
-      "photo": true
-    }
-  ],
-  "weakTypes": [
-    "분모가 다른 뺄셈",
-    {
-      "unit": "통분",
-      "hints": 2
-    }
-  ],
-  "requests": [
-    {
-      "date": "12/8",
-      "who": "엄마",
-      "text": "연습지 글씨를 조금 크게",
-      "status": "접수",
-      "ver": ""
-    }
-  ],
-  "hint": "오늘은 풀이 사진이 아직이에요. 저녁에 한 번만 챙겨 주세요.",
-  "send": {
-    "url": "https://script.google.com/macros/s/FAKE/exec",
-    "key": "FAKE-KEY"
+  {
+   "date": "2026-12-07",
+   "kind": "오늘의 문제",
+   "score": 8.5,
+   "total": 10,
+   "hints": 2,
+   "photo": true
   }
+ ],
+ "weakTypes": [
+  "분모가 다른 뺄셈",
+  {
+   "unit": "통분",
+   "hints": 2
+  }
+ ],
+ "requests": [
+  {
+   "date": "12/8",
+   "who": "엄마",
+   "text": "연습지 글씨를 조금 크게",
+   "status": "접수",
+   "ver": ""
+  }
+ ],
+ "hint": "오늘은 풀이 사진이 아직이에요. 저녁에 한 번만 챙겨 주세요.",
+ "units": [
+  {
+   "no": 1,
+   "title": "분수의 뜻과 크기 비교",
+   "pct": 100,
+   "state": "통과(진단)"
+  },
+  {
+   "no": 2,
+   "title": "약분과 기약분수",
+   "pct": 100,
+   "state": "통과(진단)"
+  },
+  {
+   "no": 3,
+   "title": "통분",
+   "pct": 100,
+   "state": "통과(진단)"
+  },
+  {
+   "no": 4,
+   "title": "분모가 다른 덧셈·뺄셈",
+   "pct": 50,
+   "state": "연습 중 2/4일"
+  },
+  {
+   "no": 5,
+   "title": "대분수와 가분수",
+   "pct": 0,
+   "state": "잠김"
+  },
+  {
+   "no": 6,
+   "title": "소수와 분수",
+   "pct": 0,
+   "state": "잠김"
+  },
+  {
+   "no": 7,
+   "title": "약수와 배수",
+   "pct": 0,
+   "state": "잠김"
+  },
+  {
+   "no": 8,
+   "title": "분수의 곱셈",
+   "pct": 0,
+   "state": "잠김"
+  },
+  {
+   "no": 9,
+   "title": "분수의 나눗셈",
+   "pct": 0,
+   "state": "잠김"
+  },
+  {
+   "no": 10,
+   "title": "소수의 곱셈·나눗셈",
+   "pct": 0,
+   "state": "잠김"
+  },
+  {
+   "no": 11,
+   "title": "각도와 삼각형·사각형",
+   "pct": 0,
+   "state": "잠김"
+  },
+  {
+   "no": 12,
+   "title": "넓이 (직사각형·삼각형·원)",
+   "pct": 0,
+   "state": "잠김"
+  },
+  {
+   "no": 13,
+   "title": "부피와 겉넓이",
+   "pct": 0,
+   "state": "잠김"
+  },
+  {
+   "no": 14,
+   "title": "비와 비율",
+   "pct": 0,
+   "state": "잠김"
+  },
+  {
+   "no": 15,
+   "title": "비례식과 비례배분",
+   "pct": 0,
+   "state": "잠김"
+  },
+  {
+   "no": 16,
+   "title": "그래프 (띠·원그래프)",
+   "pct": 0,
+   "state": "잠김"
+  }
+ ]
 }

@@ -1,251 +1,328 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- 3Dho 보호자 안내 v3.0 (2026-12-08) — 메뉴별 화면·해시 라우팅. 디자인은 3dho-lab 메인 앱(tools/ref_3dho_lab_ui.txt) 그대로, 폭만 1100px.
+     업데이트 내역은 changelog.js, 공부 현황은 guide-data.enc.json(보호자 코드로 해독) -->
 <title>3Dho 보호자</title>
 <link rel="manifest" href="guide.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="3Dho 보호자"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#1f66d1">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem('g3-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Space+Grotesk:wght@700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
 <style>
-:root{--bg:#f5f7fa;--card:#fff;--ink:#111418;--sub:#4a5361;--accent:#1f66d1;--good:#1d7a49;--bad:#b4332d;--line:#dfe4ea;--soft:#eaf1fb;--tip:#fff6e6;--thead:#e8f0fb;--a:#c76a12}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1216;--card:#171b21;--ink:#e9edf2;--sub:#aab3c0;--accent:#6aa4ff;--good:#4cc38a;--bad:#ff7b72;--line:#2a313a;--soft:#1b2633;--tip:#2a2418;--thead:#1d2733;--a:#f0a35a}}
+/* 3dho-lab 메인 앱과 같은 변수·상단 바·서랍 메뉴·패널. 다른 점: 본문 폭 1100px, 표 머리 파스텔 */
+:root{
+  --bg:#f5f7fa; --surface:#ffffff; --sunk:#eef1f5; --ink:#111418; --muted:#555d68; --line:#dfe3e8;
+  --accent:#1f66d1; --accent-ink:#ffffff; --accent-soft:#e8f0fc; --brand:#111418;
+  --good:#1d7a49; --good-soft:#e1f3e8; --warn:#94600e; --warn-soft:#faefdc; --bad:#b4332d; --bad-soft:#fce6e4;
+  --f-body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --f-num:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --r:12px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0c0e11; --surface:#15181d; --sunk:#1c2026; --ink:#eef1f4; --muted:#a6aeb8; --line:#2b3038;
+  --accent:#6ea6ff; --accent-ink:#0a1322; --accent-soft:#16253d; --brand:#eef1f4;
+  --good:#6fd39b; --good-soft:#12301f; --warn:#f0bd62; --warn-soft:#33270f; --bad:#ff8a82; --bad-soft:#3a1a18; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0c0e11; --surface:#15181d; --sunk:#1c2026; --ink:#eef1f4; --muted:#a6aeb8; --line:#2b3038;
+  --accent:#6ea6ff; --accent-ink:#0a1322; --accent-soft:#16253d; --brand:#eef1f4;
+  --good:#6fd39b; --good-soft:#12301f; --warn:#f0bd62; --warn-soft:#33270f; --bad:#ff8a82; --bad-soft:#3a1a18; color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:'IBM Plex Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-size:15px;line-height:1.5}
-.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
-.cover{padding:18px 0 10px;display:flex;align-items:center;gap:14px}
-.cover img{width:64px;height:64px}
-h1,h2{font-family:'Space Grotesk','IBM Plex Sans KR',sans-serif;letter-spacing:-.01em}
-h1{font-size:1.45rem;margin:0}h2{font-size:1.08rem;margin:0 0 8px}
-.mono,.num{font-family:'IBM Plex Mono',ui-monospace,monospace}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 12px}
-.card.hl{border:2px solid var(--accent)}
-.row2{display:grid;grid-template-columns:1fr;gap:12px;margin:0 0 12px}.row2>.card{margin:0;min-width:0}
-@media(min-width:900px){.row2{grid-template-columns:1fr 1fr}}
-.n{display:inline-flex;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;align-items:center;justify-content:center;font-weight:700;margin-right:6px;font-size:.85rem}
-ol,ul{padding-left:20px;margin:4px 0}li{margin:2px 0}
-.sub{color:var(--sub);font-size:.88rem}
-.btn{display:inline-block;text-align:center;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;padding:10px 14px;border-radius:10px;margin-top:8px;border:0;font:inherit;font-weight:700;cursor:pointer}
-.btn.o{background:var(--card);color:var(--accent);border:1.5px solid var(--accent)}
-.btn.g{background:transparent;color:var(--sub);border:1px solid var(--line);padding:6px 10px;font-weight:600}
-.tip{background:var(--tip);border-radius:10px;padding:8px 12px;margin-top:8px}
-.tabs{display:flex;gap:6px;margin:6px 0}.tabs button{flex:1;font:inherit;font-weight:700;padding:7px;border-radius:9px;border:1.5px solid var(--line);background:var(--card);color:var(--ink)}
-.tabs button.on{border-color:var(--accent);color:var(--accent)}
-[data-os]{display:none}[data-os].on{display:block}
-b.k{background:var(--soft);padding:1px 6px;border-radius:6px}
-details>summary{cursor:pointer;font-weight:700;list-style:none}details>summary::-webkit-details-marker{display:none}
-details>summary::before{content:'▸ ';color:var(--accent)}details[open]>summary::before{content:'▾ '}
-details.card>summary h2{display:inline;margin:0}
-input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:9px;padding:8px 10px}
-textarea{width:100%;min-height:96px;resize:vertical}
-table{width:100%;border-collapse:collapse;font-size:.9rem}th{background:var(--thead);font-weight:700}
-th,td{border:1px solid var(--line);padding:4px 6px;text-align:left;white-space:nowrap}
-.bar{height:10px;background:var(--soft);border-radius:6px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--good)}
-.ok{color:var(--good);font-weight:700}.no{color:var(--bad);font-weight:700}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0}
-.st{display:inline-block;padding:0 8px;border-radius:999px;background:var(--soft);font-size:.82rem;font-weight:700}
-.foot{text-align:center;margin:16px 0 30px}
-.scroll{overflow-x:auto}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.6;margin:0}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.wrap{max-width:1100px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.top .wrap{padding-block:10px 0}
+.brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:10px}
+.brand h1{font-size:18px;margin:0;letter-spacing:-.01em}
+.brand .where{margin-left:auto;font-size:13px;color:var(--muted)}
+h2{font-size:17px;margin:0;text-wrap:balance}
+h3{font-size:15px;margin:0}
+.muted{color:var(--muted)}.small{font-size:13px}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+main{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding-top:20px}main>*{min-width:0}
+section[data-r]{display:none;gap:16px}section[data-r].on{display:grid}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:12px;min-width:0}
+.panel,.panel *{overflow-wrap:break-word;word-break:keep-all}
+.panel p,.panel ol,.panel ul{margin:0}.panel ol,.panel ul{padding-left:20px;display:grid;gap:4px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:900px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.stat{display:grid;gap:2px}.stat b{font-family:var(--f-num);font-size:26px;line-height:1.1}.stat span{font-size:12px;color:var(--muted);letter-spacing:.02em}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;align-items:baseline}.kv>span:nth-child(odd){color:var(--muted);font-size:13px}
+button,.btn{font:inherit;font-weight:600;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:9px 14px;cursor:pointer;min-height:40px;text-decoration:none;display:inline-flex;align-items:center}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+button.ghost{background:transparent}
+button:disabled{opacity:.5;cursor:default}
+select,input,textarea{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);min-height:40px}
+textarea{width:100%;min-height:110px;resize:vertical}
+nav.tabs a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top;white-space:nowrap}
+th{font-size:12px;color:var(--ink);font-weight:600;letter-spacing:.02em;background:var(--accent-soft)}
+td.wrap{white-space:normal}
+.bar{height:8px;background:var(--sunk);border-radius:4px;overflow:hidden;min-width:60px}.bar i{display:block;height:100%;background:var(--accent)}
+.good{color:var(--good);font-weight:600}.bad{color:var(--bad);font-weight:600}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;text-align:center}
+.week div{border:1px solid var(--line);border-radius:8px;padding:6px 0;font-size:13px;line-height:1.4}.week div.y{background:var(--accent-soft);border-color:var(--accent)}
+.explain{border-left:3px solid var(--accent);padding:8px 12px;background:var(--sunk);border-radius:0 8px 8px 0;font-size:14px}
+.empty{color:var(--muted);padding:8px 0}
+a.link{color:var(--accent);font-weight:600;text-decoration:none}
+b.k{background:var(--sunk);padding:0 6px;border-radius:5px;font-weight:600}
+.logo{display:inline-flex;align-items:center;gap:8px;color:var(--brand)}.logo .wm{font-family:"Space Grotesk",var(--f-body);font-weight:700;font-size:21px;letter-spacing:-.02em;line-height:1}.logo .wm i{font-style:normal}.logo b{font-family:"Space Grotesk",var(--f-body);font-size:11px;font-weight:700;letter-spacing:.32em;padding:3px 3px 3px 7px;border:1.5px solid var(--accent);border-radius:4px;color:var(--accent);line-height:1}
+.logo .sub{font-size:14px;font-weight:600;color:var(--muted);font-family:var(--f-body)}
+.menubtn{border:0;background:transparent;padding:6px;min-height:40px;display:grid;place-items:center;color:var(--ink)}
+.drawer{position:fixed;inset:0;z-index:30;display:flex}
+.drawer[hidden]{display:none!important}
+.drawer .pane{width:min(300px,84vw);height:100%;overflow:auto;background:var(--surface);border-right:1px solid var(--line);display:grid;align-content:start;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px calc(env(safe-area-inset-bottom,0px) + 16px) max(16px,env(safe-area-inset-left,0px))}
+.drawer .scrim{flex:1;background:color-mix(in srgb,#000 45%,transparent)}
+.drawer nav{display:grid;gap:2px;margin-top:6px}
+.drawer nav a{padding:11px 12px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:500}
+.drawer nav a[aria-current="page"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.drawer nav hr{border:0;border-top:1px solid var(--line);margin:8px 0;width:100%}
+.drawer nav .grp{font-size:12px;color:var(--muted);padding:6px 12px 0}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--sunk);border-radius:10px;padding:3px;gap:3px}
+.seg button{min-height:34px;border:0;background:transparent;font-size:13px;font-weight:600;color:var(--muted);border-radius:8px;padding:4px;justify-content:center}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px color-mix(in srgb,#000 18%,transparent)}
 </style></head><body>
-<header class="wrap cover"><img src="char/hi.png" alt=""><div><h1>3Dho 수학 · 보호자</h1><div class="sub">공부 현황, 오늘 확인할 것, 매일 흐름을 한곳에 모았어요.</div></div></header>
+<header class="top"><div class="wrap">
+  <div class="brand"><button type="button" class="menubtn" id="menuBtn" aria-label="메뉴 열기" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h1><span class="logo"><span class="wm"><i>3D</i>ho</span><b>LAB</b><span class="sub">수학 보호자</span></span></h1><span class="where" id="where"></span></div>
+</div></header>
+<div class="drawer" id="drawer" hidden>
+  <div class="pane">
+    <div class="row"><span class="logo"><span class="wm"><i>3D</i>ho</span><b>LAB</b></span><button type="button" class="ghost" id="menuClose" aria-label="메뉴 닫기" style="margin-left:auto;min-height:36px">닫기</button></div>
+    <div class="seg" role="group" aria-label="화면 테마"><button type="button" data-th="system">시스템</button><button type="button" data-th="light">라이트</button><button type="button" data-th="dark">다크</button></div>
+    <nav id="tabs">
+      <a href="#home">홈</a><a href="#records">기록</a><a href="#units">단원 진도</a><a href="#request">개선 요청</a>
+      <hr><span class="grp">가끔 봄</span>
+      <a href="#howto">사용 안내</a><a href="#check">오늘 확인할 것</a><a href="#changes">업데이트 내역</a><a href="#setup">처음 준비·설치</a><a href="#settings">설정</a>
+    </nav>
+  </div>
+  <div class="scrim" id="scrim"></div>
+</div>
+
 <main class="wrap">
+<section data-r="home" id="home"></section>
+<section data-r="records" id="records"></section>
+<section data-r="units" id="units"></section>
 
-<details class="card" id="a2hs"><summary><h2>📲 홈 화면에 추가하기</h2> <span class="sub">— 앱처럼 바로 열기</span></summary>
-<ul><li><b>아이폰</b>: 사파리로 이 페이지 열기 → 아래 <b class="k">공유 □↑</b> → <b class="k">홈 화면에 추가</b> → <b class="k">추가</b></li>
-<li><b>안드로이드</b>: 크롬으로 이 페이지 열기 → 오른쪽 위 <b class="k">⋮</b> → <b class="k">홈 화면에 추가</b></li></ul>
-<p class="sub">홈 화면에 「3Dho 보호자」 아이콘이 생겨요. 아이 앱(3Dho 수학)과는 따로예요.</p></details>
-
-<div class="row2">
-<div class="card hl"><h2>📊 공부 현황</h2><div id="stat"></div></div>
-<div class="card"><h2>🆕 최근 업데이트</h2><ul id="chnew"></ul><p class="sub" style="margin:6px 0 0">전체 내역은 맨 아래 「📋 업데이트 내역」에 있어요. 앱은 <b class="k">⚙️ 설정 → 🔄 최신 버전으로 업데이트</b>로 바로 바꿀 수 있어요.</p></div>
-</div>
-
-<div class="card hl" style="border-color:#1f66d1"><h2>📢 오늘 확인할 것 <span class="sub">· 12월 8일 업데이트</span></h2>
-<p class="sub">먼저 앱을 <b>완전히 닫았다가 다시 열기</b>를 두 번 해 주세요. 그래야 새 버전으로 바뀌어요.</p>
-<ol><li>☐ <b>오늘의 문제 10문제</b>가 나오는지 (실력에 따라 쉬움·어려움이 섞여요). 첫날·새 단원 날은 <b>그림 설명 + 미리보기 5문제를 끝낸 뒤</b>에 나와요 — 아래 5번 참고</li>
-<li>☐ <b>연습지 출력</b>이 되는지 — 아이 앱, 엄마 폰(「엄마에게 출력 부탁하기」 링크) 둘 다</li>
-<li>☐ 답 입력 뒤 <b class="k">📷 풀이 사진 찍고 결과 보내기</b> → ① 결과 글, ② 풀이 사진을 <b>둘 다 가족 단톡방</b>에 보낸 뒤 <b class="k">보냈어요 ✔</b>를 누르면 단톡방에 글과 사진이 모두 오고, 아빠 시트에 「풀이 사진」 <b>한 줄</b>이 생기는지 (글만 오면 끝줄에 "📷 풀이 사진: 아직"이 붙어요)</li>
-<li>☐ 연습지를 출력하면 <b>오늘의 문제 + ➕ 추가 연습지</b>가 함께 나오는지 (양면이면 2장, 단면이면 4장) — 아래 5번</li>
-<li>☐ 홈에 <b>⚡ 빠른 점검</b> 카드가 보이는지 (진단으로 건너뛴 단원을 하루 1단원씩 5문제) — 아래 🎯</li>
-<li>☐ <b>약분 안 한 답도 정답</b>인지 — 예: 답이 3/4인 문제에 6/8을 써도 정답, 아래에 "약분하면 3/4이에요" 안내. 문제에 「기약분수로」「대분수로」가 적힌 문제만 그 모양으로 써야 정답이에요</li>
-<li>☐ 연습지 <b>각 쪽 오른쪽 아래 쪽 번호</b>(1/4, 2/4 …, 아이폰에서 출력해도 나와요)와 앞면 맨 아래 <b>"다 풀면: 앱에 답 입력 → 📷 사진 찍어 아빠에게"</b> 줄이 보이는지</li>
-<li>☐ 답 입력이 끝나면 결과 화면 맨 위에 <b>「📷 풀이 사진 찍고 결과 보내기」 큰 버튼</b>과 "마지막 1단계 남았어요"가 나오는지</li>
-<li>☐ <b>⚙️ 설정</b> 아래에 앱 버전 <b>v2026.12.08-7</b>과 「📋 업데이트 내역」이 보이는지 (버전이 낮으면 「🔄 최신 버전으로 업데이트」)</li>
-<li>☐ 단원 목록에 <b>2부(약수와 배수 ~ 그래프)</b>가 보이는지 (10분 진단은 분수만 봐요)</li>
-<li>☐ <b>문제 읽어 주기 목소리</b> — 🔊를 눌러 2~3문제 들어 보기. 아빠가 "목소리 업데이트됐어"라고 카톡하면 확인해 주세요. 문제 글·힌트가 앱 안내와 같은 <b>여자 성우 목소리</b>로 나오면 정상이에요. 그래프 단원 일부 어려운 문제는 원래 폰 기계 목소리로 읽어요.</li>
-<li>☐ 문제마다 <b>소리 크기</b>가 비슷한지</li></ol>
-<div class="tip">이상한 게 있으면 <b>그 화면을 캡처해서 아빠에게 카톡</b>만 해 주세요. 고치는 건 아빠가 해요.</div></div>
-
-<div class="row2">
-<div class="card"><h2><span class="n">5</span>매일 흐름 (20~30분)</h2>
-<div class="tip" style="margin:0 0 8px"><b>첫날·새 단원이 열린 날은 집에서 먼저</b>: 앱 홈에 「새 단원 · 그림 설명 보고 시작하기」가 보이면, 독서실 가기 전에 <b>폰으로 그림 설명 + 미리보기 5문제(10분 안팎)</b>를 먼저 해요. 끝나면 그 자리에서 「오늘의 문제」와 <b>🖨️ 연습지 출력</b>이 열려요. 새 개념을 그림으로 먼저 보고 종이로 연습하게 하려는 순서예요.</div>
-<ol><li>앱 홈 「오늘의 문제」(10문제) → <b>연습지 출력</b>, 또는 <b class="k">👩 엄마에게 출력 부탁하기</b>. <b>➕ 추가 연습지 10문제</b>도 한 번에 함께 나와요 (독서실에서는 출력이 안 되니 집에서 한꺼번에)</li>
-<li><b>독서실에서 종이에 연필로 풀이를 쓰면서</b> 풀기 (막히면 연습지 뒷면 그림 힌트). <b>시간이 남으면 추가 연습지</b>까지</li>
-<li>집에 와서 앱 「풀기·답 입력」에 답 넣기. 추가 연습지는 <b class="k">➕ 추가 연습지 답 입력</b>(선택) — 아빠 시트에 「추가 연습」으로 남고, 진도·연속 일수에는 영향이 없어요</li>
-<li>틀린 건 앱의 힌트·그림으로 다시</li>
-<li><b>📷 풀이 사진 찍고 결과 보내기</b> — 종이 풀이를 찍으면 ① 결과 글 ② 풀이 사진을 차례로 <b>가족 단톡방(아빠)</b>에 보내요. 앱이 받는 방을 정할 수 없어서 아이가 두 번 모두 같은 단톡방을 골라야 해요(아이폰 카톡은 사진과 글을 한 번에 보내면 글이 빠질 수 있어 두 번에 나눴어요). 보낸 뒤 <b class="k">보냈어요 ✔</b>를 눌러야 "오늘 공부 끝"이 되고 아빠 시트에 기록돼요. 연습지는 파일에 모아 두기</li></ol>
-<div class="tip"><b>엄마 폰으로 출력하기</b>: 아이가 「엄마에게 출력 부탁하기」를 누르면 카톡으로 링크가 와요. 링크를 열고 <b class="k">🖨️ 연습지 출력</b>을 누르면 아이 앱과 똑같은 연습지가 나와요. 구글 시트 「한눈에」 탭의 <b>최근 연습지</b> 링크로도 열 수 있어요. (아이가 그날 앱을 한 번 열어야 그날 연습지가 생겨요.)</div>
-<p class="sub">문제 수와 난이도는 실력에 따라 저절로 바뀌어요. 전날 거의 다 맞히면 어려운 문제가 늘고, 많이 틀리면 줄어요. 10문제 중 <b>2문제는 지난 단원</b>에서 나와 잊지 않게 해요(첫 단원은 제외). 추가 연습지는 지난 단원 + 이번 단원 보통·어려움 문제예요.</p>
-<div class="tip"><b>엄마 확인</b>: 연습지 맨 위 「엄마 확인 ☐」에 체크하고 칭찬 한마디만 적어 주세요. 진도는 아빠가 공유한 구글 시트의 <b>「한눈에」</b> 탭에서 볼 수 있어요(마지막 공부한 날, 연속 일수, 단원별 진도).</div></div>
-<div class="card"><h2>🎯 다음 단원으로 넘어가는 테스트</h2>
-<p>단원마다 관문이 두 번 있어요. <b>둘 다 앱에서 바로 푸는 테스트라 집에서 폰으로</b> 해요 (연습지 출력 없음).</p>
-<ol><li><b>단원 확인 도전</b> — 오늘의 문제를 <b>4일 이상</b> 하면 홈에 버튼이 생겨요(홈에 「도전까지 n일 더」가 보여요). 한 단원을 5~6일 동안 충분히 다지고 넘어가요. <b>10문제 중 8점</b>이면 통과(힌트를 연 문제는 0.5점) → <b>다음 단원이 바로 열려요.</b> 못 넘으면 다음 날 다시 도전, 횟수 제한 없어요.</li>
-<li><b>3일 뒤 복습</b> — 통과 3일 뒤 홈에 저절로 떠요. <b>5문제 중 4개</b>면 🏅 배지. 떨어져도 다음 날 다시 나오고, 다음 단원 공부는 그대로 해요.</li></ol>
-<div class="tip">미리보기 5문제를 힌트 없이 다 맞히면 두 관문을 건너뛰고 바로 배지와 다음 단원이에요. 테스트 날은 <b>힌트 없이 혼자 풀기</b>만 지켜봐 주세요.</div>
-<div class="tip"><b>⚡ 빠른 점검</b>: 10분 진단으로 건너뛴 단원(예: 분수의 뜻과 크기 비교·약분과 기약분수·통분)을 정말 아는지 <b>하루 1단원씩 힌트 없이 5문제</b>로 확인해요. <b>4개 이상</b>이면 그대로, <b>3개 이하</b>면 그 단원을 그림 설명·미리보기부터 다시 해요. 그동안 지금 단원은 기록 그대로 멈춰 있다가, 다시 연 단원을 마치면 이어서 해요.</div></div>
-</div>
-
-<details class="card"><summary><h2>🧰 처음 준비</h2> <span class="sub">— 앱 설치, 기록 연결, 시험 출력, 첫 시간, 폰 시간 제한</span></summary>
-<div class="card hl"><h2>한눈에 보기</h2>
-<ol><li><b>앱 설치</b> — 아이 폰(또는 탭) 홈 화면에 추가</li>
-<li><b>아빠 기록 연결</b> — 아빠가 카톡으로 보낸 두 줄 붙여 넣기</li>
-<li><b>시험 출력</b> — 프린터로 연습지 한 장 뽑아 보기</li>
-<li><b>첫 시간</b> — 아이와 같이 아빠의 마음 → 사용법 → 10분 진단</li>
-<li><b>시간 제한</b> — 공부 앱만 예외로 두기</li></ol></div>
-<div class="card"><h2><span class="n">1</span>앱 설치</h2>
-<div class="tabs"><button class="on" data-t="and">안드로이드</button><button data-t="ios">아이폰</button></div>
-<div data-os="and" class="on"><ol>
-<li><b>크롬</b>으로 아래 주소를 열어요. (카톡에서 누르면 크롬으로 넘어가요)</li>
-<li>오른쪽 위 <b class="k">⋮</b> → <b class="k">홈 화면에 추가</b>(또는 <b class="k">앱 설치</b>) → <b class="k">설치</b></li>
-<li>홈 화면에 빵 캐릭터 아이콘이 생기면 끝.</li></ol></div>
-<div data-os="ios"><ol>
-<li><b>사파리</b>로 아래 주소를 열어요.</li>
-<li>아래 가운데 <b class="k">공유 □↑</b> → <b class="k">홈 화면에 추가</b> → <b class="k">추가</b></li>
-<li>홈 화면에 빵 캐릭터 아이콘이 생기면 끝.</li></ol></div>
-<a class="btn" href="./">📱 앱 열기</a>
-<p class="sub">소리가 나오므로 이어폰이 있으면 좋아요. 인터넷이 없어도 한 번 연 뒤에는 대부분 동작해요.</p></div>
-<div class="card"><h2><span class="n">2</span>아빠 기록 연결 (한 번만)</h2>
-<p>아이가 문제를 다 풀면 아빠 구글 시트에 자동으로 한 줄씩 기록돼요. 아빠가 김해에서 매일 확인해요.</p>
-<ol><li>앱 홈 맨 아래 <b class="k">⚙️ 설정</b></li>
-<li><b>시트 연결 주소</b>와 <b>비밀 코드</b>에 아빠가 카톡으로 보낸 두 줄을 각각 붙여 넣기</li>
-<li><b class="k">시험으로 한 줄 보내기</b> → <b class="k">저장</b></li>
-<li>아빠에게 "보냈어"라고 카톡 → 아빠 시트에 줄이 생겼으면 성공</li></ol>
-<p class="sub">비밀 코드는 이 페이지에 적지 않았어요. 아빠 카톡에서 받아 주세요.</p></div>
-<div class="card"><h2><span class="n">3</span>시험 출력</h2>
-<p>PC나 폰에서 아래 버튼을 누르고 <b>시험 출력하기</b> → 프린터를 골라 인쇄해요. 아이 기록에는 남지 않아요.</p>
-<ul><li><b>앞면</b>: 문제 10개와 답 쓰는 칸</li>
-<li><b>뒷면</b>: 막히면 보는 그림 힌트, 맨 아래 정답은 <b>거꾸로</b> 인쇄돼요 (바로 보이지 않게)</li></ul>
-<div class="tip">양면 인쇄가 되면 <b>긴 쪽으로 넘기기</b>를 골라요. 단면이면 2장이 나오니 스테이플러로 찍어 주세요.<br>글씨가 너무 작거나 답 칸이 좁으면 아빠에게 사진 한 장 보내 주세요. 바로 고칠게요.</div>
-<a class="btn o" href="./#printtest">🖨️ 시험 출력 화면 열기</a>
-<p class="sub">매일 연습지는 진단이 끝난 뒤부터 홈의 「오늘의 문제」에서 출력할 수 있어요.</p></div>
-<div class="card"><h2><span class="n">4</span>첫 시간 (아이와 같이 20분)</h2>
-<ol><li>앱을 열고 <b>별명</b> 정하기 (실명 말고 별명)</li>
-<li><b>아빠의 마음</b> 3장 — 같이 들어 주세요. 아빠가 하고 싶은 말이에요.</li>
-<li>빵 캐릭터 <b>이름 짓기</b> → <b>사용법</b> 9단계 (직접 눌러 봐야 넘어가요)</li>
-<li><b>10분 진단</b> 12문제 — 힌트 없이 풀어요. 틀려도 괜찮다고 말해 주세요. 출발점을 찾는 거예요.</li>
-<li>끝나면 <b>아빠에게 보내기</b></li></ol>
-<div class="tip"><b>엄마가 하실 일은 "확인과 칭찬"뿐이에요.</b> 가르쳐 주지 않아도 돼요. 막히면 앱의 「🗣️ 무슨 말이야?」「🖼️ 그림으로 보여줘」를 누르라고만 해 주세요.</div></div>
-<div class="card"><h2><span class="n">6</span>폰 시간 제한은 이렇게</h2>
-<p><b>추천: 제한은 그대로 두고, 이 공부 앱만 예외로.</b> 이 앱은 종이로 풀고 답만 넣는 구조라 폰을 쓰는 시간이 하루 10~15분이에요.</p>
-<div class="tabs"><button class="on" data-t="fl">패밀리 링크(안드로이드)</button><button data-t="st">스크린 타임(아이폰)</button></div>
-<div data-os="fl" class="on"><ol>
-<li>먼저 아이 폰에 앱을 <b>설치</b>(1번)해 둬요.</li>
-<li>엄마 폰 <b>패밀리 링크</b> 앱 → 아이 선택 → <b class="k">컨트롤</b> → <b class="k">앱 한도</b>(또는 앱 설정)</li>
-<li>목록에서 <b>3Dho 수학</b>을 찾아 <b class="k">항상 허용</b></li></ol>
-<div class="tip">목록에 안 보이면: 공부할 때만 <b class="k">보너스 시간</b>을 30분 주거나, 사용 시간 일정에서 공부 시간대(예: 오후 4~5시)를 비워 주세요. 크롬 전체를 항상 허용하는 건 추천하지 않아요.</div></div>
-<div data-os="st"><ol>
-<li>엄마 폰 <b>설정 → 스크린 타임</b> → 아이 이름</li>
-<li><b class="k">항상 허용</b>에서 앱을 추가할 수 있으면 <b>3Dho 수학</b> 추가</li></ol>
-<div class="tip">목록에 안 보이면: <b class="k">앱 시간 제한</b>에서 사파리를 공부 시간대에만 30분 늘려 주거나, 아이가 요청하면 <b class="k">1시간 더</b>를 승인해 주세요.</div></div>
-<p class="sub">어떤 방식이 되는지 아이 폰 종류를 아빠에게 알려 주시면 정확히 다시 안내할게요.</p></div>
-</details>
-
-<div class="row2">
-<div class="card"><h2>✍️ 개선 요청</h2><p class="sub" style="margin:0 0 6px">불편한 점, 바라는 점을 적어 주세요. 작은 건 바로 고치고, 큰 건 아빠가 확인한 뒤 반영해요.</p>
-<div style="display:flex;gap:6px;align-items:center;margin:0 0 6px"><label for="rWho" class="sub">이름</label><select id="rWho"><option>엄마</option><option>아빠</option><option>린</option></select><span class="sub" style="margin-left:auto"><span id="rCnt" class="num">0</span>/500</span></div>
+<section data-r="request"><div class="cols">
+<div class="panel"><h2>개선 요청 보내기</h2><p class="muted small">불편한 점, 바라는 점을 적어 주세요. 작은 건 바로 고치고, 큰 건 아빠 확인 뒤 반영해요.</p>
+<div class="row"><label for="rWho" class="muted small">이름</label><select id="rWho"><option>엄마</option><option>아빠</option><option>린</option></select><span class="muted small num" style="margin-left:auto"><span id="rCnt">0</span>/500</span></div>
 <textarea id="rText" maxlength="500" placeholder="예: 연습지 글씨가 조금 더 컸으면 좋겠어요"></textarea>
-<button class="btn" id="rSend" disabled>보내기</button> <span id="rMsg"></span>
-<div id="rLock" style="margin:8px 0 0"><p class="sub" style="margin:0 0 4px">🔒 처음 한 번: <b>앱 비밀 코드</b>(아이 앱 ⚙️ 설정의 「비밀 코드」와 같은 것)를 넣어 주세요. 이 기기에만 저장돼요.</p><div style="display:flex;gap:6px;flex-wrap:wrap"><input id="rKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="앱 비밀 코드" style="width:180px"><button class="btn o" id="rKeyOk" style="margin:0">저장</button></div></div>
-<p style="margin:6px 0 0"><button class="btn g" id="rKeyDel" hidden style="margin:0">저장한 비밀 코드 지우기</button></p></div>
-<details class="card"><summary><h2>📮 요청 처리 현황</h2> <span class="sub">— 최근 10건</span></summary><div id="reqList" style="margin-top:8px"></div><p class="sub">상태: 접수 → 반영 / 승인 대기 / 보류 · 현황 자료와 함께 하루 두 번 바뀌어요</p></details>
+<div class="row"><button type="button" class="primary" id="rSend" disabled>보내기</button><span id="rMsg" class="small"></span></div>
+<div id="rLock" class="explain"><p>처음 한 번: 앱 비밀 코드(아이 앱 설정의 「비밀 코드」와 같은 것)를 넣어 주세요. 이 기기에만 저장돼요.</p><div class="row" style="margin-top:6px"><input id="rKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="앱 비밀 코드" style="width:180px"><button type="button" id="rKeyOk">저장</button></div></div>
 </div>
+<div class="panel"><h2>처리 현황</h2><div id="reqList"></div><p class="muted small">상태: 접수 → 반영 / 승인 대기 / 보류 · 하루 두 번 바뀌어요</p></div>
+</div></section>
 
-<details class="card"><summary><h2>📋 업데이트 내역</h2> <span class="sub">— 전체</span></summary><ul id="chlog" style="margin-top:6px"></ul></details>
+<section data-r="howto"><div class="cols">
+<div class="panel"><h2>매일 흐름 (20~30분)</h2>
+<ol><li>집에서 앱 「오늘의 문제」 → <b>연습지 출력</b>(또는 「엄마에게 출력 부탁하기」). 추가 연습지 10문제도 함께 나와요.</li>
+<li>독서실에서 종이에 <b>풀이를 쓰며</b> 풀기. 막히면 연습지 뒷면 그림 힌트. 시간이 남으면 추가 연습지.</li>
+<li>집에서 「풀기·답 입력」에 답 넣기. 틀린 건 앱의 힌트·그림으로 다시.</li>
+<li>「풀이 사진 찍고 결과 보내기」 → 결과 글, 풀이 사진을 차례로 <b>가족 단톡방</b>에 → 「보냈어요」. 그래야 오늘 공부가 끝나고 아빠 시트에 남아요.</li></ol>
+<p class="explain"><b>새 단원이 열린 날</b>은 집에서 먼저 그림 설명 + 미리보기 5문제(10분 안팎)를 해야 오늘의 문제·연습지 출력이 열려요.</p>
+<h3>알아 두면 좋은 것</h3>
+<ul><li>문제 수·난이도는 실력에 따라 바뀌어요. 10문제 중 2문제는 지난 단원(첫 단원 제외).</li>
+<li>추가 연습지(선택)는 「추가 연습지 답 입력」으로 넣어요. 진도·연속 일수와는 별개예요.</li>
+<li>엄마 폰 출력: 카톡으로 온 링크 → 「연습지 출력」. 아이가 그날 앱을 한 번 열어야 연습지가 생겨요.</li>
+<li>엄마 확인: 연습지 맨 위 「엄마 확인」에 체크하고 칭찬 한마디.</li>
+<li>약분 안 한 답도 정답이에요. 문제에 「기약분수로」「대분수로」가 있을 때만 그 모양이어야 해요.</li></ul></div>
+<div class="panel"><h2>다음 단원으로 넘어가는 테스트</h2>
+<p class="muted small">둘 다 앱에서 바로 푸는 테스트라 집에서 폰으로 해요. 테스트 날은 힌트 없이 혼자 푸는지만 봐 주세요.</p>
+<ol><li><b>단원 확인 도전</b> — 오늘의 문제 <b>4일</b> 뒤 홈에 생겨요. 10문제 중 <b>8점</b>이면 통과(힌트 연 문제 0.5점), 다음 단원이 열려요. 못 넘으면 다음 날 다시, 횟수 제한 없어요.</li>
+<li><b>3일 뒤 복습</b> — 통과 3일 뒤 저절로 떠요. 5문제 중 <b>4개</b>면 배지. 떨어져도 다음 날 다시 나와요.</li></ol>
+<ul><li>미리보기 5문제를 힌트 없이 다 맞히면 두 관문을 건너뛰고 바로 배지·다음 단원.</li>
+<li><b>빠른 점검</b>: 진단으로 건너뛴 단원을 하루 1단원, 힌트 없이 5문제. 4개 이상이면 그대로, 3개 이하면 그 단원을 처음부터 다시(지금 단원은 기록 그대로 멈춤).</li></ul>
+<h3>풀이 사진</h3>
+<p>앱은 받는 방을 정할 수 없어요. 아이가 두 번 모두 같은 가족 단톡방을 골라야 해요. 글만 오면 끝줄에 "풀이 사진: 아직"이 붙어요.</p></div>
+</div></section>
 
-<p class="sub foot">문제가 생기면 화면 사진을 가족 단톡방에 보내 주세요.</p>
+<section data-r="check"><div class="panel"><h2>12월 8일 업데이트 확인</h2>
+<p class="muted small">먼저 앱을 완전히 닫았다가 다시 열기를 두 번(또는 앱 설정 → 「최신 버전으로 업데이트」).</p>
+<ol><li>오늘의 문제 10문제가 나오는지(새 단원 날은 그림 설명·미리보기 뒤)</li>
+<li>연습지 출력 — 아이 앱, 엄마 폰 둘 다. 추가 연습지가 함께 나오는지(양면 2장·단면 4장)</li>
+<li>연습지 각 쪽 오른쪽 아래 쪽 번호(1/4 …)와 앞면 맨 아래 "다 풀면…" 줄</li>
+<li>답 입력 뒤 「풀이 사진 찍고 결과 보내기」 → 단톡방에 글과 사진이 모두 오고, 아빠 시트에 「풀이 사진」 한 줄</li>
+<li>약분 안 한 답도 정답 + "약분하면 …" 안내</li>
+<li>홈에 「빠른 점검」 카드(진단으로 건너뛴 단원)</li>
+<li>앱 설정 아래 앱 버전과 「업데이트 내역」</li>
+<li>단원 목록에 2부(약수와 배수 ~ 그래프)</li>
+<li>문제 읽어 주기 목소리 — 여자 성우 목소리, 소리 크기가 비슷한지(일부 문장은 폰 기계 목소리)</li></ol>
+<p class="muted small">이상한 게 있으면 그 화면을 캡처해 가족 단톡방에 보내 주세요.</p></div></section>
+
+<section data-r="changes"><div class="panel"><h2>업데이트 내역</h2><ul id="chlog"></ul></div></section>
+
+<section data-r="setup"><div class="cols">
+<div class="panel"><h2>보호자 안내를 홈 화면에</h2>
+<ul><li>아이폰: 사파리로 열기 → 아래 <b class="k">공유</b> → <b class="k">홈 화면에 추가</b></li><li>안드로이드: 크롬으로 열기 → <b class="k">⋮</b> → <b class="k">홈 화면에 추가</b></li></ul>
+<p class="muted small">「3Dho 보호자」 아이콘이 생겨요. 아이 앱과는 따로예요. 아이콘으로 열면 늘 홈부터 보여요.</p></div>
+<div class="panel"><h2>아이 앱 설치</h2>
+<ul><li>안드로이드: 크롬으로 앱 주소 → <b class="k">⋮</b> → <b class="k">홈 화면에 추가</b>(또는 앱 설치)</li><li>아이폰: 사파리로 앱 주소 → <b class="k">공유</b> → <b class="k">홈 화면에 추가</b></li></ul>
+<p class="muted small">이어폰이 있으면 좋아요. 한 번 연 뒤에는 인터넷이 없어도 대부분 돼요.</p><div><a class="btn" href="./">아이 앱 열기</a></div></div>
+<div class="panel"><h2>아빠 기록 연결 (한 번만)</h2>
+<ol><li>앱 홈 맨 아래 <b class="k">설정</b></li><li>「시트 연결 주소」「비밀 코드」에 아빠가 보낸 두 줄 붙여 넣기</li><li>「시험으로 한 줄 보내기」 → 저장 → 아빠 시트에 줄이 생기면 성공</li></ol>
+<p class="muted small">비밀 코드는 여기 적지 않아요. 아빠 카톡에서 받아 주세요.</p></div>
+<div class="panel"><h2>시험 출력</h2>
+<p>앞면은 문제 10개와 답 칸, 뒷면은 그림 힌트와 거꾸로 인쇄된 정답이에요. 양면이면 「긴 쪽으로 넘기기」. 아이 기록에는 남지 않아요.</p><div><a class="btn" href="./#printtest">시험 출력 화면 열기</a></div></div>
+<div class="panel"><h2>첫 시간 (아이와 같이 20분)</h2>
+<ol><li>별명 정하기(실명 말고)</li><li>아빠의 마음 3장 같이 듣기</li><li>캐릭터 이름 짓기 → 사용법 9단계(직접 눌러 봐야 넘어가요)</li><li>10분 진단 12문제 — 힌트 없이, 틀려도 괜찮다고</li><li>끝나면 아빠에게 보내기</li></ol>
+<p class="muted small">엄마가 할 일은 확인과 칭찬뿐이에요. 막히면 「무슨 말이야?」「그림으로 보여줘」를 누르라고만 해 주세요.</p></div>
+<div class="panel"><h2>폰 시간 제한</h2>
+<p>추천: 제한은 그대로 두고 이 공부 앱만 예외로(하루 사용 10~15분).</p>
+<ul><li>패밀리 링크: 아이 선택 → 컨트롤 → 앱 한도 → 「3Dho 수학」 항상 허용. 없으면 공부 시간대만 보너스 30분.</li>
+<li>스크린 타임: 설정 → 스크린 타임 → 아이 → 항상 허용에 추가. 없으면 사파리를 공부 시간대에만 30분.</li></ul>
+<p class="muted small">크롬·사파리 전체 항상 허용은 추천하지 않아요. 아이 폰 종류를 알려 주면 다시 안내할게요.</p></div>
+</div></section>
+
+<section data-r="settings"><div class="panel"><h2>설정</h2>
+<div class="kv"><span>보호자 코드</span><span class="row"><span id="setCode"></span><button type="button" id="delCode">지우기</button></span>
+<span>앱 비밀 코드</span><span class="row"><span id="setKey"></span><button type="button" id="delKey">지우기</button></span>
+<span>현황 자료</span><span id="setData"></span>
+<span>화면 테마</span><div class="seg" role="group" aria-label="화면 테마" style="max-width:300px"><button type="button" data-th="system">시스템</button><button type="button" data-th="light">라이트</button><button type="button" data-th="dark">다크</button></div></div>
+</div></section>
 </main>
+
 <script src="changelog.js"></script>
 <script>
-document.querySelectorAll('.tabs').forEach(t=>t.querySelectorAll('button').forEach(b=>b.onclick=()=>{
-  const card=t.parentElement;t.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
-  card.querySelectorAll('[data-os]').forEach(x=>x.classList.toggle('on',x.dataset.os===b.dataset.t));}));
-
-// 업데이트 내역: 앱과 같은 changelog.js
-if(typeof CHANGELOG!=='undefined'){const li=c=>`<li><b>${c.d}</b> · <span class="sub mono">${c.v}</span><br>${c.t.join(' / ')}</li>`;$('#chlog').innerHTML=CHANGELOG.map(li).join('');$('#chnew').innerHTML=CHANGELOG.slice(0,2).map(li).join('');}
-function $(s){return document.querySelector(s)}
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-// 홈 화면 바로가기로 열었으면 「홈 화면에 추가」 안내 숨김
-if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)$('#a2hs').hidden=true;
-// 공부 현황: 개발실이 시트를 읽어 만든 요약을 암호화한 guide-data.enc.json을 보호자 코드로 푼다(WebCrypto).
-// 형식 {v:1, iter, salt, iv, ct}(base64) · PBKDF2-SHA256 → AES-GCM 256. 코드는 이 기기 localStorage에만 저장(코드·저장소엔 없음)
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){return null}};
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+
+/* ---- 테마(메인 앱과 같은 방식, 저장 키만 보호자용 g3-theme) ---- */
+const TH='g3-theme';
+function getTheme(){return LS(TH)||'system'}
+function applyTheme(){const t=getTheme();if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);else document.documentElement.removeAttribute('data-theme');$$('[data-th]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.th===t?'true':'false'))}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-th]');if(b){LS(TH,b.dataset.th);applyTheme()}});applyTheme();
+
+/* ---- 서랍 메뉴 ---- */
+function menu(open){const d=$('#drawer');d.hidden=!open;$('#menuBtn').setAttribute('aria-expanded',open?'true':'false');if(open){const a=d.querySelector('a[aria-current]')||d.querySelector('a');a&&a.focus()}}
+$('#menuBtn').onclick=()=>menu(true);$('#menuClose').onclick=()=>menu(false);$('#scrim').onclick=()=>menu(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
+$('#tabs').addEventListener('click',e=>{if(e.target.closest('a'))menu(false)});
+
+/* ---- 해시 라우팅: 마지막 메뉴를 기억, 홈 화면 아이콘(standalone)으로 열면 항상 홈 ---- */
+const ROUTES={home:'홈',records:'기록',units:'단원 진도',request:'개선 요청',howto:'사용 안내',check:'오늘 확인할 것',changes:'업데이트 내역',setup:'처음 준비·설치',settings:'설정'};
+function route(){
+  const r=ROUTES[location.hash.slice(1)]?location.hash.slice(1):'home';
+  $$('section[data-r]').forEach(s=>s.classList.toggle('on',s.dataset.r===r));
+  $$('#tabs a').forEach(a=>{if(a.getAttribute('href')==='#'+r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  $('#where').textContent=r==='home'?'':ROUTES[r];LS('g3-route',r);window.scrollTo(0,0);
+  if(r==='changes'&&typeof CHANGELOG!=='undefined')LS('g3-seen',CHANGELOG[0].v);
+  if(r==='settings')renderSettings();
+}
+addEventListener('hashchange',route);
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+if(standalone||!location.hash){const last=standalone?'home':(LS('g3-route')||'home');if(location.hash!=='#'+last)history.replaceState(null,'','#'+last)}
+
+/* ---- 업데이트 내역(앱과 같은 changelog.js) ---- */
+if(typeof CHANGELOG!=='undefined')$('#chlog').innerHTML=CHANGELOG.map(c=>`<li><b>${c.d}</b> <span class="muted small num">${c.v}</span><br>${esc(c.t.join(' / '))}</li>`).join('');
+function newUpdates(){if(typeof CHANGELOG==='undefined')return null;const seen=LS('g3-seen');let n=seen?CHANGELOG.findIndex(c=>c.v===seen):CHANGELOG.findIndex(c=>c.d!==CHANGELOG[0].d);if(n<0)n=CHANGELOG.length;return n>0?{d:CHANGELOG[0].d,n}:null}
+
+/* ---- 공부 현황: guide-data.enc.json을 보호자 코드로 해독(PBKDF2-SHA256 → AES-GCM 256). 코드는 이 기기에만 ---- */
 const ub=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0));
-// 보호자 코드 정규화: 대문자로, 하이픈·띄어쓰기 없이(XXXXX-XXXXX = xxxxxxxxxx). tools/enc_summary.mjs와 같은 규칙
 const normCode=c=>String(c||'').toUpperCase().replace(/[^0-9A-Z]/g,'');
 let SUM=null,ENC=null;
 async function decrypt(enc,code){
   code=String(code||'').toUpperCase().replace(/[^0-9A-Z]/g,''); // 대소문자·하이픈·공백 무시
-  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(normCode(code)),'PBKDF2',false,['deriveKey']);
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(code),'PBKDF2',false,['deriveKey']);
   const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:ub(enc.salt),iterations:enc.iter||600000},base,{name:'AES-GCM',length:256},false,['decrypt']);
   return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(enc.iv)},key,ub(enc.ct))));
 }
-async function viewStatus(msg){
-  const box=$('#stat');
+async function loadData(){
   if(!ENC){try{const r=await fetch('guide-data.enc.json',{cache:'no-store'});ENC=r.ok?await r.json():null}catch(e){ENC=null}}
-  if(!ENC||ENC.v!==1){box.innerHTML='<p>아직 공부 현황 자료가 없어요.</p><p class="sub">개발실이 하루 두 번(아침·밤) 아빠 시트를 정리해 올려요. 조금 뒤에 다시 열어 주세요.</p>';renderReqs(null);return}
-  const code=LS('g3-code');
-  if(code)return open_(code,true);
-  box.innerHTML=`<p><b>보호자 코드</b>(10자, 예: XXXXX-XXXXX)를 넣으면 공부 현황이 보여요. 한 번 맞으면 이 기기에서는 다음부터 바로 보여요.</p>${msg?`<p class="no">${msg}</p>`:''}<div style="display:flex;gap:6px;flex-wrap:wrap"><input id="sCode" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="XXXXX-XXXXX" style="width:180px"><button class="btn" id="sCodeOk" style="margin:0">보기</button></div><p class="sub" style="margin:6px 0 0">코드는 아빠가 따로 알려 드려요.</p>`;
-  const go=()=>open_($('#sCode').value.trim(),false);$('#sCodeOk').onclick=go;$('#sCode').onkeydown=e=>{if(e.key==='Enter')go()};renderReqs(null);
+  if(!ENC||ENC.v!==1){SUM=null;return renderAll('none')}
+  const code=LS('g3-code');if(!code){SUM=null;return renderAll()}
+  try{SUM=await decrypt(ENC,code);renderAll()}catch(e){LS('g3-code',null);SUM=null;renderAll(null,'자료가 새 코드로 바뀌었어요. 새 보호자 코드를 넣어 주세요.')}
 }
-async function open_(code,saved){
-  if(!code)return;$('#stat').innerHTML='<p class="sub">푸는 중…</p>';
-  try{SUM=await decrypt(ENC,code);LS('g3-code',normCode(code));renderStatus(SUM);renderReqs(SUM.requests||[]);}
-  catch(e){LS('g3-code',null);SUM=null;viewStatus(saved?'자료가 새 코드로 바뀌었어요. 새 보호자 코드를 넣어 주세요.':'코드가 맞지 않아요.')}
+async function tryCode(c){
+  if(!normCode(c))return;$('#home').innerHTML='<div class="panel"><p class="muted">여는 중…</p></div>';
+  try{SUM=await decrypt(ENC,c);LS('g3-code',normCode(c));renderAll()}catch(e){SUM=null;renderAll(null,'코드가 맞지 않아요.')}
 }
-function renderStatus(j){
-  const pr=j.progress,pct=pr==null?null:typeof pr==='number'?Math.round(pr):pr.pct!=null?pr.pct:pr.total?Math.round(pr.done/pr.total*100):null;
-  const u=j.unit,photo=v=>v===true?'<span class="ok">✔</span>':v===false?'<span class="no">아직</span>':'–';
+const codePanel=msg=>`<div class="panel"><h2>보호자 코드</h2><p>보호자 코드(10자, 예: XXXXX-XXXXX)를 넣으면 공부 현황이 보여요. 이 기기에서는 다음부터 바로 보여요.</p>${msg?`<p class="bad">${esc(msg)}</p>`:''}
+<div class="row"><input id="cIn" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="XXXXX-XXXXX" style="width:180px"><button type="button" class="primary" id="cOk">열기</button></div><p class="muted small">코드는 아빠가 따로 알려 드려요.</p></div>`;
+const NODATA='<div class="panel"><p>아직 공부 현황 자료가 없어요.</p><p class="muted small">아침·밤 하루 두 번 아빠 시트를 정리해 올려요.</p></div>';
+function renderAll(state,msg){
+  const need=state==='none'?NODATA:'<div class="panel"><p>홈에서 보호자 코드를 넣으면 보여요.</p><p><a class="link" href="#home">홈으로</a></p></div>';
+  if(state==='none')$('#home').innerHTML=NODATA;
+  else if(!SUM){$('#home').innerHTML=codePanel(msg);const go=()=>tryCode($('#cIn').value);$('#cOk').onclick=go;$('#cIn').onkeydown=e=>{if(e.key==='Enter')go()}}
+  else $('#home').innerHTML=homeHtml(SUM);
+  $('#records').innerHTML=SUM?recordsHtml(SUM):need;
+  $('#units').innerHTML=SUM?unitsHtml(SUM):need;
+  $('#reqList').innerHTML=SUM?reqHtml(SUM.requests||[]):'<p class="muted small">홈에서 보호자 코드를 넣으면 보여요.</p>';
+}
+// 목표일 대비: 12/8(1부 3단원 진단 통과)부터 2027-02-26까지 16단원. 자료에 plan이 있으면 그 값을 쓴다
+const PLAN={start:'2026-12-08',startDone:3,goal:'2027-02-26',total:16};
+function pace(done,pl){pl=Object.assign({},PLAN,pl||{});const t=Date.parse(ymd(new Date())),s=Date.parse(pl.start),g=Date.parse(pl.goal);const exp=pl.startDone+(pl.total-pl.startDone)*Math.min(1,Math.max(0,(t-s)/(g-s)));const gap=Math.floor(exp)-done;return gap>0?`<span class="bad">지연 ${gap}단원</span>`:'<span class="good">순조</span>'}
+function progOf(p){if(p==null)return null;if(typeof p==='number')return{pct:Math.round(p)};return{done:p.done,total:p.total||16,pct:p.pct!=null?p.pct:p.total?Math.round(p.done/p.total*100):null}}
+const photoTxt=v=>v===true?'<span class="good">✔</span>':v===false?'<span class="bad">아직</span>':'–';
+function homeHtml(j){
+  const today=ymd(new Date()),rec=j.recent||[],tod=rec.filter(r=>r.date===today),daily=tod.find(r=>r.kind==='오늘의 문제');
+  const p=progOf(j.progress),u=j.unit,up=newUpdates();
+  const days=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-6+i);const k=ymd(d);return{lab:'일월화수목금토'[d.getDay()],y:rec.some(r=>r.date===k)}});
+  return `${up?`<p><a class="link" href="#changes">${esc(up.d)} 업데이트 ${up.n}건 →</a></p>`:''}
+  <div class="cols">
+  <div class="panel"><h2>오늘</h2><div class="kv">
+    <span>공부</span><span>${tod.length?'<span class="good">했어요</span>':'<span class="bad">아직</span>'}</span>
+    <span>오늘의 문제</span><span class="num">${daily?`${esc(daily.score)}/${esc(daily.total)} · 힌트 ${esc(daily.hints||0)}`:'–'}</span>
+    <span>풀이 사진</span><span>${daily?photoTxt(daily.photo):'–'}</span></div></div>
+  <div class="panel"><h2>진도</h2>
+    <div class="stats"><div class="stat"><b>${p&&p.done!=null?`${p.done}<span class="muted small">/${p.total}</span>`:'–'}</b><span>단원</span></div><div class="stat"><b>${p&&p.pct!=null?p.pct+'%':'–'}</b><span>진행</span></div><div class="stat"><b>${esc(j.streak||0)}</b><span>연속 일수</span></div></div>
+    ${p&&p.pct!=null?`<div class="bar"><i style="width:${p.pct}%"></i></div>`:''}
+    <div class="kv"><span>지금 단원</span><span>${u?`${esc(u.no)}. ${esc(u.title)}`:'–'}</span><span>상태</span><span>${u&&u.state?esc(u.state):'–'}</span><span>목표일(2/26) 대비</span><span>${p&&p.done!=null?pace(p.done,j.plan):'–'}</span></div></div>
+  </div>
+  <div class="panel"><h2>이번 주</h2><div class="week">${days.map(d=>`<div class="${d.y?'y':''}">${d.lab}<br>${d.y?'✔':'·'}</div>`).join('')}</div></div>
+  ${j.hint?`<div class="panel"><h2>보호자 할 일</h2><p>${esc(j.hint)}</p></div>`:''}
+  <p class="muted small">${j.updated?esc(j.updated)+' 기준 · ':''}<a class="link" href="#records">기록 자세히 →</a></p>`;
+}
+function recordsHtml(j){
   const weak=(j.weakTypes||[]).map(w=>typeof w==='string'?esc(w):`${esc(w.unit||w.type||'')}${w.hints!=null?` <span class="num">${w.hints}</span>개`:''}`);
-  $('#stat').innerHTML=`<div class="kv"><span class="sub">공부하는 사람</span><b>${esc(j.nick||'-')}</b>
-  <span class="sub">진도</span><span>${pct!=null?`${pr&&pr.total?`<span class="num">${pr.done}/${pr.total}</span> 단원 `:''}(<span class="num">${pct}%</span>)<div class="bar"><i style="width:${pct}%"></i></div>`:'-'}</span>
-  <span class="sub">지금 단원</span><span>${u?`${esc(u.no)}. ${esc(u.title)}${u.state?` · <span class="st">${esc(u.state)}</span>`:''}`:'-'}</span>
-  <span class="sub">연속 일수</span><span><b class="num">${esc(j.streak||0)}</b>일 🔥</span></div>
-  <div class="scroll"><table><thead><tr><th>날짜</th><th>종류</th><th>점수</th><th>힌트</th><th>풀이 사진</th></tr></thead><tbody>${(j.recent||[]).map(r=>`<tr><td class="num">${esc(String(r.date||'').replace(/^\d{4}-/,''))}</td><td>${esc(r.kind)}</td><td class="num">${r.total!=null&&r.total!==''?esc(r.score)+'/'+esc(r.total):'–'}</td><td class="num">${r.hints==null||r.hints===''?'–':esc(r.hints)}</td><td>${photo(r.photo)}</td></tr>`).join('')||'<tr><td colspan="5" class="sub">최근 7일 기록이 없어요</td></tr>'}</tbody></table></div>
-  ${weak.length?`<p style="margin:8px 0 0"><b>힌트를 많이 쓴 유형</b>: ${weak.join(' · ')}</p>`:''}
-  ${j.hint?`<div class="tip">💡 ${esc(j.hint)}</div>`:''}
-  <p class="sub" style="margin:8px 0 0">${j.updated?esc(j.updated)+' 기준 · ':''}<button class="btn g" id="sOut" style="margin:0">코드 지우기</button></p>`;
-  $('#sOut').onclick=()=>{LS('g3-code',null);SUM=null;viewStatus()};
+  return `<div class="panel"><h2>최근 기록</h2><div class="tablewrap"><table><thead><tr><th>날짜</th><th>종류</th><th>점수</th><th>힌트</th><th>풀이 사진</th></tr></thead><tbody>${(j.recent||[]).map(r=>`<tr><td class="num">${esc(String(r.date||'').replace(/^\d{4}-/,''))}</td><td>${esc(r.kind)}</td><td class="num">${r.total!=null&&r.total!==''?esc(r.score)+'/'+esc(r.total):'–'}</td><td class="num">${r.hints==null||r.hints===''?'–':esc(r.hints)}</td><td>${photoTxt(r.photo)}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">최근 7일 기록이 없어요</td></tr>'}</tbody></table></div></div>
+  <div class="panel"><h2>힌트를 많이 쓴 유형</h2>${weak.length?`<p>${weak.join(' · ')}</p>`:'<p class="empty">아직 없어요.</p>'}</div>`;
 }
-function renderReqs(list){
-  const el=$('#reqList');
-  if(!list){el.innerHTML='<p class="sub">위 「📊 공부 현황」에서 보호자 코드를 넣으면 처리 현황이 보여요.</p>';return}
-  el.innerHTML=list.length?`<div class="scroll"><table><thead><tr><th>받은 날</th><th>작성자</th><th>내용</th><th>상태</th><th>반영</th></tr></thead><tbody>${list.slice(0,10).map(r=>`<tr><td class="num">${esc(r.date)}</td><td>${esc(r.who)}</td><td style="white-space:normal">${esc(r.text)}</td><td><span class="st">${esc(r.status||'접수')}</span></td><td class="num">${esc(r.ver||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="sub">아직 처리 중인 요청이 없어요.</p>';
+function unitsHtml(j){
+  if(!Array.isArray(j.units)||!j.units.length)return '<div class="panel"><h2>단원 진도</h2><p class="empty">단원별 진도는 다음 갱신부터 보여요.</p></div>';
+  return `<div class="panel"><h2>단원 진도</h2><div class="tablewrap"><table><thead><tr><th>단원</th><th>진행률</th><th></th><th>상태</th></tr></thead><tbody>${j.units.map(u=>`<tr><td>${esc(u.no)}. ${esc(u.title)}</td><td class="num">${u.pct!=null?esc(u.pct)+'%':'–'}</td><td style="width:30%"><div class="bar"><i style="width:${Number(u.pct)||0}%"></i></div></td><td>${esc(u.state||'')}</td></tr>`).join('')}</tbody></table></div></div>`;
 }
-// 개선 요청: 기존 시트 기록으로 보낸다(종류 '개선요청', 메모=내용, 별명=작성자). 개발실이 아침에 읽고 작은 건 반영, 큰 건은 아빠 승인 뒤 반영.
-// 보낼 주소·비밀 코드는 (1) 암호화된 현황 안의 send (2) 같은 기기 아이 앱 설정에서 가져온다(guide 코드에는 없음)
-// 보낼 곳: 시트 웹앱 주소(공개해도 됨, 주소만으로는 못 씀) + 앱 비밀 코드(key).
-// key는 저장소·코드에 넣지 않는다: 같은 기기 아이 앱 설정의 key → 없으면 이 기기에 한 번 입력해 저장(g3-key)
+function reqHtml(list){
+  return list.length?`<div class="tablewrap"><table><thead><tr><th>받은 날</th><th>작성자</th><th>내용</th><th>상태</th><th>반영</th></tr></thead><tbody>${list.slice(0,10).map(r=>`<tr><td class="num">${esc(r.date)}</td><td>${esc(r.who)}</td><td class="wrap">${esc(r.text)}</td><td>${esc(r.status||'접수')}</td><td class="num">${esc(r.ver||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">아직 처리 중인 요청이 없어요.</p>';
+}
+
+/* ---- 개선 요청: 기존 시트 기록으로(종류 '개선요청', 별명=작성자, 메모=내용) ----
+   주소는 공개해도 됨(주소만으로는 못 씀). 비밀 코드(key)는 저장소·코드에 없음: 같은 기기 아이 앱 설정 → 없으면 이 기기에 한 번 입력 */
 const SHEET_URL='https://script.google.com/macros/s/AKfycbwRlINQhM3iQJ7LNaBxaE5-kQNvwWnZOuUxF4GslGtlgZ86mlL4i3nY2K2wp0yyLIs6/exec';
 function appKey(){try{return (JSON.parse(LS('m3dho-v1')||'{}').set||{}).key||''}catch(e){return''}}
 function sendTarget(){const k=appKey()||LS('g3-key');return k?{url:SHEET_URL,key:k}:null}
-function sendState(){const ok=!!sendTarget(),own=!appKey()&&!!LS('g3-key');$('#rSend').disabled=!ok;$('#rLock').hidden=ok;$('#rKeyDel').hidden=!own}
+function sendState(){const ok=!!sendTarget();$('#rSend').disabled=!ok;$('#rLock').hidden=ok}
 $('#rText').oninput=()=>{$('#rCnt').textContent=$('#rText').value.length};
+$('#rKeyOk').onclick=()=>{const v=$('#rKey').value.trim();if(!v)return;LS('g3-key',v);$('#rKey').value='';sendState();$('#rMsg').innerHTML='<span class="good">저장했어요. 이제 보낼 수 있어요.</span>'};
 $('#rSend').onclick=async()=>{
   const text=$('#rText').value.trim(),t=sendTarget();
-  if(!text)return $('#rMsg').innerHTML='<span class="no">내용을 적어 주세요.</span>';
-  if(!t)return $('#rMsg').innerHTML='<span class="no">먼저 앱 비밀 코드를 넣어 주세요.</span>';
-  const d=new Date(),day=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-  const row={date:day,nick:$('#rWho').value,kind:'개선요청',unit:'',label:'',correct:'',half:'',total:'',score:'',hints:'',mins:'',words:'',note:text.slice(0,500)};
+  if(!text)return $('#rMsg').innerHTML='<span class="bad">내용을 적어 주세요.</span>';
+  if(!t)return $('#rMsg').innerHTML='<span class="bad">먼저 앱 비밀 코드를 넣어 주세요.</span>';
+  const row={date:ymd(new Date()),nick:$('#rWho').value,kind:'개선요청',unit:'',label:'',correct:'',half:'',total:'',score:'',hints:'',mins:'',words:'',note:text.slice(0,500)};
   $('#rSend').disabled=true;
   try{await fetch(t.url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:t.key||'',rows:[row]})});
-    $('#rText').value='';$('#rCnt').textContent='0';$('#rMsg').innerHTML='<span class="ok">보냈어요. 아침에 확인해요 🙏</span>';
-  }catch(e){$('#rMsg').innerHTML='<span class="no">보내지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.</span>'}
+    $('#rText').value='';$('#rCnt').textContent='0';$('#rMsg').innerHTML='<span class="good">보냈어요. 아침에 확인해요.</span>';
+  }catch(e){$('#rMsg').innerHTML='<span class="bad">보내지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.</span>'}
   sendState();
 };
-$('#rKeyOk').onclick=()=>{const v=$('#rKey').value.trim();if(!v)return;LS('g3-key',v);$('#rKey').value='';sendState();$('#rMsg').innerHTML='<span class="ok">저장했어요. 이제 보낼 수 있어요.</span>'};
-$('#rKeyDel').onclick=()=>{LS('g3-key',null);sendState();$('#rMsg').textContent=''};
-sendState();viewStatus();
+
+/* ---- 설정 ---- */
+function renderSettings(){
+  $('#setCode').textContent=LS('g3-code')?'저장됨':'없음';$('#delCode').hidden=!LS('g3-code');
+  $('#setKey').textContent=appKey()?'아이 앱 설정 사용':LS('g3-key')?'저장됨':'없음';$('#delKey').hidden=!LS('g3-key');
+  $('#setData').textContent=SUM&&SUM.updated?SUM.updated+' 기준':ENC?'코드를 넣으면 보여요':'아직 없음';
+}
+$('#delCode').onclick=()=>{LS('g3-code',null);SUM=null;renderAll(ENC?null:'none');renderSettings()};
+$('#delKey').onclick=()=>{LS('g3-key',null);sendState();renderSettings()};
+
+route();sendState();loadData();
 </script>
 </body></html>
