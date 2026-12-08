@@ -22,6 +22,8 @@ b.k{background:#eef3fb;padding:1px 6px;border-radius:6px}
 </style></head><body><main>
 <div class="top"><img src="char/hi.png" alt=""><div><h1>3Dho 수학 보호자 안내</h1><div class="sub">엄마가 옆에서 도와줄 것만 모았어요. 10분이면 끝나요.</div></div></div>
 
+<div class="card"><h2>🆕 최근 업데이트</h2><ul id="chnew" style="margin:0;padding-left:20px"></ul><p class="sub" style="margin:6px 0 0">전체 내역은 아래 「📋 업데이트 내역」에 있어요.</p></div>
+
 <div class="card hl" style="border-color:#1f66d1"><h2>📢 12월 8일 업데이트 · 확인해 주세요</h2>
 <p class="sub">먼저 앱을 <b>완전히 닫았다가 다시 열기</b>를 두 번 해 주세요. 그래야 새 버전으로 바뀌어요.</p>
 <ol><li>☐ <b>오늘의 문제 10문제</b>가 나오는지 (실력에 따라 쉬움·어려움이 섞여요). 첫날·새 단원 날은 <b>그림 설명 + 미리보기 5문제를 끝낸 뒤</b>에 나와요 — 아래 5번 참고</li>
@@ -38,7 +40,7 @@ b.k{background:#eef3fb;padding:1px 6px;border-radius:6px}
 <li>☐ 문제마다 <b>소리 크기</b>가 비슷한지</li></ol>
 <div class="tip">이상한 게 있으면 <b>그 화면을 캡처해서 아빠에게 카톡</b>만 해 주세요. 고치는 건 아빠가 해요.</div></div>
 
-<div class="card"><h2>📋 업데이트 내역</h2><p class="sub">앱이 바뀐 날과 바뀐 점이에요(최신이 위). 앱 홈 맨 위에 "새 버전이 있어요"가 보이면 <b class="k">업데이트</b>를 누르거나, <b class="k">⚙️ 설정 → 🔄 최신 버전으로 업데이트</b>를 눌러 주세요. 기록과 진도는 그대로예요.</p><ul id="chlog" style="margin:6px 0 0;padding-left:20px"></ul></div>
+<div class="card"><h2>📋 업데이트 내역</h2><p class="sub">앱이 바뀐 날과 바뀐 점이에요(최신이 위). 앱 홈 맨 위에 "새 버전이 있어요"가 보이면 <b class="k">업데이트</b>를 누르거나, <b class="k">⚙️ 설정 → 🔄 최신 버전으로 업데이트</b>를 눌러 주세요. 기록과 진도는 그대로예요.</p><details><summary style="font-weight:800;cursor:pointer">전체 내역 펼치기</summary><ul id="chlog" style="margin:6px 0 0;padding-left:20px"></ul></details></div>
 
 <div class="card hl"><h2>한눈에 보기</h2>
 <ol><li><b>앱 설치</b> — 아이 폰(또는 탭) 홈 화면에 추가</li>
@@ -121,7 +123,7 @@ b.k{background:#eef3fb;padding:1px 6px;border-radius:6px}
 <script src="changelog.js"></script>
 <script>
 // 업데이트 내역: 앱과 같은 changelog.js
-if(typeof CHANGELOG!=="undefined")document.getElementById("chlog").innerHTML=CHANGELOG.map(c=>`<li style="margin-bottom:6px"><b>${c.d}</b> · <span class="sub">${c.v}</span><br>${c.t.join(" / ")}</li>`).join("");
+if(typeof CHANGELOG!=="undefined"){const li=c=>`<li style="margin-bottom:6px"><b>${c.d}</b> · <span class="sub">${c.v}</span><br>${c.t.join(" / ")}</li>`;document.getElementById("chlog").innerHTML=CHANGELOG.map(li).join("");document.getElementById("chnew").innerHTML=CHANGELOG.slice(0,2).map(li).join("");}
 document.querySelectorAll('.tabs').forEach(t=>t.querySelectorAll('button').forEach(b=>b.onclick=()=>{
   const card=t.parentElement;t.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
   card.querySelectorAll('[data-os]').forEach(x=>x.classList.toggle('on',x.dataset.os===b.dataset.t));}));
