@@ -632,16 +632,19 @@ const G = (() => {
     const r = toRat(p, v); if (!r) return { ok: false, empty: true };
     const same = r.n * p.ans.d === p.ans.n * r.d;
     if (!same) return { ok: false };
-    if (p.rule === 'reduced' && gcd(r.nn, r.dd) !== 1) return { ok: false, form: `값은 맞았어요! 그런데 아직 더 묶을 수 있어요. 끝까지 [[약분]]해 볼까요?` };
-    if (p.rule === 'improper' && (r.w > 0)) return { ok: false, form: `값은 맞았어요! 통째 막대 칸은 비우고, 조각을 모두 세어서 [[가분수]]로 써 볼까요?` };
-    if (p.rule === 'mixed' && !(r.w > 0 && r.nn < r.dd && r.nn > 0)) return { ok: false, form: `값은 맞았어요! 통째 막대 개수를 왼쪽 칸에 쓰는 [[대분수]]로 써 볼까요?` };
+    // 문제가 형식(기약분수·가분수·대분수)을 정한 경우만 형식까지 본다. 값은 맞지만 형식이 다르면 오답 + 부드러운 안내(near)
+    if (p.rule === 'reduced' && gcd(r.nn, r.dd) !== 1) return { ok: false, near: `값은 맞아요! 끝까지 [[약분]]해요.` };
+    if (p.rule === 'improper' && (r.w > 0)) return { ok: false, near: `값은 맞아요! 통째 막대 칸은 비우고, 조각을 모두 세어서 [[가분수]]로 써요.` };
+    if (p.rule === 'mixed' && !(r.w > 0 && r.nn < r.dd && r.nn > 0)) return { ok: false, near: `값은 맞아요! 통째 막대 개수를 왼쪽 칸에 쓰는 [[대분수]]로 써요.` };
     if (p.rule === 'dec' && p.inp === 'dec' && !r.dec && r.n % r.d !== 0) return { ok: false };
-    let note = '';
-    if (p.rule === 'any' && r.nn !== undefined) {
-      if (gcd(r.nn, r.dd) > 1 && r.nn > 0) note = '정답! [[약분]]해서 더 간단히 쓸 수도 있어요.';
-      else if (!r.w && r.nn > r.dd) note = '정답! [[대분수]]로도 쓸 수 있어요.';
+    // 형식을 정하지 않은 문제: 값이 같으면 모두 정답(약분 안 한 분수, 대분수↔가분수). 점수는 그대로, 더 간단한 꼴만 한 줄 안내
+    let note = '', fixed = false;
+    if (r.nn !== undefined && r.nn > 0) {
+      const g = gcd(r.nn, r.dd), W = r.w || 0, n2 = r.nn / g, d2 = r.dd / g;
+      if (g > 1) { fixed = true; note = `[[약분]]하면 ${W ? `{${W} ${n2}/${d2}}` : n2 % d2 === 0 ? n2 / d2 : `{${n2}/${d2}}`}이에요.`; }
+      else if (!W && r.nn > r.dd) note = `[[대분수]]로 쓰면 ${r.nn % r.dd ? `{${Math.floor(r.nn / r.dd)} ${r.nn % r.dd}/${r.dd}}` : r.nn / r.dd}이에요.`;
     }
-    return { ok: true, note };
+    return { ok: true, note, fixed };
   }
 
   return { rng, hash, gcd, lcm, html, speech, bars, pizzas, grid, multiples, UNITS, LATER, GLOSS, make, check };

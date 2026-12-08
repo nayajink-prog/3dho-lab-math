@@ -1,5 +1,7 @@
 /* 3Dho LAB 수학 — 화면과 기록 */
 'use strict';
+// 앱 버전(설정 화면 아래에 표시). 고칠 때마다 sw.js 캐시 버전과 함께 올린다
+const APP_VER = 'v2026.12.08-3';
 
 /* ===== 아빠의 마음 (아빠가 고칠 문장) ===== */
 const DAD = [
@@ -244,19 +246,20 @@ function routeRun() {
     if (pr.inp === 'choice' && v.c == null) { shake($('#inp')); return toast('하나를 골라 주세요'); }
     const r = G.check(pr, v);
     if (r.empty) { const e = [...app.querySelectorAll('#inp input')].find(x => x.name !== 'w' && !x.value.trim()); shake(e || $('#inp')); if (e) e.focus(); return toast('답 칸을 채워 주세요'); }
-    if (r.form) { fb.innerHTML = `<div class="fb tip">${H(r.form)}</div>`; bindWords(fb); speak(r.form); st.hint = true; return; }
     st.tries++;
-    if (r.ok) return done(true, r.note);
-    if (noHelp) return done(false);
+    if (r.ok) return done(true, r.note, r.fixed);
+    // 값은 맞고 형식(기약분수·대분수·가분수)만 다른 오답: 일반 힌트 대신 형식 안내를 먼저 보여 준다
+    const nearH = r.near ? `${H(r.near)}<br>` : '';
+    if (noHelp) { done(false); if (r.near) { fb.insertAdjacentHTML('afterbegin', `<div class="fb tip">${H(r.near)}</div>`); bindWords(fb); } return; }
     shake($('#inp')); nudge(null);
-    if (st.tries === 1) { st.hint = true; fb.innerHTML = fbc('no', 'think', `아쉬워요! 💡 힌트: ${H(pr.hint1)}`); bindWords(fb); speak('힌트. ' + pr.hint1); }
-    else if (st.tries === 2) { fb.innerHTML = fbc('no', 'explain', '괜찮아요, 그림으로 같이 볼까요? 👇'); showPlayer(); }
-    else { fb.innerHTML = fbc('no', 'oops', '조금 어려웠죠? 풀이를 같이 봐요.'); acts.innerHTML = `<button class="primary" id="bSol">풀이 보기</button>`; $('#bSol').onclick = () => { st.sol = true; showPlayer(); done(false); }; }
+    if (st.tries === 1) { st.hint = true; fb.innerHTML = fbc('no', 'think', r.near ? nearH : `아쉬워요! 💡 힌트: ${H(pr.hint1)}`); bindWords(fb); speak(r.near ? r.near : '힌트. ' + pr.hint1); }
+    else if (st.tries === 2) { fb.innerHTML = fbc('no', 'explain', `${nearH}괜찮아요, 그림으로 같이 볼까요? 👇`); showPlayer(); }
+    else { fb.innerHTML = fbc('no', 'oops', `${nearH}조금 어려웠죠? 풀이를 같이 봐요.`); acts.innerHTML = `<button class="primary" id="bSol">풀이 보기</button>`; $('#bSol').onclick = () => { st.sol = true; showPlayer(); done(false); }; }
   };
-  function done(ok, note) {
+  function done(ok, note, fixed) {
     st.done = true;
     const sc = ok && !st.sol ? (st.hint ? 0.5 : 1) : 0;
-    RUN.res[RUN.i] = { u: it.u, lv: it.lv, wi: it.wi, extra: !!it.extra, sc, hint: st.hint, secs: Math.round((Date.now() - st.t) / 1000), q: G.speech(pr.q) };
+    RUN.res[RUN.i] = { u: it.u, lv: it.lv, wi: it.wi, extra: !!it.extra, sc, fixed: !!fixed, hint: st.hint, secs: Math.round((Date.now() - st.t) / 1000), q: G.speech(pr.q) };
     if (ok) { const msg = sc === 1 ? pick(['정답! 최고예요 🎉', '맞았어요! 👍', '와, 정확해요 ✨']) : '정답! 힌트를 보고 해냈어요 👍'; fb.innerHTML = fbc('ok', 'yay', `${msg}${note ? '<br><span style="font-weight:600">' + H(note) + '</span>' : ''}`); bindWords(fb); speak(msg.replace(/[🎉👍✨]/g, '') + (note ? ' ' + note : '')); }
     else if (noHelp) { fb.innerHTML = fbc('tip', 'cheer', RUN.kind === 'quick' ? '괜찮아요. 잊은 곳을 찾는 점검이에요. 다음으로 가요!' : '진단은 맞고 틀리고보다 "어디부터 할지" 찾는 거예요. 다음으로 가요!'); }
     else { fb.innerHTML += `<div class="fb tip">정답: ${H(pr.ansT)}</div>`; }
@@ -348,13 +351,12 @@ function finishRun() {
       title = '이 단원은 한 번 더 해요'; msg = `「${U(r.u).title}」을 그림 설명과 미리보기부터 다시 해요. 지금 단원은 그대로 남아 있어요.`; }
   } else { title = '복습 끝! 👍'; msg = '한 번 더 풀어 보는 게 진짜 실력이에요.'; }
   save();
-  const row = { date: d, nick: p.nick, kind: KIND[r.kind], unit: r.u ? U(r.u).title : '전체', label: r.label, correct: full, half, total, score, hints, mins: Math.round(secs / 60 * 10) / 10, words: [...r.words].join(','), note: title.replace(/[^\p{L}\p{N}\s!]/gu, '').trim() };
+  const row = { date: d, nick: p.nick, kind: KIND[r.kind], unit: r.u ? U(r.u).title : '전체', label: r.label, correct: full, half, total, score, hints, mins: Math.round(secs / 60 * 10) / 10, words: [...r.words].join(','), note: title.replace(/[^\p{L}\p{N}\s!]/gu, '').trim() + (sc.some(x => x.fixed) ? ` · 약분 안 한 정답 ${sc.filter(x => x.fixed).length}개` : '') };
   sendRow(row);
   RUN.summary = row;
-  app.innerHTML = head('home') + `<div class="card hl" style="text-align:center">${charSvg(badge || full === total ? 'yay' : 'cheer', 110)}<h1>${title}</h1>${badge ? `<div class="badge">🏅</div><p><b>${U(badge).title}</b></p>` : ''}<p>${msg}</p>
+  app.innerHTML = head('home') + `${r.kind === 'daily' ? `<div class="card hl" style="text-align:center;border-width:3px"><p style="font-size:1.15rem;font-weight:800;margin:0 0 10px">✅ 답 입력 끝! 마지막 1단계 남았어요</p><button class="primary" id="bPaper" style="width:100%;font-size:1.25rem;padding:18px">📷 풀이 사진 보내기</button><p class="sub" style="margin:8px 0 0">종이에 푼 연습지를 찍어 아빠에게 보내면 오늘 공부 끝이에요.</p></div>` : ''}<div class="card hl" style="text-align:center">${charSvg(badge || full === total ? 'yay' : 'cheer', 110)}<h1>${title}</h1>${badge ? `<div class="badge">🏅</div><p><b>${U(badge).title}</b></p>` : ''}<p>${msg}</p>
     <div class="stat"><div><b>${full}</b>혼자 맞힘</div><div><b>${half}</b>힌트로 맞힘</div><div><b>${total - full - half}</b>다시 볼 문제</div></div>${extra}</div>
     ${badge ? `<div class="card"><h2>✏️ 내가 선생님</h2><p>${cname()}에게 「${U(badge).title}」을 그림으로 설명해 줄래요?</p><button class="primary" id="bTeach" style="width:100%">그림 그리러 가기</button></div>` : ''}
-    ${r.kind === 'daily' ? `<button class="primary" id="bPaper" style="width:100%;margin-bottom:8px">📷 풀이 사진 찍어서 아빠에게</button>` : ''}
     <div class="row"><button class="ghost" id="bDad">📨 아빠에게 보내기</button><button class="${r.kind === 'daily' ? 'ghost' : 'primary'}" data-go="home">홈으로</button></div>
     <button class="ghost" id="bPhoto" style="width:100%;margin-top:8px">📷 그림·영상 찍어서 아빠에게</button>`;
   wire();
@@ -591,7 +593,7 @@ const TOUR = [
     demo: () => `<div class="stat"><div><b>🔥</b>연속 일수</div><div><b>🏅</b>배지</div><div><b>🔁</b>복습 대기</div></div><p class="sub" style="margin-top:10px">홈 화면 맨 위에는 며칠째 하고 있는지, 배지 몇 개 모았는지, 다시 볼 문제가 몇 개인지 나와요.</p>` },
   { t: '1. 매일 할 일은 「오늘의 문제」', say: '앱을 열면 오늘의 문제가 있어. 연습지를 출력해서 종이에 풀고, 다 풀면 답을 앱에 넣으면 돼.',
     demo: () => `<div class="card hl" style="margin:0"><h2>📅 오늘의 문제 · 1-01</h2><p class="sub">문제 위에 있는 <b>오늘의 번호</b>가 연습지와 같아요</p><div class="row"><button class="ghost" disabled>🖨️ 연습지 출력</button><button class="primary" disabled>✏️ 풀기·답 입력</button></div></div>
-    <ol style="margin:12px 0 0;padding-left:20px"><li>🖨️ 연습지를 출력해요</li><li>✏️ 독서실에서 종이에 풀어요</li><li>🔍 막히면 연습지 <b>뒷면 그림 힌트</b>를 봐요</li><li>📱 집에 와서 「풀기·답 입력」에 답을 넣어요</li></ol>` },
+    <ol style="margin:12px 0 0;padding-left:20px"><li>🖨️ 연습지를 출력해요</li><li>✏️ 독서실에서 종이에 풀어요</li><li>🔍 막히면 연습지 <b>뒷면 그림 힌트</b>를 봐요</li><li>📱 집에 와서 「풀기·답 입력」에 답을 넣어요</li><li>📷 마지막으로 <b>풀이 사진</b>을 찍어 아빠에게 보내면 오늘 공부 끝!</li></ol>` },
   { t: '2. 분수 답 쓰는 법', say: '분수는 위 칸에 위 숫자, 아래 칸에 아래 숫자를 써. 막대 과자 6조각 중 5조각을 먹었으면? 직접 써 보자!', need: true,
     demo: () => `${G.bars([{ n: 6, f: 'aaaaa' }])}<p style="font-weight:700;text-align:center">6조각 중 5조각을 먹었어요. 분수로 쓰면?</p><div class="ans"><div class="stack"><input name="n" inputmode="numeric" placeholder="위"><hr><input name="d" inputmode="numeric" placeholder="아래"></div></div><button class="primary" data-try style="width:100%">확인</button><div data-fb></div>`,
     check: el => el.querySelector('[name=n]').value.trim() === '5' && el.querySelector('[name=d]').value.trim() === '6', ok: '잘했어! {5/6}처럼 아래는 전체 조각 수, 위는 먹은 조각 수야.', no: '위 칸에 5, 아래 칸에 6을 써 볼까?' },
@@ -679,7 +681,7 @@ function vSettings() {
   const p = P();
   app.innerHTML = head('home') + `<h1>⚙️ 설정</h1>
   <div class="card"><h2>공부하는 사람</h2><label class="f">별명</label><input type="text" id="sNick" value="${p.nick}"><label class="f">캐릭터 이름</label><input type="text" id="sChar" value="${p.char || ''}">
-  <div class="row" style="margin-top:10px"><button class="ghost" id="sSwitch">다른 사람으로 바꾸기</button></div></div>
+  <div class="row" style="margin-top:10px"><button class="ghost" id="sSwitch">다른 사람으로 바꾸기</button></div><p class="sub" style="margin:10px 0 0;text-align:right">앱 버전 ${APP_VER}</p></div>
   <div class="card"><h2>읽어주기</h2><div class="switch"><span>소리 내어 읽기</span><button class="ghost sm" id="sTts">${S.set.tts ? '켜짐 🔊' : '꺼짐 🔇'}</button></div>
   <div class="switch"><span>읽는 속도</span><span class="row" style="flex:none;gap:6px"><button class="ghost sm ${S.set.rate < 0.95 ? 'primary' : ''}" data-r="0.85">천천히</button><button class="ghost sm ${S.set.rate >= 0.95 ? 'primary' : ''}" data-r="1">보통</button></span></div>
   <label class="f">기기 목소리 (문제 읽기용)</label><select id="sVoice">${(('speechSynthesis' in window) ? speechSynthesis.getVoices().filter(v => /^ko/i.test(v.lang)) : []).map(v => `<option ${VOICE && v.name === VOICE.name ? 'selected' : ''}>${v.name}</option>`).join('') || '<option>이 기기에는 한국어 목소리가 없어요</option>'}</select>
@@ -717,7 +719,8 @@ function printPages(set, p, extra) {
   <div class="pg"><h3><span>3Dho LAB 수학 · ${extra ? '➕ 추가 연습지' : '오늘의 번호'} <b>${set.label}</b></span><span>${md(set.date)} · ${p ? p.nick : set.dv ? '' : '시험 출력'}</span></h3>
   <p style="margin:0 0 4mm">${extra ? `시간이 남으면 풀어요(선택). 지난 단원 + ${U(set.u).no}단원 보통·어려움 문제예요. 앱에서 「추가 연습지 답 입력」으로 답을 넣을 수 있어요.` : `${U(set.u).no}. ${U(set.u).title} · 다 풀면 앱에서 <b>${set.label}</b> → 「풀기·답 입력」으로 답을 넣어요.`} 막히면 뒷면을 봐요 🔍</p>
   <div style="display:flex;gap:4mm;align-items:center;border:1.5px solid #000;border-radius:3mm;padding:2.5mm 4mm;margin:0 0 4mm;font-size:12pt"><b style="white-space:nowrap">엄마 확인 ☐</b><span style="white-space:nowrap">칭찬 한마디:</span><span style="flex:1;border-bottom:1px solid #000;height:6mm"></span></div>
-  <div class="pq">${prs.map((pr, i) => `<div><span class="n">${circ[i]}</span>${set.items[i].wi ? '🔁 ' : ''}${H(pr.q).replace(/class="w"/g, 'style="font-weight:800"')}${blank(pr)}</div>`).join('')}</div></div>
+  <div class="pq">${prs.map((pr, i) => `<div><span class="n">${circ[i]}</span>${set.items[i].wi ? '🔁 ' : ''}${H(pr.q).replace(/class="w"/g, 'style="font-weight:800"')}${blank(pr)}</div>`).join('')}</div>
+  <p class="pnext">${extra ? '다 풀면: 앱 「➕ 추가 연습지 답 입력」(선택)' : '다 풀면: 앱에 답 입력 → 📷 사진 찍어 아빠에게'}</p></div>
   <div class="pg"><h3><span>🔍 막히면 보는 그림 힌트 · ${set.label}</span><span></span></h3>
   <div class="ph">${prs.map((pr, i) => `<div><b>${circ[i]}</b> ${H(pr.hint1).replace(/class="w"/g, 'style="font-weight:800"')}${pr.steps[0].fig}</div>`).join('')}</div>
   <div class="pans"><b>정답 (거꾸로)</b> · ${prs.map((pr, i) => `${circ[i]} ${H(pr.ansT)}`).join(' &nbsp; ')}</div></div>`;

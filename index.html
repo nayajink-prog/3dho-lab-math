@@ -145,7 +145,7 @@ label.f{display:block;font-weight:700;margin:12px 0 6px}
 .dv .dq{font-size:1.05rem;line-height:1.6;margin-bottom:6px}.dv details{border-top:1px solid #e3e8ef;padding:8px 0 2px}.dv summary{font-weight:800;color:#1f66d1;cursor:pointer}.dstep{margin:10px 0;padding-top:6px;border-top:1px dashed #e3e8ef}
 #print{display:none}
 @media print{
- @page{size:A4;margin:12mm}
+ @page{size:A4;margin:12mm 12mm 14mm;@bottom-right{content:counter(page) "/" counter(pages);font-size:9pt;color:#333}}
  body{background:#fff;color:#000}
  #app,#sheet,.toast{display:none!important}
  #print{display:block}
@@ -161,6 +161,7 @@ label.f{display:block;font-weight:700;margin:12px 0 6px}
 .ph{display:grid;grid-template-columns:1fr 1fr;gap:3mm}
 .ph>div{border:1px dashed #aaa;border-radius:3mm;padding:2mm 3mm;break-inside:avoid;font-size:11pt}
 .ph .fig{max-height:30mm}
+.pnext{margin-top:3mm;padding-top:2mm;border-top:1px dashed #999;text-align:center;font-size:12pt;font-weight:800;break-inside:avoid}
 .pans{margin-top:6mm;transform:rotate(180deg);border-top:1px solid #999;padding-top:3mm;font-size:11pt}
 </style>
 </head>
