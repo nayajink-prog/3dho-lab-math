@@ -1,0 +1,121 @@
+// 문제 읽기(문제 글·쉬운 말·힌트·그림 풀이 단계)를 성우 음성으로 미리 만든다 → pages/voiceq/<키>.mp3, pages/voiceq/index.json
+// 문제는 숫자가 바뀌지만 gen.js가 만들 수 있는 읽기 문장은 유한하다(분수 6단원 약 3,900개). 그래서 통문장으로 녹음한다.
+// 하루 한도(모델당 100회)를 아끼려고 한 번에 여러 문장을 읽힌 뒤 쉼(무음)으로 잘라 낸다.
+//  - 잘린 개수가 문장 수와 다르면 그 묶음은 버리고 다음에 더 작은 묶음으로 다시 한다.
+//  - 이미 있는 문장은 건너뛴다. make_voice.mjs(고정 문장, pages/voice)와 따로 돈다.
+// 사용: node voice_tools/make_qvoice.mjs [--units u1,u2] [--batches 5] [--size 12] [--out 폴더] [--list]
+import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync, readdirSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { homedir } from 'node:os';
+import { join, dirname } from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const PAGES = join(HERE, '..', 'pages');
+const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
+const OUT = opt('--out', join(PAGES, 'voiceq'));
+const VOICE = 'Kira', TEMPO = 1.1, MODEL = 'gemini-3.8-flash-tts';
+const SIZE = Number(opt('--size', '12')), MAXB = Number(opt('--batches', '999'));
+const UNITS = opt('--units', '').split(',').filter(Boolean);
+
+const ctx = vm.createContext({});
+vm.runInContext(readFileSync(join(PAGES, 'gen.js'), 'utf8') + ';globalThis.G=G;', ctx);
+const { G } = ctx;
+const norm = t => t.replace(/\s+/g, ' ').trim();
+const key = t => G.hash(norm(t)).toString(36);
+
+// 읽기 문장 모으기: 단원 순서대로, 문제 글·쉬운 말·힌트를 먼저, 그림 풀이 단계는 뒤에
+const seen = new Set(), list = [];
+const add = t => { t = norm(G.speech(t)); if (t.length > 2 && !seen.has(t)) { seen.add(t); list.push(t); } };
+for (const u of G.UNITS) {
+  if (UNITS.length && !UNITS.includes(u.id)) continue;
+  const first = [], later = [];
+  for (const lv of ['easy', 'mid', 'hard']) for (let i = 0; i < 60000; i++) {
+    const p = G.make(u.id, lv, (i * 2654435761) >>> 0);
+    first.push(p.q, p.easy, '힌트. ' + p.hint1); p.steps.forEach(s => later.push(s.say));
+  }
+  first.forEach(add); later.forEach(add);
+}
+// 답 형식 안내(check의 form)도 넣는다
+for (const m of readFileSync(join(PAGES, 'gen.js'), 'utf8').matchAll(/form: `([^`$]+)`/g)) add(m[1]);
+// --texts 파일(JSON 배열, 읽기 문장)을 주면 그 문장만 만든다(샘플용)
+// (파일에 적힌 순서대로 만든다: 진도에 맞춰 급한 문장부터)
+if (opt('--texts')) { const want = [...new Set(JSON.parse(readFileSync(opt('--texts'), 'utf8')).map(norm))].filter(t => seen.has(t)); list.splice(0, list.length, ...want); }
+
+mkdirSync(OUT, { recursive: true });
+const idxF = join(OUT, 'index.json');
+const idx = existsSync(idxF) ? JSON.parse(readFileSync(idxF, 'utf8')) : {};
+const todo = list.filter(t => !idx[key(t)] || !existsSync(join(OUT, key(t) + '.mp3')));
+console.log(`읽기 문장 ${list.length}개, 남은 것 ${todo.length}개`);
+if (args.includes('--list')) { todo.slice(0, 40).forEach(t => console.log(key(t), t)); process.exit(0); }
+
+const apiKey = readFileSync(join(homedir(), '.secrets', 'gemini_api_key.txt'), 'utf8').trim().replace(/^['"]|['"]$/g, '');
+const ff = (() => { try { execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); return 'ffmpeg'; } catch { return join(process.env.LOCALAPPDATA, 'Microsoft/WinGet/Packages/Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe/ffmpeg-9.1-full_build/bin/ffmpeg.exe'); } })();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// 묶음: 문장 SIZE개 또는 900자까지
+const batches = [];
+for (let i = 0, cur = []; i < todo.length; i++) {
+  cur.push(todo[i]);
+  if (cur.length >= SIZE || cur.join('').length > 900 || i === todo.length - 1) { batches.push(cur); cur = []; }
+}
+
+async function tts(text) {
+  for (let tryN = 0; ; tryN++) {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({ contents: [{ parts: [{ text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICE } } } } }) });
+    if (r.status === 429) { const b = await r.text(); if (/per.?day|PerDay/i.test(b) || tryN >= 3) { console.log('하루 한도에 걸림. 내일 이어서 돌리면 됩니다.'); return 'DAY'; } console.log('  한도 대기 60초…'); await sleep(60000); continue; }
+    if (!r.ok) { console.log(`실패 ${r.status}: ${(await r.text()).slice(0, 160)}`); return null; }
+    const j = await r.json(), p = j.candidates?.[0]?.content?.parts?.find(x => x.inlineData);
+    return p ? p.inlineData : null;
+  }
+}
+
+let ok = 0, bad = 0, n = 0;
+while (batches.length) {
+  const b = batches.shift();
+  if (n++ >= MAXB) break;
+  // 문장마다 줄을 비워 두면 문장 사이에 긴 쉼이 생긴다
+  // 괄호는 문장 안에 긴 쉼을 만들어 잘못 잘리므로 읽을 때만 쉼표로 바꾼다
+  const d = await tts(b.map(t => t.replace(/\(([^)]*)\)/g, ', $1,').replace(/,\s*([.?!]|$)/g, '$1')).join('\n\n'));
+  if (d === 'DAY') break;
+  if (!d) { bad++; continue; }
+  const raw = join(OUT, '_raw.pcm'), wav = join(OUT, '_raw.wav');
+  writeFileSync(raw, Buffer.from(d.data, 'base64'));
+  const rate = /rate=(\d+)/.exec(d.mimeType || '')?.[1] || '24000';
+  execFileSync(ff, ['-y', '-loglevel', 'error', '-f', 's16le', '-ar', rate, '-ac', '1', '-i', raw, wav]);
+  // 쉼 찾기: 0.45초 넘는 무음을 문장 경계 후보로
+  const sd = spawnSync(ff, ['-hide_banner', '-i', wav, '-af', 'silencedetect=noise=-38dB:d=0.45', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
+  const sil = [...sd.matchAll(/silence_start: ([\d.]+)[\s\S]*?silence_end: ([\d.]+)/g)].map(m => [+m[1], +m[2]]);
+  const total = +(/Duration: (\d+):(\d+):([\d.]+)/.exec(sd) || []).slice(1).reduce((a, x, i) => a + x * [3600, 60, 1][i], 0);
+  // 경계 후보 중 가장 긴 쉼 (문장 수-1)개를 고른다
+  const inner = sil.filter(([s, e]) => s > 0.2 && e < total - 0.2).sort((x, y) => (y[1] - y[0]) - (x[1] - x[0])).slice(0, b.length - 1).sort((x, y) => x[0] - y[0]);
+  const cuts = [0, ...inner.map(([s, e]) => (s + e) / 2), total];
+  // 확인: 쉼 개수가 모자라거나, 글자 수와 길이 비율이 크게 어긋나면 버린다
+  // 조각마다 실제 말소리 길이(앞뒤 쉼 제외)
+  const lens = b.map((t, i) => (i < inner.length ? inner[i][0] : total) - (i && inner[i - 1] ? inner[i - 1][1] : 0));
+  // 소리 나는 음절 수(한글 + 숫자 자리)로 예상 길이를 잡고, 한 조각이라도 예상의 0.6~1.6배를 벗어나면 버린다(두 문장이 붙거나 한 문장이 쪼개진 경우)
+  const syl = t => (t.match(/[가-힣]/g) || []).length + (t.match(/\d/g) || []).length * 1.2;
+  const per = (total - inner.reduce((a, [s, e]) => a + (e - s), 0)) / b.reduce((a, t) => a + syl(t), 0);
+  const rate2 = lens.map((L, i) => L / (syl(b[i]) * per));
+  const fail = b.length > 1 && (inner.length !== b.length - 1 || rate2.some(x => x < 0.6 || x > 1.6));
+  if (fail) { console.log(`  묶음 버림(쉼 ${inner.length}/${b.length - 1}, 길이비 ${rate2.map(x => x.toFixed(1)).join(' ')})`); bad++; unlinkSync(raw); unlinkSync(wav);
+    // 버린 묶음은 반으로 나눠 맨 앞에 다시 넣는다(한 문장이면 자를 필요가 없어 실패하지 않음)
+    if (b.length > 1) batches.unshift(b.slice(0, b.length >> 1), b.slice(b.length >> 1));
+    continue; }
+  b.forEach((t, i) => {
+    const k = key(t), mp3 = join(OUT, k + '.mp3');
+    execFileSync(ff, ['-y', '-loglevel', 'error', '-ss', cuts[i].toFixed(3), '-to', cuts[i + 1].toFixed(3), '-i', wav, '-af',
+      `silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse,atempo=${TEMPO},apad=pad_dur=0.15`,
+      '-ac', '1', '-ar', '24000', '-b:a', '40k', mp3]);
+    idx[k] = 1; ok++;
+  });
+  unlinkSync(raw); unlinkSync(wav);
+  writeFileSync(idxF, JSON.stringify(idx));
+  console.log(`묶음 ${n}: ${b.length}문장 만듦 (누적 ${ok})`);
+  await sleep(6500);
+}
+writeFileSync(idxF, JSON.stringify(idx));
+writeFileSync(join(HERE, 'qvoice_texts.json'), JSON.stringify(Object.fromEntries(list.map(t => [key(t), t])), null, 0));
+console.log(`끝: 이번에 ${ok}문장, 버린 묶음 ${bad}개, 전체 ${Object.keys(idx).length}/${list.length}`);
