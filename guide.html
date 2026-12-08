@@ -181,6 +181,7 @@ const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null
 const ub=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0));
 let SUM=null,ENC=null;
 async function decrypt(enc,code){
+  code=String(code||'').toUpperCase().replace(/[^0-9A-Z]/g,''); // 대소문자·하이픈·공백 무시
   const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(code),'PBKDF2',false,['deriveKey']);
   const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:ub(enc.salt),iterations:enc.iter||600000},base,{name:'AES-GCM',length:256},false,['decrypt']);
   return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(enc.iv)},key,ub(enc.ct))));
