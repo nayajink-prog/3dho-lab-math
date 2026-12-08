@@ -39,9 +39,9 @@ for (const u of G.UNITS) {
 }
 // 답 형식 안내(check의 form)도 넣는다
 for (const m of readFileSync(join(PAGES, 'gen.js'), 'utf8').matchAll(/form: `([^`$]+)`/g)) add(m[1]);
-// --texts 파일(JSON 배열, 읽기 문장)을 주면 그 문장만 만든다(샘플용)
+// --texts 파일(JSON 배열, 읽기 문장)을 주면 그 문장만 만든다(샘플용). --any면 문제 밖 문장(고정 문장 fixed_texts.json)도 허용
 // (파일에 적힌 순서대로 만든다: 진도에 맞춰 급한 문장부터)
-if (opt('--texts')) { const want = [...new Set(JSON.parse(readFileSync(opt('--texts'), 'utf8')).map(norm))].filter(t => seen.has(t)); list.splice(0, list.length, ...want); }
+if (opt('--texts')) { const want = [...new Set(JSON.parse(readFileSync(opt('--texts'), 'utf8')).map(norm))].filter(t => seen.has(t) || args.includes('--any')); list.splice(0, list.length, ...want); }
 
 mkdirSync(OUT, { recursive: true });
 const idxF = join(OUT, 'index.json');
@@ -117,5 +117,6 @@ while (batches.length) {
   await sleep(6500);
 }
 writeFileSync(idxF, JSON.stringify(idx));
-writeFileSync(join(HERE, 'qvoice_texts.json'), JSON.stringify(Object.fromEntries(list.map(t => [key(t), t])), null, 0));
+{ const tf = join(HERE, 'qvoice_texts.json'), prev = existsSync(tf) ? JSON.parse(readFileSync(tf, 'utf8')) : {}; // 덮어쓰지 않고 합친다(검수용 원문표)
+  writeFileSync(tf, JSON.stringify({ ...prev, ...Object.fromEntries(list.map(t => [key(t), t])) }, null, 0)); }
 console.log(`끝: 이번에 ${ok}문장, 버린 묶음 ${bad}개, 전체 ${Object.keys(idx).length}/${list.length}`);

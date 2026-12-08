@@ -1,0 +1,141 @@
+{
+ "date": "2026-12-08T02:53:57.001Z",
+ "voiceq": 359,
+ "left": 18951,
+ "next": "고정",
+ "rows": [
+  {
+   "part": "고정",
+   "total": 144,
+   "left": 144
+  },
+  {
+   "part": "u1",
+   "title": "분수의 뜻과 크기 비교",
+   "total": 690,
+   "left": 525,
+   "leftFirst": 266,
+   "leftSteps": 259
+  },
+  {
+   "part": "u2",
+   "title": "약분과 기약분수",
+   "total": 335,
+   "left": 302,
+   "leftFirst": 126,
+   "leftSteps": 176
+  },
+  {
+   "part": "u3",
+   "title": "통분",
+   "total": 244,
+   "left": 208,
+   "leftFirst": 145,
+   "leftSteps": 63
+  },
+  {
+   "part": "u4",
+   "title": "분모가 다른 덧셈·뺄셈",
+   "total": 1518,
+   "left": 1517,
+   "leftFirst": 954,
+   "leftSteps": 563
+  },
+  {
+   "part": "u5",
+   "title": "대분수와 가분수",
+   "total": 879,
+   "left": 777,
+   "leftFirst": 339,
+   "leftSteps": 438
+  },
+  {
+   "part": "u6",
+   "title": "소수와 분수",
+   "total": 179,
+   "left": 155,
+   "leftFirst": 71,
+   "leftSteps": 84
+  },
+  {
+   "part": "u7",
+   "title": "약수와 배수",
+   "total": 1570,
+   "left": 1570,
+   "leftFirst": 1086,
+   "leftSteps": 484
+  },
+  {
+   "part": "u8",
+   "title": "분수의 곱셈",
+   "total": 553,
+   "left": 553,
+   "leftFirst": 352,
+   "leftSteps": 201
+  },
+  {
+   "part": "u9",
+   "title": "분수의 나눗셈",
+   "total": 928,
+   "left": 928,
+   "leftFirst": 584,
+   "leftSteps": 344
+  },
+  {
+   "part": "u10",
+   "title": "소수의 곱셈·나눗셈",
+   "total": 2303,
+   "left": 2303,
+   "leftFirst": 1405,
+   "leftSteps": 898
+  },
+  {
+   "part": "u11",
+   "title": "각도와 삼각형·사각형",
+   "total": 1729,
+   "left": 1729,
+   "leftFirst": 832,
+   "leftSteps": 897
+  },
+  {
+   "part": "u12",
+   "title": "넓이 (직사각형·삼각형·원)",
+   "total": 1165,
+   "left": 1165,
+   "leftFirst": 434,
+   "leftSteps": 731
+  },
+  {
+   "part": "u13",
+   "title": "부피와 겉넓이",
+   "total": 608,
+   "left": 608,
+   "leftFirst": 381,
+   "leftSteps": 227
+  },
+  {
+   "part": "u14",
+   "title": "비와 비율",
+   "total": 660,
+   "left": 660,
+   "leftFirst": 318,
+   "leftSteps": 342
+  },
+  {
+   "part": "u15",
+   "title": "비례식과 비례배분",
+   "total": 1083,
+   "left": 1083,
+   "leftFirst": 748,
+   "leftSteps": 335
+  },
+  {
+   "part": "u16",
+   "title": "그래프 (띠·원그래프)",
+   "total": 4724,
+   "left": 4724,
+   "leftFirst": 4589,
+   "leftSteps": 135
+  }
+ ]
+}
