@@ -24,7 +24,8 @@ for (const u of G.UNITS) {
   const first = [], later = [];
   for (const lv of ['easy', 'mid', 'hard']) for (let i = 0; i < 60000; i++) {
     const p = G.make(u.id, lv, (i * 2654435761) >>> 0);
-    first.push(p.q, p.easy, '힌트. ' + p.hint1); p.steps.forEach(s => later.push(s.say));
+    // u16 보통·어려움 문제 글은 그래프 비율 조합이 끝없이 늘어나 녹음하지 않는다(기기 음성)
+    first.push(...(u.id === 'u16' && lv !== 'easy' ? [] : [p.q]), p.easy, '힌트. ' + p.hint1); p.steps.forEach(s => later.push(s.say));
   }
   const pick = arr => { const out = []; for (let t of arr) { t = norm(G.speech(t)); if (t.length > 2 && !seen.has(t)) { seen.add(t); out.push(t); } } return out; };
   const f = pick(first), l = pick(later);
