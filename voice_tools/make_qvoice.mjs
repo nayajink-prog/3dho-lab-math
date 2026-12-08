@@ -3,7 +3,8 @@
 // 하루 한도(모델당 100회)를 아끼려고 한 번에 여러 문장을 읽힌 뒤 쉼(무음)으로 잘라 낸다.
 //  - 잘린 개수가 문장 수와 다르면 그 묶음은 버리고 다음에 더 작은 묶음으로 다시 한다.
 //  - 이미 있는 문장은 건너뛴다. make_voice.mjs(고정 문장, pages/voice)와 따로 돈다.
-// 사용: node voice_tools/make_qvoice.mjs [--units u1,u2] [--batches 5] [--size 12] [--out 폴더] [--list]
+// 사용: node voice_tools/make_qvoice.mjs [--units u1,u2] [--batches 5] [--size 12] [--out 폴더] [--list] [--batch [--job 10]]
+//  --batch: Batch API로 한꺼번에 맡긴다(일반 요청의 하루 한도와 따로, 요금 절반, 몇 분~24시간)
 import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync, readdirSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { homedir } from 'node:os';
@@ -74,18 +75,16 @@ async function tts(text) {
 }
 
 let ok = 0, bad = 0, n = 0;
-while (batches.length) {
-  const b = batches.shift();
-  if (n++ >= MAXB) break;
-  // 문장마다 줄을 비워 두면 문장 사이에 긴 쉼이 생긴다
-  // 괄호는 문장 안에 긴 쉼을 만들어 잘못 잘리므로 읽을 때만 쉼표로 바꾼다
-  const d = await tts(b.map(t => t.replace(/\(([^)]*)\)/g, ', $1,').replace(/,\s*([.?!]|$)/g, '$1')).join('\n\n'));
-  if (d === 'DAY') break;
-  if (!d) { bad++; continue; }
-  const raw = join(OUT, '_raw.pcm'), wav = join(OUT, '_raw.wav');
+// 문장마다 줄을 비워 두면 문장 사이에 긴 쉼이 생긴다
+// 괄호는 문장 안에 긴 쉼을 만들어 잘못 잘리므로 읽을 때만 쉼표로 바꾼다
+const readText = b => b.map(t => t.replace(/\(([^)]*)\)/g, ', $1,').replace(/,\s*([.?!]|$)/g, '$1')).join('\n\n');
+// 받은 소리(d)를 쉼으로 잘라 문장별 mp3로 저장. 잘림이 어긋나면 반으로 나눠 batches 맨 앞에 다시 넣고 false
+function cut(b, d, tag = '') {
+  const raw = join(OUT, `_raw${tag}.pcm`), wav = join(OUT, `_raw${tag}.wav`);
   writeFileSync(raw, Buffer.from(d.data, 'base64'));
   const rate = /rate=(\d+)/.exec(d.mimeType || '')?.[1] || '24000';
-  execFileSync(ff, ['-y', '-loglevel', 'error', '-f', 's16le', '-ar', rate, '-ac', '1', '-i', raw, wav]);
+  // 요즘 응답은 audio/wav(헤더 포함)로 온다 → 헤더까지 소리로 읽지 않게 wav로 받는다
+  execFileSync(ff, ['-y', '-loglevel', 'error', ...(/wav/i.test(d.mimeType || '') ? [] : ['-f', 's16le', '-ar', rate, '-ac', '1']), '-i', raw, '-ac', '1', wav]);
   // 쉼 찾기: 0.45초 넘는 무음을 문장 경계 후보로
   const sd = spawnSync(ff, ['-hide_banner', '-i', wav, '-af', 'silencedetect=noise=-38dB:d=0.45', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
   const sil = [...sd.matchAll(/silence_start: ([\d.]+)[\s\S]*?silence_end: ([\d.]+)/g)].map(m => [+m[1], +m[2]]);
@@ -104,7 +103,7 @@ while (batches.length) {
   if (fail) { console.log(`  묶음 버림(쉼 ${inner.length}/${b.length - 1}, 길이비 ${rate2.map(x => x.toFixed(1)).join(' ')})`); bad++; unlinkSync(raw); unlinkSync(wav);
     // 버린 묶음은 반으로 나눠 맨 앞에 다시 넣는다(한 문장이면 자를 필요가 없어 실패하지 않음)
     if (b.length > 1) batches.unshift(b.slice(0, b.length >> 1), b.slice(b.length >> 1));
-    continue; }
+    return false; }
   b.forEach((t, i) => {
     const k = key(t), mp3 = join(OUT, k + '.mp3');
     execFileSync(ff, ['-y', '-loglevel', 'error', '-ss', cuts[i].toFixed(3), '-to', cuts[i + 1].toFixed(3), '-i', wav, '-af',
@@ -114,7 +113,56 @@ while (batches.length) {
   });
   unlinkSync(raw); unlinkSync(wav);
   writeFileSync(idxF, JSON.stringify(idx));
-  console.log(`묶음 ${n}: ${b.length}문장 만듦 (누적 ${ok})`);
+  return true;
+}
+
+if (args.includes('--batch')) {
+  // Batch API: 묶음을 한꺼번에 맡기고(일반 요청의 하루 한도와 따로, 요금 절반) 끝나면 받아서 똑같이 자른다.
+  // 버린 묶음은 반으로 나뉘어 다음 차례(round)에 다시 맡긴다.
+  const JOB = Number(opt('--job', '10')); // 배치 작업 하나에 넣는 묶음 수(응답 크기 때문에 작게)
+  const API = 'https://generativelanguage.googleapis.com/v1beta/';
+  const H = { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey };
+  const req = b => ({ contents: [{ parts: [{ text: readText(b) }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICE } } } } });
+  const jf = join(HERE, 'qbatch_jobs.json'); // 맡긴 작업 기록(중간에 끊겨도 다시 받을 수 있게)
+  for (let round = 1; batches.length && round <= 6; round++) {
+    const cur = batches.splice(0), jobs = [];
+    for (let i = 0; i < cur.length; i += JOB) {
+      const bs = cur.slice(i, i + JOB);
+      for (let t = 0; ; t++) {
+        const r = await fetch(`${API}models/${MODEL}:batchGenerateContent`, { method: 'POST', headers: H, body: JSON.stringify({ batch: { display_name: `qvoice-r${round}-${i / JOB}`, input_config: { requests: { requests: bs.map((b, j) => ({ request: req(b), metadata: { key: String(j) } })) } } } }) });
+        if (r.ok) { jobs.push({ name: (await r.json()).name, bs }); break; }
+        const txt = await r.text(); console.log(`  배치 맡기기 실패 ${r.status}: ${txt.slice(0, 160)}`);
+        if (t >= 4) { batches.push(...bs); break; } await sleep(30000);
+      }
+    }
+    writeFileSync(jf, JSON.stringify(jobs.map(j => ({ name: j.name, bs: j.bs })), null, 0));
+    console.log(`차례 ${round}: 묶음 ${cur.length}개(${cur.flat().length}문장)를 배치 작업 ${jobs.length}개로 맡김`);
+    for (const job of jobs) {
+      let d;
+      for (;;) {
+        const r = await fetch(`${API}${job.name}`, { headers: H });
+        if (r.ok) { d = await r.json(); const st = d.metadata?.state || ''; if (/SUCCEEDED|FAILED|CANCELLED|EXPIRED/.test(st)) break; }
+        await sleep(20000);
+      }
+      const st = d.metadata?.state, res = d.response?.inlinedResponses?.inlinedResponses || [];
+      if (!/SUCCEEDED/.test(st)) { console.log(`  ${job.name} ${st} → 다음 차례에 다시`); batches.push(...job.bs); continue; }
+      res.forEach((x, j) => {
+        const b = job.bs[x.metadata?.key != null ? +x.metadata.key : j];
+        const p = x.response?.candidates?.[0]?.content?.parts?.find(y => y.inlineData);
+        if (!p) { console.log(`  응답 없음: ${JSON.stringify(x.error || {}).slice(0, 120)}`); bad++; batches.push(b); return; }
+        n++; if (cut(b, p.inlineData, '_' + j)) console.log(`묶음 ${n}: ${b.length}문장 만듦 (누적 ${ok})`);
+      });
+    }
+  }
+  if (batches.length) console.log(`남은 묶음 ${batches.length}개(${batches.flat().length}문장)는 다음 실행 때 다시`);
+} else
+while (batches.length) {
+  const b = batches.shift();
+  if (n++ >= MAXB) break;
+  const d = await tts(readText(b));
+  if (d === 'DAY') break;
+  if (!d) { bad++; continue; }
+  if (cut(b, d)) console.log(`묶음 ${n}: ${b.length}문장 만듦 (누적 ${ok})`);
   await sleep(6500);
 }
 writeFileSync(idxF, JSON.stringify(idx));
