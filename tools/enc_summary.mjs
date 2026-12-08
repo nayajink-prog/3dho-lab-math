@@ -9,7 +9,8 @@ import { webcrypto as crypto } from 'node:crypto';
 
 const ITER = 600000;
 const [, , inF, outF = 'guide-data.enc.json'] = process.argv;
-const code = process.env.GUIDE_CODE || '';
+// 코드 정규화: 대문자, 하이픈·띄어쓰기 없이(guide.html normCode와 같은 규칙)
+const code = String(process.env.GUIDE_CODE || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
 if (!inF || !code) { console.error('사용: GUIDE_CODE=… node tools/enc_summary.mjs summary.json [guide-data.enc.json]'); process.exit(1); }
 if (code.length < 8) { console.error('보호자 코드는 8자 이상이어야 해요'); process.exit(1); }
 const plain = JSON.stringify(JSON.parse(readFileSync(inF, 'utf8'))); // JSON 검사 겸 공백 제거
