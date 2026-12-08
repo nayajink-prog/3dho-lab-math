@@ -3,7 +3,7 @@
 // - 묶음에서 잘라 낸 녹음(잘림·옆 문장 섞임 위험): gemini-3.5-flash 생각 켬(시험 10/10 정확)
 // - 한 문장씩 만든 녹음(잘림 위험 없음): gemini-3.5-flash 생각 최소(토큰 절반)
 // 사용: node voice_tools/qjudge.mjs            # 맡기고 기다렸다 결과 반영(중간에 끊기면 다시 실행하면 이어받음)
-// 결과: 통과 → qverified.json, 불합격 → qverify_fail.json(이유) + index.json에서 뺌(파일은 지우지 않음)
+// 결과: 통과 → qverified.json + index.json에 추가, 불합격 → qverify_fail.json(이유)(파일은 지우지 않음)
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
@@ -31,7 +31,9 @@ const req = k => ({ contents: [{ parts: [{ inlineData: { mimeType: 'audio/mp3', 
 
 let jobs = rd(jF, []);
 if (!jobs.length || jobs.every(j => j.done)) {
-  const todo = Object.keys(idx).filter(k => !ver[k] && T[k] && existsSync(join(Q, k + '.mp3')));
+  // 검수 대기 = qpending.json 키 중 아직 판정 안 된 것(index.json에는 통과한 녹음만 넣는다)
+  const pend = rd(join(HERE, 'qpending.json'), { keys: [] }).keys;
+  const todo = pend.filter(k => !ver[k] && !fails[k] && T[k] && existsSync(join(Q, k + '.mp3')));
   console.log(`검수할 녹음 ${todo.length}개 (한 문장 ${todo.filter(k => single.has(k)).length}, 묶음 잘라 냄 ${todo.filter(k => !single.has(k)).length})`);
   jobs = [];
   let full = false;
@@ -64,7 +66,7 @@ for (const job of jobs) {
     const k = x.metadata?.key || job.keys[j], u = x.response?.usageMetadata;
     if (u) { tokIn += u.promptTokenCount || 0; tokOut += (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0); }
     const txt = (x.response?.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('').trim();
-    if (/^O\b|^O$/.test(txt)) { ver[k] = 1; delete fails[k]; pass++; }
+    if (/^O\b|^O$/.test(txt)) { ver[k] = 1; idx[k] = 1; delete fails[k]; pass++; } // 통과하면 앱 재생 목록에 넣는다
     else if (/^X/.test(txt)) { delete idx[k]; fails[k] = txt.split('\n').slice(1).join(' ').slice(0, 120) || 'X'; drop++; }
   }
   job.done = true; job.state = d.metadata?.state;
