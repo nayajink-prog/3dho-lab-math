@@ -36,8 +36,8 @@ const G = (() => {
       .replace(/\[\[([^\]]+)\]\]/g, '$1')
       .replace(/<[^>]+>/g, ' ')
       .replace(/\s*→\s*/g, ', ').replace(/[「」📖]/gu, '')
-      .replace(/[🎉🍫🍕🍞✨👍💡🔍✂️➕➖🟰]/gu, '')
-      .replace(/cm³/g, '세제곱센티미터').replace(/cm²/g, '제곱센티미터').replace(/cm/g, '센티미터').replace(/°/g, '도').replace(/%/g, '퍼센트').replace(/□/g, '네모').replace(/(\d|네모)\s*:\s*(?=\d|네모)/g, '$1 대 ')
+      .replace(/[🎉🍫🍕🍞✨👍💡🔍✂️➕➖🟰🏅📷]/gu, '').replace(/\(\s*\)/g, '')
+      .replace(/%\(퍼센트\)/g, '퍼센트').replace(/\s*=로/g, ' 등호로').replace(/cm³/g, '세제곱센티미터').replace(/cm²/g, '제곱센티미터').replace(/cm/g, '센티미터').replace(/°/g, '도').replace(/%/g, '퍼센트').replace(/□/g, '네모').replace(/(\d|네모)\s*:\s*(?=\d|네모)/g, '$1 대 ')
       .replace(/×/g, ' 곱하기 ').replace(/÷/g, ' 나누기 ').replace(/(\S)\s*=\s*/g, (_, c) => c + (/[0-9]/.test(c) ? (BAT.includes(c) ? '은 ' : '는 ') : /[가-힣]/.test(c) && (c.charCodeAt(0) - 0xAC00) % 28 ? '은 ' : '는 ')).replace(/\+/g, ' 더하기 ').replace(/−/g, ' 빼기 ')
       .replace(/\s+/g, ' ').trim();
   }

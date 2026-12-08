@@ -6,7 +6,7 @@ import { homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const HERE = dirname(fileURLToPath(import.meta.url)), Q = join(HERE, '..', 'pages', 'voiceq');
+const HERE = dirname(fileURLToPath(import.meta.url)), Q = join(existsSync(join(HERE, '..', 'pages')) ? join(HERE, '..', 'pages') : join(HERE, '..'), 'voiceq') /* 저장소에서는 루트 */;
 const apiKey = readFileSync(join(homedir(), '.secrets', 'gemini_api_key.txt'), 'utf8').trim().replace(/^['"]|['"]$/g, '');
 const T = JSON.parse(readFileSync(join(HERE, 'qvoice_texts.json'), 'utf8'));
 const idxF = join(Q, 'index.json'), idx = JSON.parse(readFileSync(idxF, 'utf8'));
@@ -16,7 +16,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function stt(k) {
   for (let t = 0; t < 4; t++) {
-    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${process.env.STT_MODEL || 'gemini-3.8-flash'}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({ contents: [{ parts: [{ inlineData: { mimeType: 'audio/mp3', data: readFileSync(join(Q, k + '.mp3')).toString('base64') } }, { text: '이 한국어 음성을 들리는 그대로 받아써. 숫자는 모두 아라비아 숫자로 써(예: 사분의 삼 → 4분의 3, 일곱 조각 → 7조각, 영 점 이오 → 0.25). 받아쓴 글만 출력.' }] }] }) });
     if (r.status === 429) { if (/per.?day|PerDay/i.test(await r.text())) return 'DAY'; await sleep(30000); continue; }
     if (!r.ok) { await sleep(3000); continue; }

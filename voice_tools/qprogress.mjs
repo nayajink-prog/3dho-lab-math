@@ -5,7 +5,7 @@ import { join, dirname } from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
-const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = join(HERE, '..'), PAGES = join(ROOT, 'pages');
+const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = join(HERE, '..'), PAGES = existsSync(join(ROOT, 'pages')) ? join(ROOT, 'pages') : ROOT /* 저장소에서는 루트 */;
 const ctx = vm.createContext({});
 vm.runInContext(readFileSync(join(PAGES, 'gen.js'), 'utf8') + ';globalThis.G=G;', ctx);
 const { G } = ctx;

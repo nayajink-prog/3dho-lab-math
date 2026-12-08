@@ -12,7 +12,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const PAGES = join(HERE, '..', 'pages');
+const PAGES = (existsSync(join(HERE, '..', 'pages')) ? join(HERE, '..', 'pages') : join(HERE, '..')) /* 저장소에서는 루트 */;
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
 const OUT = opt('--out', join(PAGES, 'voiceq'));
 const VOICE = 'Kira', TEMPO = 1.1, MODEL = 'gemini-3.8-flash-tts';
