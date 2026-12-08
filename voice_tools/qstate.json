@@ -1,53 +1,53 @@
 {
- "date": "2026-12-08T02:53:57.001Z",
- "voiceq": 359,
- "left": 18951,
- "next": "고정",
+ "date": "2026-12-08T07:47:56.878Z",
+ "voiceq": 8312,
+ "left": 6681,
+ "next": "u1 분수의 뜻과 크기 비교 (문제 글·쉬운 말·힌트부터)",
  "rows": [
   {
    "part": "고정",
    "total": 144,
-   "left": 144
+   "left": 0
   },
   {
    "part": "u1",
    "title": "분수의 뜻과 크기 비교",
    "total": 690,
-   "left": 525,
-   "leftFirst": 266,
-   "leftSteps": 259
+   "left": 305,
+   "leftFirst": 126,
+   "leftSteps": 179
   },
   {
    "part": "u2",
    "title": "약분과 기약분수",
    "total": 335,
-   "left": 302,
-   "leftFirst": 126,
-   "leftSteps": 176
+   "left": 282,
+   "leftFirst": 112,
+   "leftSteps": 170
   },
   {
    "part": "u3",
    "title": "통분",
    "total": 244,
-   "left": 208,
-   "leftFirst": 145,
+   "left": 168,
+   "leftFirst": 105,
    "leftSteps": 63
   },
   {
    "part": "u4",
    "title": "분모가 다른 덧셈·뺄셈",
    "total": 1518,
-   "left": 1517,
-   "leftFirst": 954,
-   "leftSteps": 563
+   "left": 657,
+   "leftFirst": 274,
+   "leftSteps": 383
   },
   {
    "part": "u5",
    "title": "대분수와 가분수",
    "total": 879,
-   "left": 777,
-   "leftFirst": 339,
-   "leftSteps": 438
+   "left": 643,
+   "leftFirst": 265,
+   "leftSteps": 378
   },
   {
    "part": "u6",
@@ -61,81 +61,81 @@
    "part": "u7",
    "title": "약수와 배수",
    "total": 1570,
-   "left": 1570,
-   "leftFirst": 1086,
-   "leftSteps": 484
+   "left": 978,
+   "leftFirst": 806,
+   "leftSteps": 172
   },
   {
    "part": "u8",
    "title": "분수의 곱셈",
    "total": 553,
-   "left": 553,
-   "leftFirst": 352,
-   "leftSteps": 201
+   "left": 150,
+   "leftFirst": 79,
+   "leftSteps": 71
   },
   {
    "part": "u9",
    "title": "분수의 나눗셈",
    "total": 928,
-   "left": 928,
-   "leftFirst": 584,
-   "leftSteps": 344
+   "left": 315,
+   "leftFirst": 190,
+   "leftSteps": 125
   },
   {
    "part": "u10",
    "title": "소수의 곱셈·나눗셈",
    "total": 2303,
-   "left": 2303,
-   "leftFirst": 1405,
-   "leftSteps": 898
+   "left": 1054,
+   "leftFirst": 629,
+   "leftSteps": 425
   },
   {
    "part": "u11",
    "title": "각도와 삼각형·사각형",
    "total": 1729,
-   "left": 1729,
-   "leftFirst": 832,
-   "leftSteps": 897
+   "left": 496,
+   "leftFirst": 218,
+   "leftSteps": 278
   },
   {
    "part": "u12",
    "title": "넓이 (직사각형·삼각형·원)",
    "total": 1165,
-   "left": 1165,
-   "leftFirst": 434,
-   "leftSteps": 731
+   "left": 436,
+   "leftFirst": 172,
+   "leftSteps": 264
   },
   {
    "part": "u13",
    "title": "부피와 겉넓이",
    "total": 608,
-   "left": 608,
-   "leftFirst": 381,
-   "leftSteps": 227
+   "left": 240,
+   "leftFirst": 123,
+   "leftSteps": 117
   },
   {
    "part": "u14",
    "title": "비와 비율",
    "total": 660,
-   "left": 660,
-   "leftFirst": 318,
-   "leftSteps": 342
+   "left": 249,
+   "leftFirst": 86,
+   "leftSteps": 163
   },
   {
    "part": "u15",
    "title": "비례식과 비례배분",
    "total": 1083,
-   "left": 1083,
-   "leftFirst": 748,
-   "leftSteps": 335
+   "left": 342,
+   "leftFirst": 252,
+   "leftSteps": 90
   },
   {
    "part": "u16",
    "title": "그래프 (띠·원그래프)",
-   "total": 4724,
-   "left": 4724,
-   "leftFirst": 4589,
-   "leftSteps": 135
+   "total": 407,
+   "left": 211,
+   "leftFirst": 137,
+   "leftSteps": 74
   }
  ]
 }
