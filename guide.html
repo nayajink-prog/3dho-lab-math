@@ -64,7 +64,10 @@ nav.tabs a:focus-visible,button:focus-visible,select:focus-visible,input:focus-v
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top;white-space:nowrap}
 th{font-size:12px;color:var(--ink);font-weight:600;letter-spacing:.02em;background:var(--accent-soft)}
-td.wrap{white-space:normal}
+td.tw{white-space:normal}
+.ut .pv{display:flex;align-items:center;gap:8px}.ut .pv .num{min-width:38px}.ut .pv .bar{flex:1;min-width:60px}.ut tr.me td{background:var(--accent-soft)}
+.ut .narrow{display:none}
+@media(max-width:640px){.ut .wide{display:none}.ut .narrow{display:block;font-weight:400}.ut .pv{flex-direction:column;align-items:flex-start;gap:4px}.ut .pv .bar{width:60px;flex:none}.ut td:first-child{width:100%}}
 .bar{height:8px;background:var(--sunk);border-radius:4px;overflow:hidden;min-width:60px}.bar i{display:block;height:100%;background:var(--accent)}
 .good{color:var(--good);font-weight:600}.bad{color:var(--bad);font-weight:600}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;text-align:center}
@@ -288,10 +291,13 @@ function recordsHtml(j){
 }
 function unitsHtml(j){
   if(!Array.isArray(j.units)||!j.units.length)return '<div class="panel"><h2>단원 진도</h2><p class="empty">단원별 진도는 다음 갱신부터 보여요.</p></div>';
-  return `<div class="panel"><h2>단원 진도</h2><div class="tablewrap"><table><thead><tr><th>단원</th><th>진행률</th><th></th><th>상태</th></tr></thead><tbody>${j.units.map(u=>`<tr><td>${esc(u.no)}. ${esc(u.title)}</td><td class="num">${u.pct!=null?esc(u.pct)+'%':'–'}</td><td style="width:30%"><div class="bar"><i style="width:${Number(u.pct)||0}%"></i></div></td><td>${esc(u.state||'')}</td></tr>`).join('')}</tbody></table></div></div>`;
+  // 640px 이하: 2열(단원 + 아래 작은 회색 상태 / 진행 %·막대), 넓으면 상태 열을 따로. 100%는 "완료", 지금 단원은 굵게
+  const cur=j.unit&&j.unit.no;
+  return `<div class="panel"><h2>단원 진도</h2><div class="tablewrap"><table class="ut"><thead><tr><th>단원</th><th>진행</th><th class="wide">상태</th></tr></thead><tbody>${j.units.map(u=>{const pct=Number(u.pct)||0,me=String(u.no)===String(cur);
+    return `<tr${me?' class="me"':''}><td class="tw">${me?'<b>':''}${esc(u.no)}. ${esc(u.title)}${me?'</b>':''}${u.state?`<div class="narrow muted small">${esc(u.state)}</div>`:''}</td><td><div class="pv"><span class="num">${pct>=100?'완료':pct+'%'}</span><div class="bar"><i style="width:${Math.min(100,pct)}%"></i></div></div></td><td class="wide">${esc(u.state||'')}</td></tr>`}).join('')}</tbody></table></div></div>`;
 }
 function reqHtml(list){
-  return list.length?`<div class="tablewrap"><table><thead><tr><th>받은 날</th><th>작성자</th><th>내용</th><th>상태</th><th>반영</th></tr></thead><tbody>${list.slice(0,10).map(r=>`<tr><td class="num">${esc(r.date)}</td><td>${esc(r.who)}</td><td class="wrap">${esc(r.text)}</td><td>${esc(r.status||'접수')}</td><td class="num">${esc(r.ver||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">아직 처리 중인 요청이 없어요.</p>';
+  return list.length?`<div class="tablewrap"><table><thead><tr><th>받은 날</th><th>작성자</th><th>내용</th><th>상태</th><th>반영</th></tr></thead><tbody>${list.slice(0,10).map(r=>`<tr><td class="num">${esc(r.date)}</td><td>${esc(r.who)}</td><td class="tw">${esc(r.text)}</td><td>${esc(r.status||'접수')}</td><td class="num">${esc(r.ver||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">아직 처리 중인 요청이 없어요.</p>';
 }
 
 /* ---- 개선 요청: 기존 시트 기록으로(종류 '개선요청', 별명=작성자, 메모=내용) ----
