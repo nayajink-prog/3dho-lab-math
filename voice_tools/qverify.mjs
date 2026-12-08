@@ -11,7 +11,9 @@ const apiKey = readFileSync(join(homedir(), '.secrets', 'gemini_api_key.txt'), '
 const T = JSON.parse(readFileSync(join(HERE, 'qvoice_texts.json'), 'utf8'));
 const idxF = join(Q, 'index.json'), idx = JSON.parse(readFileSync(idxF, 'utf8'));
 const vF = join(HERE, 'qverified.json'), ver = existsSync(vF) ? JSON.parse(readFileSync(vF, 'utf8')) : {};
-const nums = s => (s.replace(/(\d),(\d)/g, '$1$2').match(/\d+(?:\.\d+)?/g) || []).join(' ');
+// 분수 표기 차이 맞추기: 원문 'N분의 M'과 받아쓰기 'M/N'이 같은 순서가 되게 둘 다 'M/N'으로 바꾼 뒤 숫자를 뽑는다
+const nums = s => (s.replace(/(\d),(\d)/g, '$1$2').replace(/(\d+)\s*분의\s*(\d+)/g, '$2/$1').match(/\d+(?:\.\d+)?/g) || []).join(' ');
+const fF = join(HERE, 'qverify_fail.json'), fails = existsSync(fF) ? JSON.parse(readFileSync(fF, 'utf8')) : {};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function stt(k) {
@@ -38,9 +40,9 @@ for (let i = 0; i < todo.length && !stop; i += CONC) {
     if (got === 'DAY') { stop = true; return; }
     if (got === null) return;
     if (nums(got) === want) { ver[k] = 1; pass++; }
-    else { delete idx[k]; try { unlinkSync(join(Q, k + '.mp3')); } catch { } drop++; console.log(`뺌 ${k}: 원문 [${want}] 들림 [${nums(got)}] ${T[k].slice(0, 40)}`); }
+    else { delete idx[k]; drop++; fails[k] = nums(got); /* 돈 낸 소리는 지우지 않는다: index에서만 빼고(앱은 기기 음성) 파일은 남겨 둔다 */ console.log(`뺌 ${k}: 원문 [${want}] 들림 [${nums(got)}] ${T[k].slice(0, 40)}`); }
   }));
-  writeFileSync(idxF, JSON.stringify(idx)); writeFileSync(vF, JSON.stringify(ver));
+  writeFileSync(idxF, JSON.stringify(idx)); writeFileSync(vF, JSON.stringify(ver)); writeFileSync(fF, JSON.stringify(fails));
   await sleep(1200);
 }
 writeFileSync(idxF, JSON.stringify(idx)); writeFileSync(vF, JSON.stringify(ver));
