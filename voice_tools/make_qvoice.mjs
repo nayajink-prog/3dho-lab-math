@@ -4,6 +4,7 @@
 //  - 잘린 개수가 문장 수와 다르면 그 묶음은 버리고 다음에 더 작은 묶음으로 다시 한다.
 //  - 이미 있는 문장은 건너뛴다. make_voice.mjs(고정 문장, pages/voice)와 따로 돈다.
 // 사용: node voice_tools/make_qvoice.mjs [--units u1,u2] [--batches 5] [--size 12] [--out 폴더] [--list] [--batch [--job 10]]
+//  --recut: 보관해 둔 버린 소리(qfail/)를 요청 없이 다시 잘라 봄
 //  --batch --resume: 전에 맡긴 배치 결과만 받아 옴(새로 맡기지 않음)
 //  --batch: Batch API로 한꺼번에 맡긴다(일반 요청의 하루 한도와 따로, 요금 절반, 몇 분~24시간)
 import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync, readdirSync } from 'node:fs';
@@ -90,8 +91,21 @@ function cut(b, d, tag = '') {
   const sd = spawnSync(ff, ['-hide_banner', '-i', wav, '-af', 'silencedetect=noise=-38dB:d=0.45', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
   const sil = [...sd.matchAll(/silence_start: ([\d.]+)[\s\S]*?silence_end: ([\d.]+)/g)].map(m => [+m[1], +m[2]]);
   const total = +(/Duration: (\d+):(\d+):([\d.]+)/.exec(sd) || []).slice(1).reduce((a, x, i) => a + x * [3600, 60, 1][i], 0);
-  // 경계 후보 중 가장 긴 쉼 (문장 수-1)개를 고른다
-  const inner = sil.filter(([s, e]) => s > 0.2 && e < total - 0.2).sort((x, y) => (y[1] - y[0]) - (x[1] - x[0])).slice(0, b.length - 1).sort((x, y) => x[0] - y[0]);
+  // 경계 고르기: 쉼 후보 중에서 문장별 예상 길이(음절 수 비례)에 가장 잘 맞는 (문장 수-1)개를 고른다(동적 계획법).
+  // 예전 방식(가장 긴 쉼)은 문장 안의 긴 쉼을 경계로 잘못 골라 20문장 묶음의 65%를 버렸다.
+  const syl0 = t => (t.match(/[가-힣]/g) || []).length + (t.match(/\d/g) || []).length * 1.2;
+  const cand = sil.filter(([s, e]) => s > 0.2 && e < total - 0.2), K = b.length - 1;
+  let inner = [];
+  if (K > 0 && cand.length >= K) {
+    const sp = total - cand.reduce((a, [s, e]) => a + (e - s), 0), unit = sp / b.reduce((a, t) => a + syl0(t), 0);
+    const ex = b.map(t => Math.max(0.3, syl0(t) * unit));
+    const c = (from, to, i) => { const L = Math.max(0.05, to - from); return Math.log(L / ex[i]) ** 2; };
+    const M = cand.length, dp = Array.from({ length: K }, () => new Array(M).fill(Infinity)), bk = Array.from({ length: K }, () => new Array(M).fill(-1));
+    for (let m = 0; m < M; m++) dp[0][m] = c(0, cand[m][0], 0);
+    for (let j = 1; j < K; j++) for (let m = j; m < M; m++) for (let q = j - 1; q < m; q++) { const v = dp[j - 1][q] + c(cand[q][1], cand[m][0], j); if (v < dp[j][m]) { dp[j][m] = v; bk[j][m] = q; } }
+    let best = Infinity, bm = -1; for (let m = K - 1; m < M; m++) { const v = dp[K - 1][m] + c(cand[m][1], total, K); if (v < best) { best = v; bm = m; } }
+    for (let j = K - 1, m = bm; j >= 0; m = bk[j][m], j--) inner.unshift(cand[m]);
+  } else inner = cand.slice(0, K);
   const cuts = [0, ...inner.map(([s, e]) => (s + e) / 2), total];
   // 확인: 쉼 개수가 모자라거나, 글자 수와 길이 비율이 크게 어긋나면 버린다
   // 조각마다 실제 말소리 길이(앞뒤 쉼 제외)
@@ -101,7 +115,9 @@ function cut(b, d, tag = '') {
   const per = (total - inner.reduce((a, [s, e]) => a + (e - s), 0)) / b.reduce((a, t) => a + syl(t), 0);
   const rate2 = lens.map((L, i) => L / (syl(b[i]) * per));
   const fail = b.length > 1 && (inner.length !== b.length - 1 || rate2.some(x => x < 0.6 || x > 1.6));
-  if (fail) { console.log(`  묶음 버림(쉼 ${inner.length}/${b.length - 1}, 길이비 ${rate2.map(x => x.toFixed(1)).join(' ')})`); bad++; unlinkSync(raw); unlinkSync(wav);
+  if (fail) { console.log(`  묶음 버림(쉼 ${inner.length}/${b.length - 1}, 길이비 ${rate2.map(x => x.toFixed(1)).join(' ')})`); bad++; unlinkSync(raw);
+    // 버린 소리도 이미 돈을 낸 것이라 지우지 않고 보관(voice_tools/qfail/, 커밋 안 함) → --recut로 다시 자르기 시험
+    { const fd = join(HERE, 'qfail'); mkdirSync(fd, { recursive: true }); const h = key(b.join('|')); writeFileSync(join(fd, h + '.json'), JSON.stringify(b)); try { execFileSync(ff, ['-y', '-loglevel', 'error', '-i', wav, '-c:a', 'flac', join(fd, h + '.flac')]); } catch { } unlinkSync(wav); }
     // 버린 묶음은 반으로 나눠 맨 앞에 다시 넣는다(한 문장이면 자를 필요가 없어 실패하지 않음)
     if (b.length > 1) batches.unshift(b.slice(0, b.length >> 1), b.slice(b.length >> 1));
     return false; }
@@ -117,7 +133,20 @@ function cut(b, d, tag = '') {
   return true;
 }
 
-if (args.includes('--batch')) {
+if (args.includes('--recut')) {
+  // 보관해 둔 버린 소리(qfail/)를 다시 잘라 본다. 요청 없음. 성공하면 보관 파일을 지운다.
+  const fd = join(HERE, 'qfail');
+  for (const f of existsSync(fd) ? readdirSync(fd).filter(x => x.endsWith('.json')) : []) {
+    const b = JSON.parse(readFileSync(join(fd, f), 'utf8')), fl = join(fd, f.replace('.json', '.flac'));
+    if (!existsSync(fl) || b.every(t => idx[key(t)])) continue;
+    const tmp = join(OUT, '_recut.wav'); execFileSync(ff, ['-y', '-loglevel', 'error', '-i', fl, tmp]);
+    const before = bad;
+    if (cut(b, { data: readFileSync(tmp).toString('base64'), mimeType: 'audio/wav' }, '_rc')) { unlinkSync(join(fd, f)); unlinkSync(fl); console.log(`다시 자름: ${b.length}문장 (누적 ${ok})`); }
+    else { bad = before; batches.splice(0, 2); } // 다시 실패하면 그대로 둔다(cut이 새로 보관한 사본과 반쪽 재시도는 무시)
+    try { unlinkSync(tmp); } catch { }
+  }
+  batches.splice(0);
+} else if (args.includes('--batch')) {
   // Batch API: 묶음을 한꺼번에 맡기고(일반 요청의 하루 한도와 따로, 요금 절반) 끝나면 받아서 똑같이 자른다.
   // 버린 묶음은 반으로 나뉘어 다음 차례(round)에 다시 맡긴다.
   const JOB = Number(opt('--job', '10')); // 배치 작업 하나에 넣는 묶음 수(응답 크기 때문에 작게)
