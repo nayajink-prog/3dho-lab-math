@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- 3Dho 보호자 안내 v3.0 (2026-12-08) — 메뉴별 화면·해시 라우팅. 디자인은 3dho-lab 메인 앱(tools/ref_3dho_lab_ui.txt) 그대로, 폭만 1100px.
+<!-- 3Dho 보호자 안내 v3.0 (2026-12-08) — 메뉴별 화면·해시 라우팅. 디자인은 3dho-lab 메인 앱과 같은 변수·상단 바·서랍 메뉴·테마·패널, 폭만 1100px.
      업데이트 내역은 changelog.js, 공부 현황은 guide-data.enc.json(보호자 코드로 해독) -->
 <title>3Dho 보호자</title>
 <link rel="manifest" href="guide.webmanifest">
@@ -74,7 +74,7 @@ td.wrap{white-space:normal}
 a.link{color:var(--accent);font-weight:600;text-decoration:none}
 b.k{background:var(--sunk);padding:0 6px;border-radius:5px;font-weight:600}
 .logo{display:inline-flex;align-items:center;gap:8px;color:var(--brand)}.logo .wm{font-family:"Space Grotesk",var(--f-body);font-weight:700;font-size:21px;letter-spacing:-.02em;line-height:1}.logo .wm i{font-style:normal}.logo b{font-family:"Space Grotesk",var(--f-body);font-size:11px;font-weight:700;letter-spacing:.32em;padding:3px 3px 3px 7px;border:1.5px solid var(--accent);border-radius:4px;color:var(--accent);line-height:1}
-.logo .sub{font-size:14px;font-weight:600;color:var(--muted);font-family:var(--f-body)}
+.logo b.kr{font-family:var(--f-body);font-size:12px;letter-spacing:.08em;padding:3px 6px}
 .menubtn{border:0;background:transparent;padding:6px;min-height:40px;display:grid;place-items:center;color:var(--ink)}
 .drawer{position:fixed;inset:0;z-index:30;display:flex}
 .drawer[hidden]{display:none!important}
@@ -90,11 +90,11 @@ b.k{background:var(--sunk);padding:0 6px;border-radius:5px;font-weight:600}
 .seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px color-mix(in srgb,#000 18%,transparent)}
 </style></head><body>
 <header class="top"><div class="wrap">
-  <div class="brand"><button type="button" class="menubtn" id="menuBtn" aria-label="메뉴 열기" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h1><span class="logo"><span class="wm"><i>3D</i>ho</span><b>LAB</b><span class="sub">수학 보호자</span></span></h1><span class="where" id="where"></span></div>
+  <div class="brand"><button type="button" class="menubtn" id="menuBtn" aria-label="메뉴 열기" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h1><span class="logo"><span class="wm"><i>3D</i>ho</span><b class="kr">보호자</b></span></h1><span class="where" id="where"></span></div>
 </div></header>
 <div class="drawer" id="drawer" hidden>
   <div class="pane">
-    <div class="row"><span class="logo"><span class="wm"><i>3D</i>ho</span><b>LAB</b></span><button type="button" class="ghost" id="menuClose" aria-label="메뉴 닫기" style="margin-left:auto;min-height:36px">닫기</button></div>
+    <div class="row"><span class="logo"><span class="wm"><i>3D</i>ho</span><b class="kr">보호자</b></span><button type="button" class="ghost" id="menuClose" aria-label="메뉴 닫기" style="margin-left:auto;min-height:36px">닫기</button></div>
     <div class="seg" role="group" aria-label="화면 테마"><button type="button" data-th="system">시스템</button><button type="button" data-th="light">라이트</button><button type="button" data-th="dark">다크</button></div>
     <nav id="tabs">
       <a href="#home">홈</a><a href="#records">기록</a><a href="#units">단원 진도</a><a href="#request">개선 요청</a>
