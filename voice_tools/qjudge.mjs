@@ -1,4 +1,4 @@
-// qjudge.mjs v1.0 — 성우 녹음 검수: 원문과 소리를 함께 주고 "빠짐없이 그대로 읽었나(O/X)"를 판정(Batch API, 요금 절반)
+// qjudge.mjs v1.1 — 성우 녹음 검수: 원문과 소리를 함께 주고 "빠짐없이 그대로 읽었나(O/X)"를 판정(Batch API, 요금 절반)
 // 받아쓰기 숫자 비교(qverify)는 "세 면→3면", "%" 같은 표기 차이를 오류로 잡고, 문장 끝이 잘린 것은 놓쳐서 바꿨다.
 // - 묶음에서 잘라 낸 녹음(잘림·옆 문장 섞임 위험): gemini-3.5-flash 생각 켬(시험 10/10 정확)
 // - 한 문장씩 만든 녹음(잘림 위험 없음): gemini-3.5-flash 생각 최소(토큰 절반)
@@ -25,9 +25,11 @@ const JOB = 200;
 const single = new Set(execSync('git log --diff-filter=A --name-only --format= baa6837..HEAD -- voiceq', { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 })
   .split('\n').filter(f => f.endsWith('.mp3')).map(f => f.slice(7, -4)));
 
-const ask = t => `원문: ${t}\n\n이 음성이 원문을 빠짐없이 그대로 읽었는지 확인해. 숫자 표기(3/세/삼, 1/한), 기호(%/퍼센트, 괄호), 띄어쓰기·문장부호 차이는 무시하고, 숫자 값이 다르거나 낱말이 빠지거나 더해졌거나 다른 문장을 읽었으면 X. 첫 줄에 O 또는 X만, X면 둘째 줄에 다른 점을 짧게.`;
+// Rev1.1: 한 단어(통과/불합격)로만 답하게 하고 생각을 끈다(생각 토큰도 출력 요금). THINK 환경변수로 끄는 방식 고르기(budget0 | minimal)
+const ask = t => `원문: ${t}\n\n이 음성이 원문을 빠짐없이 그대로 읽었는지 판정해. 숫자 표기(3/세/삼, 1/한), 기호(%/퍼센트, 괄호), 띄어쓰기·문장부호 차이는 무시해. 숫자 값이 다르거나, 낱말이 빠지거나 더해졌거나, 끝이 잘렸거나, 다른 문장을 읽었으면 불합격. "통과" 또는 "불합격" 한 단어만 답해.`;
+const THINK = process.env.THINK === 'minimal' ? { thinkingLevel: 'minimal' } : { thinkingBudget: 0 };
 const req = k => ({ contents: [{ parts: [{ inlineData: { mimeType: 'audio/mp3', data: readFileSync(join(Q, k + '.mp3')).toString('base64') } }, { text: ask(T[k]) }] }],
-  generationConfig: { temperature: 0, ...(single.has(k) ? { thinkingConfig: { thinkingLevel: 'minimal' } } : {}) } });
+  generationConfig: { temperature: 0, maxOutputTokens: 8, thinkingConfig: THINK } });
 
 let jobs = rd(jF, []);
 if (!jobs.length || jobs.every(j => j.done)) {
@@ -66,8 +68,8 @@ for (const job of jobs) {
     const k = x.metadata?.key || job.keys[j], u = x.response?.usageMetadata;
     if (u) { tokIn += u.promptTokenCount || 0; tokOut += (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0); }
     const txt = (x.response?.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('').trim();
-    if (/^O\b|^O$/.test(txt)) { ver[k] = 1; idx[k] = 1; delete fails[k]; pass++; } // 통과하면 앱 재생 목록에 넣는다
-    else if (/^X/.test(txt)) { delete idx[k]; fails[k] = txt.split('\n').slice(1).join(' ').slice(0, 120) || 'X'; drop++; }
+    if (/^(O\b|O$|통과)/.test(txt)) { ver[k] = 1; idx[k] = 1; delete fails[k]; pass++; } // 통과하면 앱 재생 목록에 넣는다
+    else if (/^(X|불합격)/.test(txt)) { delete idx[k]; fails[k] = txt.split('\n').slice(1).join(' ').slice(0, 120) || '불합격'; drop++; }
   }
   job.done = true; job.state = d.metadata?.state;
   writeFileSync(jF, JSON.stringify(jobs)); writeFileSync(idxF, JSON.stringify(idx)); writeFileSync(vF, JSON.stringify(ver)); writeFileSync(fF, JSON.stringify(fails));
