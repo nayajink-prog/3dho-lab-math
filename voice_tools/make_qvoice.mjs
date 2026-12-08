@@ -76,7 +76,8 @@ async function tts(text) {
   }
 }
 
-let ok = 0, bad = 0, n = 0;
+let ok = 0, bad = 0, n = 0, tokIn = 0, tokOut = 0; // usageMetadata 합계(비용 계산용)
+const tally = u => { if (u) { tokIn += u.promptTokenCount || 0; tokOut += u.candidatesTokenCount || 0; } };
 // 문장마다 줄을 비워 두면 문장 사이에 긴 쉼이 생긴다
 // 괄호는 문장 안에 긴 쉼을 만들어 잘못 잘리므로 읽을 때만 쉼표로 바꾼다
 const readText = b => b.map(t => t.replace(/\(([^)]*)\)/g, ', $1,').replace(/,\s*([.?!]|$)/g, '$1')).join('\n\n');
@@ -167,6 +168,7 @@ if (args.includes('--recut')) {
       (d.response?.inlinedResponses?.inlinedResponses || []).forEach((x, j) => {
         const b = job.bs[x.metadata?.key != null ? +x.metadata.key : j];
         if (b.every(t => idx[key(t)])) return;
+        tally(x.response?.usageMetadata);
         const p = x.response?.candidates?.[0]?.content?.parts?.find(y => y.inlineData);
         if (!p) return;
         n++; if (cut(b, p.inlineData, '_' + j)) console.log(`묶음 ${n}: ${b.length}문장 만듦 (누적 ${ok})`);
@@ -201,6 +203,7 @@ if (args.includes('--recut')) {
       if (!/SUCCEEDED/.test(st)) { console.log(`  ${job.name} ${st} → 다음 차례에 다시`); batches.push(...job.bs); continue; }
       res.forEach((x, j) => {
         const b = job.bs[x.metadata?.key != null ? +x.metadata.key : j];
+        tally(x.response?.usageMetadata);
         const p = x.response?.candidates?.[0]?.content?.parts?.find(y => y.inlineData);
         if (!p) { console.log(`  응답 없음: ${JSON.stringify(x.error || {}).slice(0, 120)}`); bad++; batches.push(b); return; }
         n++; if (cut(b, p.inlineData, '_' + j)) console.log(`묶음 ${n}: ${b.length}문장 만듦 (누적 ${ok})`);
@@ -221,4 +224,4 @@ while (batches.length) {
 writeFileSync(idxF, JSON.stringify(idx));
 { const tf = join(HERE, 'qvoice_texts.json'), prev = existsSync(tf) ? JSON.parse(readFileSync(tf, 'utf8')) : {}; // 덮어쓰지 않고 합친다(검수용 원문표)
   writeFileSync(tf, JSON.stringify({ ...prev, ...Object.fromEntries(list.map(t => [key(t), t])) }, null, 0)); }
-console.log(`끝: 이번에 ${ok}문장, 버린 묶음 ${bad}개, 전체 ${Object.keys(idx).length}/${list.length}`);
+console.log(`끝: 이번에 ${ok}문장, 버린 묶음 ${bad}개, 전체 ${Object.keys(idx).length}/${list.length}, 받은 응답 토큰 입력 ${tokIn} 출력 ${tokOut}`);
