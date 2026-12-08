@@ -145,13 +145,14 @@ label.f{display:block;font-weight:700;margin:12px 0 6px}
 .dv .dq{font-size:1.05rem;line-height:1.6;margin-bottom:6px}.dv details{border-top:1px solid #e3e8ef;padding:8px 0 2px}.dv summary{font-weight:800;color:#1f66d1;cursor:pointer}.dstep{margin:10px 0;padding-top:6px;border-top:1px dashed #e3e8ef}
 #print{display:none}
 @media print{
- @page{size:A4;margin:12mm 12mm 14mm;@bottom-right{content:counter(page) "/" counter(pages);font-size:9pt;color:#333}}
+ @page{size:A4;margin:12mm}
  body{background:#fff;color:#000}
  #app,#sheet,.toast{display:none!important}
  #print{display:block}
  :root{--bg:#fff;--ink:#000;--line:#999;--a:#e8913a;--b:#43a86f;--empty:#fff;--stick:#c98b4a;--chip:#eee;--hit:#ffe3b3}
 }
-.pg{page-break-after:always;font-size:12pt;line-height:1.35;color:#000}
+.pg{page-break-after:always;font-size:12pt;line-height:1.35;color:#000;position:relative;box-sizing:border-box;min-height:271mm;padding-bottom:6mm}
+.pno{position:absolute;right:0;bottom:0;font-size:9pt;color:#333}
 .pg:last-child{page-break-after:auto}
 .pg h3{margin:0 0 4mm;font-size:15pt;display:flex;justify-content:space-between}
 .pq{display:grid;grid-template-columns:1fr 1fr;gap:3mm}
@@ -160,8 +161,12 @@ label.f{display:block;font-weight:700;margin:12px 0 6px}
 .pbox{display:inline-block;width:12mm;height:9mm;border:1px solid #777;border-radius:1.5mm;vertical-align:middle}
 .ph{display:grid;grid-template-columns:1fr 1fr;gap:3mm}
 .ph>div{border:1px dashed #aaa;border-radius:3mm;padding:2mm 3mm;break-inside:avoid;font-size:11pt}
-.ph .fig{max-height:30mm}
+.ph .fig{max-height:27mm}
 .pnext{margin-top:3mm;padding-top:2mm;border-top:1px dashed #999;text-align:center;font-size:12pt;font-weight:800;break-inside:avoid}
+/* 복습이 붙어 10문제를 넘는 날: 한 장에 들어가도록 칸을 촘촘하게 */
+.pq.dense{gap:2mm;grid-template-columns:1fr 1fr 1fr}.pq.dense>div{min-height:17mm;padding:1.5mm 2.5mm;font-size:11pt}.pq.dense .pbox{height:7mm}
+.ph.dense{gap:2mm;grid-template-columns:1fr 1fr 1fr}.ph.dense>div{padding:1.5mm 2mm;font-size:10pt}.ph.dense .fig{max-height:24mm}
+.pq.xdense>div{min-height:0;padding:1.2mm 2mm;font-size:10pt;line-height:1.25}.pq.xdense .pbox{height:6mm}
 .pans{margin-top:6mm;transform:rotate(180deg);border-top:1px solid #999;padding-top:3mm;font-size:11pt}
 </style>
 </head>

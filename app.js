@@ -1,7 +1,7 @@
 /* 3Dho LAB 수학 — 화면과 기록 */
 'use strict';
 // 앱 버전(설정 화면 아래에 표시). 고칠 때마다 sw.js 캐시 버전과 함께 올린다
-const APP_VER = 'v2026.12.08-4';
+const APP_VER = 'v2026.12.08-5';
 
 /* ===== 아빠의 마음 (아빠가 고칠 문장) ===== */
 const DAD = [
@@ -354,44 +354,52 @@ function finishRun() {
   const row = { date: d, nick: p.nick, kind: KIND[r.kind], unit: r.u ? U(r.u).title : '전체', label: r.label, correct: full, half, total, score, hints, mins: Math.round(secs / 60 * 10) / 10, words: [...r.words].join(','), note: title.replace(/[^\p{L}\p{N}\s!]/gu, '').trim() + (sc.some(x => x.fixed) ? ` · 약분 안 한 정답 ${sc.filter(x => x.fixed).length}개` : '') };
   sendRow(row);
   RUN.summary = row;
-  app.innerHTML = head('home') + `${r.kind === 'daily' ? `<div class="card hl" style="text-align:center;border-width:3px"><p style="font-size:1.15rem;font-weight:800;margin:0 0 10px">✅ 답 입력 끝! 마지막 1단계 남았어요</p><button class="primary" id="bPaper" style="width:100%;font-size:1.25rem;padding:18px">📷 풀이 사진 보내기</button><p class="sub" style="margin:8px 0 0">종이에 푼 연습지를 찍어 아빠에게 보내면 오늘 공부 끝이에요.</p></div>` : ''}<div class="card hl" style="text-align:center">${charSvg(badge || full === total ? 'yay' : 'cheer', 110)}<h1>${title}</h1>${badge ? `<div class="badge">🏅</div><p><b>${U(badge).title}</b></p>` : ''}<p>${msg}</p>
+  if (r.kind === 'daily' && p.sets.daily) { p.sets.daily.row = row; save(); } // 홈에서 사진을 나중에 보낼 때도 같은 결과 글을 쓰도록
+  app.innerHTML = head('home') + `${r.kind === 'daily' ? `<div class="card hl" style="text-align:center;border-width:3px"><p style="font-size:1.15rem;font-weight:800;margin:0 0 10px">✅ 답 입력 끝! 마지막 1단계 남았어요</p><button class="primary" id="bPaper" style="width:100%;font-size:1.25rem;padding:18px">📷 풀이 사진 찍고 결과 보내기</button><p class="sub" style="margin:8px 0 0">종이에 푼 연습지를 찍어 결과와 함께 가족 단톡방(아빠)에 보내면 오늘 공부 끝이에요.</p></div>` : ''}<div class="card hl" style="text-align:center">${charSvg(badge || full === total ? 'yay' : 'cheer', 110)}<h1>${title}</h1>${badge ? `<div class="badge">🏅</div><p><b>${U(badge).title}</b></p>` : ''}<p>${msg}</p>
     <div class="stat"><div><b>${full}</b>혼자 맞힘</div><div><b>${half}</b>힌트로 맞힘</div><div><b>${total - full - half}</b>다시 볼 문제</div></div>${extra}</div>
     ${badge ? `<div class="card"><h2>✏️ 내가 선생님</h2><p>${cname()}에게 「${U(badge).title}」을 그림으로 설명해 줄래요?</p><button class="primary" id="bTeach" style="width:100%">그림 그리러 가기</button></div>` : ''}
-    <div class="row"><button class="ghost" id="bDad">📨 아빠에게 보내기</button><button class="${r.kind === 'daily' ? 'ghost' : 'primary'}" data-go="home">홈으로</button></div>
+    <div class="row"><button class="ghost" id="bDad">${r.kind === 'daily' ? '📨 결과 글만 보내기' : '📨 아빠에게 보내기'}</button><button class="${r.kind === 'daily' ? 'ghost' : 'primary'}" data-go="home">홈으로</button></div>
     <button class="ghost" id="bPhoto" style="width:100%;margin-top:8px">📷 그림·영상 찍어서 아빠에게</button>`;
   wire();
   speak(title + '. ' + msg);
   $('#bDad').onclick = () => shareDad(row);
   $('#bPhoto').onclick = () => pickMedia(row.label || row.kind);
-  const bp = $('#bPaper'); if (bp) { bp.onclick = () => paperPhoto(); nudge(bp); }
+  const bp = $('#bPaper'); if (bp) { bp.onclick = () => paperPhoto(row); nudge(bp); }
   const t = $('#bTeach'); if (t) t.onclick = () => { DRAW_TOPIC = U(badge).title; go('draw'); };
   RUN = null;
 }
 
 /* ===== 아빠에게 ===== */
-function shareDad(row) {
+// 결과 글(가족 단톡방용). withPhoto: 풀이 사진과 함께 보내는지. 오늘의 문제 사진이 아직이면 끝에 "📷 풀이 사진: 아직"
+function resultText(row, withPhoto) {
   const p = P();
   const txt = row ? `[3Dho 수학] ${p.nick} ${md(row.date)}\n${row.kind}${row.label ? ' ' + row.label : ''} · ${row.unit}\n혼자 맞힘 ${row.correct} / 힌트로 맞힘 ${row.half} / 전체 ${row.total}\n힌트 쓴 문제 ${row.hints}개 · ${row.mins}분${row.words ? '\n눌러 본 낱말: ' + row.words : ''}\n연속 ${streak(p)}일째 🔥`
     : `[3Dho 수학] ${p.nick} ${md(today())}\n연속 ${streak(p)}일째 🔥 · 배지 ${G.UNITS.filter(u => p.units[u.id].badge).length}개`;
   const ds0 = p.sets.daily && p.sets.daily.date === today() ? p.sets.daily : null;
   const txt2 = ds0 ? txt + `\n📄 아빠용 연습지 ${ds0.label}: ${dadLink(ds0)}` : txt;
-  if (navigator.share) navigator.share({ text: txt2 }).catch(() => { });
-  else { navigator.clipboard && navigator.clipboard.writeText(txt2).then(() => toast('복사했어요. 카톡에 붙여 넣어 아빠에게 보내요!')).catch(() => sheet(`<pre style="white-space:pre-wrap">${txt2}</pre>`)); }
+  const photo = ds0 && ds0.done ? (withPhoto ? '\n📷 풀이 사진: 이어서 보내요' : ds0.photo ? '\n📷 풀이 사진: 보냄' : '\n📷 풀이 사진: 아직') : '';
+  return txt2 + photo;
 }
+function shareText(txt) {
+  if (navigator.share) return navigator.share({ text: txt }).catch(() => { });
+  navigator.clipboard && navigator.clipboard.writeText(txt).then(() => toast('복사했어요. 카톡 가족 단톡방에 붙여 넣어요!')).catch(() => sheet(`<pre style="white-space:pre-wrap">${txt}</pre>`));
+  return Promise.resolve();
+}
+function shareDad(row) { shareText(resultText(row, false)); }
 
 /* ===== 아빠에게 사진·영상 ===== */
 // 종이에 그린 그림·설명하는 영상을 카톡으로 보낸다. 파일을 고른 뒤 버튼을 한 번 더 눌러야 공유 창이 열린다(브라우저 규칙).
-function pickMedia(tag, onSent, accept) {
+function pickMedia(tag, onSent, accept, sheetFn) {
   const f = document.createElement('input'); f.type = 'file'; f.accept = accept || 'image/*,video/*';
-  f.onchange = () => { const file = f.files && f.files[0]; if (file) mediaSheet(file, tag, onSent); };
+  f.onchange = () => { const file = f.files && f.files[0]; if (file) (sheetFn || mediaSheet)(file, tag, onSent); };
   f.click();
 }
 function mediaSheet(file, tag, onSent) {
   const url = URL.createObjectURL(file), vid = file.type.startsWith('video');
   const can = !!(navigator.canShare && navigator.canShare({ files: [file] }));
-  sheet(`<h2>📷 아빠에게 보내기</h2><p style="font-size:1.25rem;font-weight:900;margin:0 0 8px;color:#1f66d1">카톡에서 「아빠」를 골라 보내요</p>${vid ? `<video src="${url}" controls playsinline style="width:100%;border-radius:12px;background:#000"></video><p class="sub">영상은 1분 안쪽이 잘 보내져요.</p>` : `<img src="${url}" style="width:100%;border-radius:12px">`}
+  sheet(`<h2>📷 아빠에게 보내기</h2><p style="font-size:1.25rem;font-weight:900;margin:0 0 8px;color:#1f66d1">카톡 가족 단톡방(아빠)에 보내요</p>${vid ? `<video src="${url}" controls playsinline style="width:100%;border-radius:12px;background:#000"></video><p class="sub">영상은 1분 안쪽이 잘 보내져요.</p>` : `<img src="${url}" style="width:100%;border-radius:12px">`}
   <button class="primary" id="mSend" style="width:100%;margin-top:10px">카톡으로 보내기</button>
-  ${onSent ? `<div id="mDoneBox" ${can ? 'hidden' : ''}><p class="sub" style="margin:10px 0 4px;text-align:center">아빠에게 보냈으면 꼭 눌러 주세요 👇</p><button class="primary" id="mDone" style="width:100%">보냈어요 ✔</button></div>` : ''}`);
+  ${onSent ? `<div id="mDoneBox" ${can ? 'hidden' : ''}><p class="sub" style="margin:10px 0 4px;text-align:center">가족 단톡방에 보냈으면 꼭 눌러 주세요 👇</p><button class="primary" id="mDone" style="width:100%">보냈어요 ✔</button></div>` : ''}`);
   // 카톡 공유는 끝나도 성공 신호가 안 오는 일이 많다 → 공유 창을 연 뒤에는 항상 「보냈어요 ✔」로 기록(onSent)
   $('#mSend').onclick = () => { shareFile(file, tag, onSent); const bx = $('#mDoneBox'); if (bx) bx.hidden = false; };
   const md2 = $('#mDone'); if (md2) md2.onclick = () => { closeSheet(); onSent(); };
@@ -401,18 +409,38 @@ function shareFile(file, tag, onSent) {
   if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], text })
     .then(() => { closeSheet(); if (onSent) onSent(); })
     .catch(e => { if (e && e.name === 'AbortError') return; toast('보냈으면 「보냈어요 ✔」를 눌러 주세요.'); }); // 실패해도 확인 버튼은 남겨 둔다
-  else toast('이 기기에서는 바로 못 보내요. 카톡에서 사진을 직접 골라 아빠에게 보낸 뒤 「보냈어요 ✔」를 눌러요.');
+  else toast('이 기기에서는 바로 못 보내요. 카톡 가족 단톡방에 사진을 직접 올린 뒤 「보냈어요 ✔」를 눌러요.');
 }
-// 오늘의 문제 풀이 사진: 보내면 오늘 공부 끝. 아빠 시트에 「풀이 사진」 줄이 남는다(사진 자체는 카톡으로만).
-function paperPhoto() {
+// 오늘의 문제 풀이 사진 + 결과 글: 아이폰 카톡은 사진과 글을 한 번에 공유하면 글이 빠질 수 있어 두 번에 나눠 보낸다
+// ① 결과 글 → ② 풀이 사진 → 「보냈어요 ✔」를 누르면 오늘 공부 끝, 아빠 시트에 「풀이 사진」 한 줄(사진 자체는 카톡으로만).
+function paperPhoto(row) {
   const p = P(), set = p.sets.daily;
   if (!set) return;
-  pickMedia(`${set.label} 풀이`, () => {
+  row = row || set.row || null;
+  const onSent = () => {
     if (set.photo) return location.hash === '#home' ? route() : go('home');
     set.photo = true; save();
     sendRow({ date: today(), nick: p.nick, kind: '풀이 사진', unit: U(set.u).title, label: set.label, correct: '', half: '', total: '', score: '', hints: '', mins: '', words: '', note: '종이 풀이 사진 보냄' });
     toast('오늘 공부 끝! 내일 또 만나요 🎉'); if (location.hash === '#home') route(); else go('home');
-  }, 'image/*');
+  };
+  pickMedia(`${set.label} 풀이`, onSent, 'image/*', file => photoSheet(file, `${set.label} 풀이 사진`, row, onSent));
+}
+function photoSheet(file, tag, row, onSent) {
+  const url = URL.createObjectURL(file), can = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+  sheet(`<h2>📷 풀이 사진 + 결과 보내기</h2><p style="font-size:1.25rem;font-weight:900;margin:0 0 8px;color:#1f66d1">카톡 가족 단톡방(아빠)에 보내요</p>
+  <img src="${url}" style="width:100%;max-height:40vh;object-fit:contain;border-radius:12px;background:#f3f5f8">
+  <button class="primary" id="pTxt" style="width:100%;margin-top:10px">① 결과 글 보내기</button>
+  <button class="primary" id="pImg" style="width:100%;margin-top:8px" disabled>② 풀이 사진 보내기</button>
+  <p class="sub" id="pHelp" style="margin:6px 0 0;text-align:center">두 번 모두 같은 가족 단톡방을 골라요</p>
+  <div id="pDoneBox" hidden><p class="sub" style="margin:10px 0 4px;text-align:center">단톡방에 글과 사진이 둘 다 올라갔으면 눌러요 👇</p><button class="primary" id="pDone" style="width:100%">${can ? '보냈어요 ✔' : '사진도 보냈어요 ✔'}</button></div>`);
+  const img = $('#pImg'), box = $('#pDoneBox');
+  $('#pTxt').onclick = () => { shareText(resultText(row, true)); img.disabled = false; nudge(img); };
+  img.onclick = () => {
+    if (can) navigator.share({ files: [file], text: `[3Dho 수학] ${P().nick} ${md(today())} · ${tag}` }).catch(e => { if (!e || e.name !== 'AbortError') toast('보냈으면 「보냈어요 ✔」를 눌러 주세요.'); });
+    else $('#pHelp').innerHTML = '<b>이 기기에서는 사진을 바로 못 보내요. 카톡 가족 단톡방에 사진을 직접 올려 주세요.</b>';
+    box.hidden = false; nudge($('#pDone'));
+  };
+  $('#pDone').onclick = () => { closeSheet(); onSent(); };
 }
 function dataUrlFile(d, name) {
   const [h, b] = d.split(','), bin = atob(b), u8 = new Uint8Array(bin.length);
@@ -520,7 +548,7 @@ function vHome() {
     if (set && (!(u && p.units[u.id].st === 'open') || set.u !== u.id)) {
       const su = U(set.u);
       main += `<div class="card hl"><h2>📅 오늘의 문제 · ${set.label}</h2><p class="sub">${su.no}. ${su.title}${set.items.some(x => x.wi) ? ` · 🔁 복습 ${set.items.filter(x => x.wi).length}개 포함` : ''}</p>
-      ${set.done && !set.photo ? `<p style="font-weight:800">거의 끝! 종이에 푼 풀이를 찍어서 아빠에게 보내요.</p><button class="primary" id="bPaper" style="width:100%">📷 풀이 사진 보내기</button>`
+      ${set.done && !set.photo ? `<p style="font-weight:800">거의 끝! 풀이 사진을 찍어 결과와 함께 가족 단톡방(아빠)에 보내요.</p><button class="primary" id="bPaper" style="width:100%">📷 풀이 사진 찍고 결과 보내기</button>`
       : set.done ? `<p style="font-weight:800">오늘 공부 끝! 내일 또 만나요 🎉</p><button class="ghost" id="bAgain" style="width:100%">한 번 더 풀어 보기</button>` : `<p>모두 <b>${set.items.length}문제</b>. <b>종이에 연필로 풀이를 쓰면서</b> 풀고, 다 풀면 답을 입력해요. 끝나면 풀이 사진을 아빠에게 보내요.</p>
       <div class="row"><button class="ghost" id="bPrint">🖨️ 연습지 출력</button><button class="primary" id="bDaily">✏️ 풀기·답 입력</button></div>
       <button class="ghost" id="bMom" style="width:100%;margin-top:8px">👩 엄마에게 출력 부탁하기</button>`}
@@ -711,21 +739,25 @@ function vSettings() {
 function printSet(set) {
   const p = P();
   $('#print').innerHTML = printPages(set, p, false) + (set.extra ? printPages({ ...set.extra, date: set.date, u: set.u, dv: set.dv }, p, true) : '');
+  // 쪽 번호: 아이폰 사파리는 @page 쪽 번호를 안 찍을 수 있어 각 쪽(.pg = A4 한 장) 아래에 직접 넣는다
+  const pgs = [...document.querySelectorAll('#print .pg')]; pgs.forEach((el, i) => el.insertAdjacentHTML('beforeend', `<div class="pno">${i + 1}/${pgs.length}</div>`));
   setTimeout(() => window.print(), 100);
 }
 // 연습지 두 쪽(앞면 문제, 뒷면 그림 힌트·거꾸로 정답). extra면 추가 연습지(지난 단원 + 이번 단원 보통·어려움)
 function printPages(set, p, extra) {
   const prs = set.items.map(it => G.make(it.u, it.lv, it.seed));
+  // 문제가 10개를 넘거나(복습 포함) 문제 글이 긴 단원(그래프 등)이면 3칸으로 촘촘하게: 앞·뒷면이 각각 A4 한 장에 들어가야 쪽 번호가 맞다
+  const tl = prs.reduce((a, pr) => a + G.speech(pr.q).length, 0), dense = prs.length > 10 || tl > 550, xdense = tl > 1000; // xdense: 그래프처럼 아주 긴 글 13문제
   const circ = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬'.split('');
   const blank = pr => pr.inp === 'choice' ? pr.choices.map(c => `<div>○ ${H(c)}</div>`).join('') : pr.inp === 'mixed' ? `<div style="margin-top:3mm">답: <span class="pbox"></span> <span style="display:inline-flex;flex-direction:column;vertical-align:middle;gap:1mm"><span class="pbox"></span><span style="border-top:1.5px solid #000"></span><span class="pbox"></span></span></div>` : pr.inp === 'frac' ? `<div style="margin-top:3mm">답: <span style="display:inline-flex;flex-direction:column;vertical-align:middle;gap:1mm"><span class="pbox"></span><span style="border-top:1.5px solid #000"></span><span class="pbox"></span></span></div>` : `<div style="margin-top:3mm">답: <span class="pbox" style="width:22mm"></span></div>`;
   return `
   <div class="pg"><h3><span>3Dho LAB 수학 · ${extra ? '➕ 추가 연습지' : '오늘의 번호'} <b>${set.label}</b></span><span>${md(set.date)} · ${p ? p.nick : set.dv ? '' : '시험 출력'}</span></h3>
   <p style="margin:0 0 4mm">${extra ? `시간이 남으면 풀어요(선택). 지난 단원 + ${U(set.u).no}단원 보통·어려움 문제예요. 앱에서 「추가 연습지 답 입력」으로 답을 넣을 수 있어요.` : `${U(set.u).no}. ${U(set.u).title} · 다 풀면 앱에서 <b>${set.label}</b> → 「풀기·답 입력」으로 답을 넣어요.`} 막히면 뒷면을 봐요 🔍</p>
   <div style="display:flex;gap:4mm;align-items:center;border:1.5px solid #000;border-radius:3mm;padding:2.5mm 4mm;margin:0 0 4mm;font-size:12pt"><b style="white-space:nowrap">엄마 확인 ☐</b><span style="white-space:nowrap">칭찬 한마디:</span><span style="flex:1;border-bottom:1px solid #000;height:6mm"></span></div>
-  <div class="pq">${prs.map((pr, i) => `<div><span class="n">${circ[i]}</span>${set.items[i].wi ? '🔁 ' : ''}${H(pr.q).replace(/class="w"/g, 'style="font-weight:800"')}${blank(pr)}</div>`).join('')}</div>
+  <div class="pq${dense ? ' dense' : ''}${xdense ? ' xdense' : ''}">${prs.map((pr, i) => `<div><span class="n">${circ[i]}</span>${set.items[i].wi ? '🔁 ' : ''}${H(pr.q).replace(/class="w"/g, 'style="font-weight:800"')}${blank(pr)}</div>`).join('')}</div>
   <p class="pnext">${extra ? '다 풀면: 앱 「➕ 추가 연습지 답 입력」(선택)' : '다 풀면: 앱에 답 입력 → 📷 사진 찍어 아빠에게'}</p></div>
   <div class="pg"><h3><span>🔍 막히면 보는 그림 힌트 · ${set.label}</span><span></span></h3>
-  <div class="ph">${prs.map((pr, i) => `<div><b>${circ[i]}</b> ${H(pr.hint1).replace(/class="w"/g, 'style="font-weight:800"')}${pr.steps[0].fig}</div>`).join('')}</div>
+  <div class="ph${dense ? ' dense' : ''}">${prs.map((pr, i) => `<div><b>${circ[i]}</b> ${H(pr.hint1).replace(/class="w"/g, 'style="font-weight:800"')}${pr.steps[0].fig}</div>`).join('')}</div>
   <div class="pans"><b>정답 (거꾸로)</b> · ${prs.map((pr, i) => `${circ[i]} ${H(pr.ansT)}`).join(' &nbsp; ')}</div></div>`;
 }
 
