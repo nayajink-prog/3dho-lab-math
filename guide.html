@@ -246,16 +246,6 @@ async function decrypt(enc,code){
   const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:ub(enc.salt),iterations:enc.iter||600000},base,{name:'AES-GCM',length:256},false,['decrypt']);
   return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(enc.iv)},key,ub(enc.ct))));
 }
-async function loadData(){
-  if(!ENC){try{const r=await fetch('guide-data.enc.json',{cache:'no-store'});ENC=r.ok?await r.json():null}catch(e){ENC=null}}
-  if(!ENC||ENC.v!==1){SUM=null;return renderAll('none')}
-  const code=LS('g3-code');if(!code){SUM=null;return renderAll()}
-  try{SUM=await decrypt(ENC,code);renderAll()}catch(e){LS('g3-code',null);SUM=null;renderAll(null,'자료가 새 코드로 바뀌었어요. 새 보호자 코드를 넣어 주세요.')}
-}
-async function tryCode(c){
-  if(!normCode(c))return;$('#home').innerHTML='<div class="panel"><p class="muted">여는 중…</p></div>';
-  try{SUM=await decrypt(ENC,c);LS('g3-code',normCode(c));renderAll()}catch(e){SUM=null;renderAll(null,'코드가 맞지 않아요.')}
-}
 const codePanel=msg=>`<div class="panel"><h2>보호자 코드</h2><p>보호자 코드(10자, 예: XXXXX-XXXXX)를 넣으면 공부 현황이 보여요. 이 기기에서는 다음부터 바로 보여요.</p>${msg?`<p class="bad">${esc(msg)}</p>`:''}
 <div class="row"><input id="cIn" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="XXXXX-XXXXX" style="width:180px"><button type="button" class="primary" id="cOk">열기</button></div><p class="muted small">코드는 아빠가 따로 알려 드려요.</p></div>`;
 const NODATA='<div class="panel"><p>아직 공부 현황 자료가 없어요.</p><p class="muted small">아침·밤 하루 두 번 아빠 시트를 정리해 올려요.</p></div>';
@@ -290,7 +280,7 @@ function homeHtml(j){
   </div>
   <div class="panel"><h2>이번 주</h2><div class="week">${days.map(d=>`<div class="${d.y?'y':''}">${d.lab}<br>${d.y?'✔':'·'}</div>`).join('')}</div></div>
   ${j.hint?`<div class="panel"><h2>보호자 할 일</h2><p>${esc(j.hint)}</p></div>`:''}
-  <p class="muted small">${j.updated?esc(j.updated)+' 기준 · ':''}<a class="link" href="#records">기록 자세히 →</a></p>`;
+  <p class="muted small">${j.live?`실시간 · ${esc(LIVE_AT)} 확인 · `:j.updated?esc(j.updated)+' 기준 · ':''}<a class="link" href="#records">기록 자세히 →</a></p>`;
 }
 function recordsHtml(j){
   const weak=(j.weakTypes||[]).map(w=>typeof w==='string'?esc(w):`${esc(w.unit||w.type||'')}${w.hints!=null?` <span class="num">${w.hints}</span>개`:''}`);
@@ -328,13 +318,112 @@ $('#rSend').onclick=async()=>{
   sendState();
 };
 
+/* ---- 실시간 현황: GET SHEET_URL?code=보호자코드 → {ok,now,rec,glance,req}. 실패(배포 전·오프라인·기타 오류)면 guide-data.enc.json으로 ----
+   rec 열: 받은 시각·날짜·별명·종류·단원·번호·혼자 맞힘·힌트로 맞힘·전체·점수·힌트 쓴 문제·분·눌러 본 낱말·메모
+   glance(「한눈에」): 4~5행 요약(E5=지금 단원), 9행 진행률, 13~28행 16단원(A 단원, G 진행 %) */
+let LIVE=false,LIVE_AT='',ENC_MEMO=null;
+const hm=d=>`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+// 시트 표시값 날짜(2026-12-08, 2026. 12. 8, 2026/12/8 …) → yyyy-mm-dd
+function dKey(s){const m=String(s||'').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);return m?`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`:''}
+const numOr=v=>{const s=String(v==null?'':v).trim();if(s==='')return null;const n=Number(s.replace(/[^\d.\-]/g,''));return isNaN(n)?s:n};
+const pctOf=v=>{const m=String(v==null?'':v).match(/(\d+(?:\.\d+)?)/);return m?Math.round(Number(m[1])):null};
+const SKIP=['연결 시험','연습지','개선요청','풀이 사진'];
+function buildSummary(j){
+  const rows=(Array.isArray(j.rec)?j.rec.slice(1):[]).filter(r=>Array.isArray(r)&&r.length>=4);
+  // 받은 시각이 같은 중복 줄은 하나로
+  const seen=new Set(),rec=[];rows.forEach(r=>{const k=String(r[0]);if(k&&seen.has(k))return;seen.add(k);rec.push(r)});
+  const kind=r=>String(r[3]||'').trim(),date=r=>dKey(r[1])||dKey(r[0]);
+  const photos=rec.filter(r=>kind(r)==='풀이 사진'),study=rec.filter(r=>kind(r)&&!SKIP.includes(kind(r)));
+  const today=ymd(new Date()),wk=new Date();wk.setDate(wk.getDate()-6);const from=ymd(wk);
+  const recent=study.filter(r=>date(r)>=from).map(r=>{const k=kind(r),d=date(r);
+    return{date:d,kind:k,score:numOr(r[9]),total:numOr(r[8]),hints:numOr(r[10]),
+      photo:k==='오늘의 문제'?photos.some(p=>date(p)===d):null,t:String(r[0])}}).reverse();
+  // 연속 일수: 오늘(없으면 어제)부터 거꾸로 공부한 날
+  const days=new Set(study.map(date));let streak=0;const c=new Date();if(!days.has(ymd(c)))c.setDate(c.getDate()-1);
+  while(days.has(ymd(c))){streak++;c.setDate(c.getDate()-1)}
+  // 「한눈에」 16단원
+  const g=Array.isArray(j.glance)?j.glance:[],cell=(r,cI)=>String((g[r-1]||[])[cI]==null?'':(g[r-1]||[])[cI]).trim();
+  const units=[];for(let r=13;r<=28;r++){const a=cell(r,0);if(!a)continue;const m=a.match(/^(\d+)\s*[.)]?\s*(.*)$/);units.push({no:m?Number(m[1]):r-12,title:m&&m[2]?m[2]:a,pct:pctOf(cell(r,6))||0})}
+  const e5=cell(5,4),em=e5.match(/^(\d+)\s*[.)]?\s*(.*)$/);
+  let cu=units.find(u=>em&&u.no===Number(em[1]))||units.find(u=>e5&&(u.title===e5||e5.includes(u.title)||u.title.includes(e5)));
+  units.forEach(u=>u.state=u.pct>=100?'완료':u===cu?'연습 중':u.pct>0?'연습 중':'대기');
+  const unit=cu?{no:cu.no,title:cu.title,state:cu.pct>=100?'완료':'연습 중'}:e5?{no:em?em[1]:'',title:em?em[2]:e5,state:'연습 중'}:null;
+  let pct=null;(g[8]||[]).some(v=>{if(/%/.test(String(v))){pct=pctOf(v);return true}return false});
+  if(pct==null&&units.length)pct=Math.round(units.reduce((s,u)=>s+Math.min(100,u.pct),0)/units.length);
+  const progress={done:units.filter(u=>u.pct>=100).length,total:16,pct};
+  // 힌트 많이 쓴 단원
+  const hs={};study.forEach(r=>{const u=String(r[4]||'').trim(),h=Number(r[10]);if(u&&u!=='-'&&u!=='전체'&&h>0)hs[u]=(hs[u]||0)+h});
+  const weakTypes=Object.entries(hs).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([unit,hints])=>({unit,hints}));
+  // 개선요청 탭: [헤더] + 최근 10줄 → 머리글 이름으로 열을 찾는다
+  const rq=Array.isArray(j.req)?j.req:[],hd=(rq[0]||[]).map(String),col=(re,d)=>{const i=hd.findIndex(h=>re.test(h));return i>=0?i:d};
+  const ci={d:col(/시각|날/,0),w:col(/작성|별명|보낸/,1),t:col(/내용|메모|요청/,2),s:col(/상태/,3),v:col(/반영|버전/,5)};
+  const md=s=>{const k=dKey(s);return k?`${+k.slice(5,7)}/${+k.slice(8)}`:String(s||'')};
+  const requests=rq.slice(1).filter(r=>Array.isArray(r)&&String(r[ci.t]||'').trim()).map(r=>({date:md(r[ci.d]),who:String(r[ci.w]||''),text:String(r[ci.t]||''),status:String(r[ci.s]||'')||'접수',ver:String(r[ci.v]||'')})).reverse();
+  const tod=recent.filter(r=>r.date===today),daily=tod.find(r=>r.kind==='오늘의 문제');
+  const hint=!tod.length?'오늘은 아직 공부 기록이 없어요.':daily&&!daily.photo?'오늘 공부했어요. 풀이 사진이 아직이에요 — 저녁에 한 번만 챙겨 주세요.':daily?'오늘 공부와 풀이 사진 모두 끝났어요.':'오늘 공부했어요. 오늘의 문제는 아직이에요.';
+  const nr=study[study.length-1];
+  return{live:true,updated:'',nick:nr?String(nr[2]||''):'',progress,unit,streak,recent,weakTypes,requests,hint,units,plan:PLAN};
+}
+async function liveFetch(code){
+  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),12000);
+  try{const r=await fetch(SHEET_URL+'?code='+encodeURIComponent(normCode(code)),{cache:'no-store',signal:ac.signal});
+    if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
+    if(j&&j.ok===false&&j.error==='CODE')return'CODE';
+    if(!j||j.ok!==true)throw new Error('bad');
+    return buildSummary(j);
+  }finally{clearTimeout(to)}
+}
+async function encFallback(code){
+  if(!ENC){try{const r=await fetch('guide-data.enc.json',{cache:'no-store'});ENC=r.ok?await r.json():null}catch(e){ENC=null}}
+  if(!ENC||ENC.v!==1)return'none';
+  if(ENC_MEMO&&ENC_MEMO.c===normCode(code))return ENC_MEMO.s;
+  try{const d=await decrypt(ENC,code);ENC_MEMO={c:normCode(code),s:d};return d}catch(e){return'CODE'}
+}
+// 코드로 현황을 연다: 실시간 → (네트워크·서버 오류면) 암호화 파일
+async function openWith(code,first){
+  let s=null;
+  try{s=await liveFetch(code)}catch(e){s=null}
+  if(s==='CODE'){LIVE=false;return'CODE'}
+  if(s){LIVE=true;LIVE_AT=hm(new Date());SUM=s;return'ok'}
+  if(!first&&LIVE&&SUM)return'keep'; // 실시간 보던 중 잠깐 끊김: 화면 그대로
+  const f=await encFallback(code);
+  if(f==='none'||f==='CODE'){if(f==='none'&&!SUM){return'none'}return f}
+  LIVE=false;SUM=f;return'ok';
+}
+async function loadData(){
+  const code=LS('g3-code');
+  if(!code){SUM=null;return renderAll()}
+  const r=await openWith(code,true);
+  if(r==='ok')renderAll();
+  else if(r==='CODE'){LS('g3-code',null);SUM=null;renderAll(null,LIVE?'코드가 맞지 않아요.':'코드가 맞지 않아요. 새 보호자 코드를 넣어 주세요.')}
+  else{SUM=null;renderAll('none')}
+}
+async function tryCode(c){
+  if(!normCode(c))return;$('#home').innerHTML='<div class="panel"><p class="muted">여는 중…</p></div>';
+  const r=await openWith(c,true);
+  if(r==='ok'){LS('g3-code',normCode(c));renderAll()}
+  else if(r==='none'){SUM=null;renderAll('none')}
+  else{SUM=null;renderAll(null,'코드가 맞지 않아요.')}
+}
+// 30초마다(화면이 보이는 동안만) 새로. 다시 보이면 바로 한 번
+let BUSY=false;
+async function tick(){
+  if(BUSY||document.visibilityState!=='visible'||!LS('g3-code'))return;BUSY=true;
+  try{const r=await openWith(LS('g3-code'),false);
+    if(r==='ok')renderAll();
+    else if(r==='CODE'){LS('g3-code',null);SUM=null;renderAll(null,'코드가 맞지 않아요.')}
+  }finally{BUSY=false}
+}
+setInterval(tick,30000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')tick()});
+
 /* ---- 설정 ---- */
 function renderSettings(){
   $('#setCode').textContent=LS('g3-code')?'저장됨':'없음';$('#delCode').hidden=!LS('g3-code');
   $('#setKey').textContent=appKey()?'아이 앱 설정 사용':LS('g3-key')?'저장됨':'없음';$('#delKey').hidden=!LS('g3-key');
-  $('#setData').textContent=SUM&&SUM.updated?SUM.updated+' 기준':ENC?'코드를 넣으면 보여요':'아직 없음';
+  $('#setData').textContent=SUM&&SUM.live?`실시간 · ${LIVE_AT} 확인`:SUM&&SUM.updated?SUM.updated+' 기준':'코드를 넣으면 보여요';
 }
-$('#delCode').onclick=()=>{LS('g3-code',null);SUM=null;renderAll(ENC?null:'none');renderSettings()};
+$('#delCode').onclick=()=>{LS('g3-code',null);SUM=null;LIVE=false;renderAll();renderSettings()};
 $('#delKey').onclick=()=>{LS('g3-key',null);sendState();renderSettings()};
 
 route();sendState();loadData();
