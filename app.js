@@ -487,18 +487,11 @@ function sendRow(row) {
   if (!S.set.url) return;
   S.queue.push(row); save(); flush();
 }
-// 보호자 안내 「📊 공부 현황」용 진도 요약(별명·진도만, 시트 웹앱이 스크립트 속성에 저장). 예전 스크립트는 무시한다
-function progState() {
-  const p = P(); if (!p) return null;
-  const u = curUnit(p), done = G.UNITS.filter(x => p.units[x.id].badge || ['review', 'done'].includes(p.units[x.id].st)).length;
-  return { nick: p.nick, updated: new Date().toISOString(), streak: streak(p), progress: { done, total: G.UNITS.length, pct: Math.round(done / G.UNITS.length * 100) },
-    unit: u ? { no: u.no, title: u.title, st: { open: '새 단원(그림 설명 전)', learn: '연습 중', review: '복습 대기' }[p.units[u.id].st] || p.units[u.id].st, days: p.units[u.id].days, need: CHECK_DAYS } : null };
-}
 let FLUSHING = false; // 보내는 중에 또 보내면 같은 줄이 시트에 두 번 들어가므로 한 번에 하나만
 function flush() {
   if (FLUSHING || !S.set.url || !S.queue.length || !navigator.onLine) return;
   const batch = S.queue.slice(); FLUSHING = true;
-  fetch(S.set.url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: S.set.key, rows: batch, state: progState() }) })
+  fetch(S.set.url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: S.set.key, rows: batch }) })
     .then(() => { S.queue = S.queue.slice(batch.length); save(); FLUSHING = false; if (S.queue.length) flush(); })
     .catch(() => { FLUSHING = false; });
 }
