@@ -28,7 +28,7 @@ async function stt(k) {
 const todo = Object.keys(idx).filter(k => !ver[k] && T[k]);
 console.log(`검수할 녹음 ${todo.length}개`);
 let pass = 0, drop = 0, stop = false;
-const CONC = 4;
+const CONC = Number(process.env.CONC || 4); // 동시 받아쓰기 수(유료 등급은 늘려도 됨)
 for (let i = 0; i < todo.length && !stop; i += CONC) {
   await Promise.all(todo.slice(i, i + CONC).map(async k => {
     const want = nums(T[k]);
