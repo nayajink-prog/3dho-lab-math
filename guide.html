@@ -62,6 +62,7 @@
 <h3>알아 두면 좋은 것</h3>
 <ul><li>보호자 홈에서 오늘 계획(실제와 비교)과 아이가 밤에 세운 내일 계획을 시간대 글자로 함께 볼 수 있어요.</li>
 <li>진도는 아이 앱이 보낸 단원별 상태로 계산해요. 진단으로 건너뛴 단원은 「진단 통과」로 끝낸 단원에 들어가고, 빠른 점검에서 다시 열린 단원은 「다시 하기」로 보여요.</li>
+<li>빠른 점검에서 헷갈린 단원은 「다지는 중」으로 표시돼요. 진행률은 깎이지 않고, 헷갈린 유형만 한 번 더 연습해요.</li>
 <li>문제 수·난이도는 실력에 따라 바뀌어요. 10문제 중 2문제는 지난 단원(첫 단원 제외).</li>
 <li>추가 연습지(선택)는 「추가 연습지 답 입력」으로 넣어요. 진도·연속 일수와는 별개예요.</li>
 <li>엄마 폰 출력: 카톡으로 온 링크 → 「연습지 출력」. 아이가 그날 앱을 한 번 열어야 연습지가 생겨요.</li>
@@ -77,7 +78,9 @@
 <p>앱은 받는 방을 정할 수 없어요. 아이가 두 번 모두 같은 가족 단톡방을 골라야 해요. 글만 오면 끝줄에 "풀이 사진: 아직"이 붙어요.</p></div>
 </div></section>
 
-<section data-r="check"><div class="panel"><h2>12월 9일 업데이트 확인 (약속·계획)</h2>
+<section data-r="check"><div class="panel"><h2>12월 10일 업데이트 확인</h2>
+<p class="muted small">□ 보호자 홈 진도에 「🔧 다지는 중 · 1단원」이 보이고, 진행률은 그대로인지</p>
+<h2 style="margin-top:14px">12월 9일 업데이트 확인 (약속·계획)</h2>
 <p class="muted small">먼저 아이 앱 설정 → 「🔄 최신 버전으로 업데이트」(앱 버전 v2026.12.09-4 이상).</p>
 <ol><li>아이 앱 홈 「🤝 우리 약속」: 예시 약속 3줄·안전 약속 3줄. 일요일만 고칠 수 있음</li>
 <li>공부 전 홈에 「🔒 수학 끝내면 열려요」 → 답 입력·풀이 사진 뒤 「오늘 닌텐도 OK ✅」</li>
@@ -211,7 +214,7 @@ function homeHtml(j){
   <div class="panel"><h2>진도</h2>
     <div class="stats"><div class="stat"><b>${p&&p.done!=null?`${p.done}<span class="muted small">/${p.total}</span>`:'–'}</b><span>단원</span></div><div class="stat"><b>${p&&p.pct!=null?p.pct+'%':'–'}</b><span>진행</span></div><div class="stat"><b>${esc(j.streak||0)}</b><span>연속 일수</span></div></div>
     ${p&&p.pct!=null?`<div class="bar"><i style="width:${p.pct}%"></i></div>`:''}
-    <div class="kv"><span>지금 단원</span><span>${u?`${esc(u.no)}. ${esc(u.title)}`:'–'}</span><span>상태</span><span>${u&&u.state?esc(u.state):'–'}</span><span>목표일(2/26) 대비</span><span>${p&&p.done!=null?pace(p.done,j.plan):'–'}</span></div>${(j.firms||[]).length?`<div class="firmbox"><b>🔧 다지는 중</b> · ${j.firms.map(f=>esc(PROG.firmLine(f))+(f.firm.n?` <span class="muted">(헷갈린 ${f.firm.n}문제)</span>`:'')).join(' / ')}<div class="muted small">진행률은 그대로예요. 혼내지 말고 "다시 다지는 중"이라고 말해 주세요.</div></div>`:''}</div>
+    <div class="kv"><span>지금 단원</span><span>${u?`${esc(u.no)}. ${esc(u.title)}`:'–'}</span><span>상태</span><span>${u&&u.state?esc(u.state):'–'}</span><span>목표일(2/26) 대비</span><span>${p&&p.done!=null?pace(p.done,j.plan):'–'}</span></div>${(j.firms||[]).length?`<div class="firmbox"><b>🔧 다지는 중</b> · ${j.firms.map(f=>esc(PROG.firmLine(f))+(f.firm.n?` <span class="muted">(헷갈린 ${f.firm.n}문제)</span>`:'')).join(' / ')}<div class="muted small">진행률은 그대로예요. 💪 한 번 더 다지는 중!</div></div>`:''}</div>
   </div>
   <div class="panel"><h2>이번 주</h2><div class="week">${days.map(d=>`<div class="${d.y?'y':''}">${d.lab}<br>${d.y?'✔':'·'}</div>`).join('')}</div></div>
   ${j.hint?`<div class="panel"><h2>보호자 할 일</h2><p>${esc(j.hint)}</p></div>`:''}

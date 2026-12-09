@@ -835,7 +835,7 @@ function syncProg(p) {
   sendRow({ date: d, nick: p.nick, kind: '진도', unit: '', label: `${m.done}/${G.UNITS.length}`, correct: m.done, half: '', total: G.UNITS.length, score: m.pct, hints: '', mins: '', words: '', note: m.memo });
 }
 /* ===== 약속·계획 (①단계) =====
-   목적: 하교 후 계획 없이 게임만 하지 않게, 스스로 공부하는 습관. 엄마 대신 앱이 챙긴다(혼내는 말 금지, 늦음은 회색으로만).
+   목적: 하교 후 계획 없이 게임만 하지 않게, 스스로 공부하는 습관. 엄마 대신 앱이 챙긴다(따뜻한 말만, 늦음은 회색으로만).
    마무리 순서 고정: 답 입력 → 풀이 사진 → 내일 계획(1분) → 오늘 약속 셀프 체크 → 빵빵이 밥 */
 const hx = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const tm = s => { const [h, m] = String(s || '0:0').split(':').map(Number); return h * 60 + (m || 0); };
