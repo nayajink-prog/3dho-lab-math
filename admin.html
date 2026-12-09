@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- 3Dho 관리 (아빠용) v1.0 (2026-12-09) — 보호자 안내(guide.html)와 같은 디자인(lab.css).
+     ① 아이 화면 그대로 보기(시트 '상태' 줄 스냅샷 → index.html?view=admin, 저장·전송 없음) ② 시험 모드(index.html?view=test, 별도 저장 키)
+     ③ 오류 목록(시트 '오류' 줄 묶음) ④ 보호자 화면(guide.html?admin=1). 데이터: GET 시트 주소?admin=관리자코드 (코드는 이 기기에만 g3-admin) -->
+<title>3Dho 관리</title>
+<link rel="manifest" href="admin.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="3Dho 관리"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#1f66d1">
+<script>try{var t=localStorage.getItem('g3-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Space+Grotesk:wght@700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="lab.css">
+<style>
+.phone{width:100%;max-width:420px;height:min(78vh,760px);border:1px solid var(--line);border-radius:18px;background:var(--surface);display:block}
+.errs td{white-space:normal}.errs td.msg{min-width:180px;word-break:break-all}
+.cnt{display:inline-block;min-width:28px;text-align:center;font-weight:700;border-radius:999px;padding:0 8px;background:var(--bad-soft);color:var(--bad)}
+.stack{display:grid;gap:12px}
+</style></head><body>
+<header class="top"><div class="wrap">
+  <div class="brand"><button type="button" class="menubtn" id="menuBtn" aria-label="메뉴 열기" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h1><span class="logo"><span class="wm"><i>3D</i>ho</span><b class="kr">관리</b></span></h1><span class="where" id="where"></span></div>
+</div></header>
+<div class="drawer" id="drawer" hidden>
+  <div class="pane">
+    <div class="row"><span class="logo"><span class="wm"><i>3D</i>ho</span><b class="kr">관리</b></span><button type="button" class="ghost" id="menuClose" aria-label="메뉴 닫기" style="margin-left:auto;min-height:36px">닫기</button></div>
+    <div class="seg" role="group" aria-label="화면 테마"><button type="button" data-th="system">시스템</button><button type="button" data-th="light">라이트</button><button type="button" data-th="dark">다크</button></div>
+    <nav id="tabs">
+      <a href="#home">홈</a><a href="#child">아이 화면 보기</a><a href="#errors">오류 목록</a><a href="#test">시험 모드</a>
+      <hr><span class="grp">같이 보기</span>
+      <a href="#guide">보호자 화면</a><a href="#settings">설정</a>
+    </nav>
+  </div>
+  <div class="scrim" id="scrim"></div>
+</div>
+
+<main class="wrap">
+<section data-r="home" id="home"><div class="ld" role="status"><span class="spin"></span>로딩중…</div></section>
+<section data-r="child"><div class="stack"><div class="panel"><h2>아이 화면 그대로 보기</h2><p class="muted small" id="childInfo">불러오는 중…</p></div><iframe class="phone" id="childFrame" title="아이 화면(보기 전용)"></iframe></div></section>
+<section data-r="errors" id="errors"></section>
+<section data-r="test"><div class="stack"><div class="panel"><h2>시험 모드</h2>
+<p class="small" style="margin:0">아이 앱을 마음대로 눌러 봐요. 기록은 이 기기의 시험용 칸에만 남고 시트로 가지 않아요. 아이 폰 데이터와 섞이지 않아요.</p>
+<div class="row"><button type="button" id="tCopy">지금 아이 상태로 시작</button><button type="button" id="tNew">처음부터(새 아이)</button><button type="button" id="tReload">다시 그리기</button></div></div>
+<iframe class="phone" id="testFrame" title="시험 모드"></iframe></div></section>
+<section data-r="guide"><iframe class="phone" id="guideFrame" title="보호자 화면" style="max-width:100%;height:min(82vh,900px)"></iframe></section>
+<section data-r="settings"><div class="panel"><h2>설정</h2>
+<div class="kv"><span>관리자 코드</span><span class="row"><span id="setCode"></span><button type="button" id="delCode">지우기</button></span>
+<span>자료</span><span id="setData"></span>
+<span>화면 테마</span><div class="seg" role="group" aria-label="화면 테마" style="max-width:300px"><button type="button" data-th="system">시스템</button><button type="button" data-th="light">라이트</button><button type="button" data-th="dark">다크</button></div></div>
+<p class="muted small" style="margin:0">관리자 코드는 이 기기에만 저장돼요. 저장소·코드에는 없어요.</p></div></section>
+</main>
+
+<script src="changelog.js"></script>
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){return null}};
+const normCode=c=>String(c||'').toUpperCase().replace(/[^0-9A-Z]/g,'');
+const SHEET_URL='https://script.google.com/macros/s/AKfycbwRlINQhM3iQJ7LNaBxaE5-kQNvwWnZOuUxF4GslGtlgZ86mlL4i3nY2K2wp0yyLIs6/exec';
+const ADMIN_VER='v1.0';
+
+/* ---- 테마·서랍 메뉴(보호자 안내와 같음) ---- */
+const TH='g3-theme';
+function applyTheme(){const t=LS(TH)||'system';if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);else document.documentElement.removeAttribute('data-theme');$$('[data-th]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.th===t?'true':'false'))}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-th]');if(b){LS(TH,b.dataset.th);applyTheme()}});applyTheme();
+function menu(open){const d=$('#drawer');d.hidden=!open;$('#menuBtn').setAttribute('aria-expanded',open?'true':'false')}
+$('#menuBtn').onclick=()=>menu(true);$('#menuClose').onclick=()=>menu(false);$('#scrim').onclick=()=>menu(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
+$('#tabs').addEventListener('click',e=>{if(e.target.closest('a'))menu(false)});
+
+/* ---- 라우팅 ---- */
+const ROUTES={home:'홈',child:'아이 화면 보기',errors:'오류 목록',test:'시험 모드',guide:'보호자 화면',settings:'설정'};
+function route(){
+  const r=ROUTES[location.hash.slice(1)]?location.hash.slice(1):'home';
+  $$('section[data-r]').forEach(s=>s.classList.toggle('on',s.dataset.r===r));
+  $$('#tabs a').forEach(a=>{if(a.getAttribute('href')==='#'+r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  $('#where').textContent=r==='home'?'':ROUTES[r];window.scrollTo(0,0);
+  if(!RESP&&r!=='settings'&&r!=='home')return;
+  if(r==='child')showChild();if(r==='test'&&!$('#testFrame').src)loadTest();if(r==='guide')showGuide();if(r==='settings')renderSettings();
+}
+addEventListener('hashchange',route);
+if(!location.hash)history.replaceState(null,'','#home');
+
+/* ---- 자료: GET ?admin=코드 → {ok, now, state:{at,date,ver,memo}, errors, rec, glance, req} ---- */
+let RESP=null,CHECKED='';
+window.ADMIN_RESP=null;window.ADMIN_STATE=null;window.ADMIN_AT=null; // 아이 앱·보호자 화면(iframe)이 읽는다
+async function fetchAdmin(code){
+  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),15000);
+  try{const r=await fetch(SHEET_URL+'?admin='+encodeURIComponent(normCode(code)),{cache:'no-store',signal:ac.signal});
+    if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
+    if(j&&j.ok===false&&j.error==='CODE')return'CODE';if(!j||j.ok!==true)throw new Error('bad');return j;
+  }finally{clearTimeout(to)}
+}
+// 상태 메모 "S1:base64(deflate-raw)" / "J1:JSON" → 아이 앱 저장 형식(S)
+async function unpack(memo){
+  memo=String(memo||'');
+  if(memo.startsWith('J1:'))return JSON.parse(memo.slice(3));
+  if(!memo.startsWith('S1:'))throw new Error('형식');
+  const bin=atob(memo.slice(3)),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+  const ds=new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return JSON.parse(await new Response(ds).text());
+}
+const toS=o=>({profiles:[o.prof],cur:o.prof.id,set:{tts:false,rate:1,url:'',key:''},queue:[]});
+async function load(first){
+  const code=LS('g3-admin');if(!code)return codePanel();
+  if(first)$('#home').innerHTML='<div class="ld" role="status"><span class="spin"></span>로딩중…</div>';
+  let j;try{j=await fetchAdmin(code)}catch(e){j=null}
+  if(j==='CODE'){LS('g3-admin',null);RESP=null;return codePanel('코드가 맞지 않아요.')}
+  if(!j){if(!RESP)$('#home').innerHTML='<div class="panel"><p class="bad">자료를 받지 못했어요.</p><p class="muted small">관리자용 시트 연결(doGet)이 아직 준비 전이거나 인터넷이 끊겼어요.</p><div><button type="button" onclick="load(true)">다시 시도</button></div></div>';return}
+  RESP=j;window.ADMIN_RESP=j;CHECKED=new Date();
+  window.ADMIN_STATE=null;window.ADMIN_AT=null;let snap=null;
+  if(j.state&&j.state.memo){try{snap=await unpack(j.state.memo);window.ADMIN_STATE=toS(snap);window.ADMIN_AT=snap.at||null}catch(e){snap=null}}
+  STATE_INFO={snap,st:j.state};
+  renderHome();renderErrors();route();
+}
+let STATE_INFO=null;
+function codePanel(msg){
+  $('#home').innerHTML=`<div class="panel"><h2>관리자 코드</h2><p>관리자 코드를 넣으면 열려요. 이 기기에서는 다음부터 바로 열려요.</p>${msg?`<p class="bad">${esc(msg)}</p>`:''}
+  <div class="row"><input id="cIn" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="관리자 코드" style="width:200px"><button type="button" class="primary" id="cOk">열기</button></div></div>`;
+  const go=()=>{const v=normCode($('#cIn').value);if(!v)return;LS('g3-admin',v);load(true)};$('#cOk').onclick=go;$('#cIn').onkeydown=e=>{if(e.key==='Enter')go()};
+  if(location.hash!=='#home')location.hash='#home';
+}
+const hm=d=>`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+const atTxt=iso=>{const d=new Date(iso);return isNaN(d)?'':`${d.getMonth()+1}월 ${d.getDate()}일 ${hm(d)}`};
+
+/* ---- 오류 묶기: 메모 "버전 | 기기 | 화면 | 메시지" ---- */
+function errGroups(){
+  const rows=(RESP&&Array.isArray(RESP.errors)?RESP.errors.slice(1):[]).filter(r=>Array.isArray(r)&&String(r[3])==='오류');
+  const g={};rows.forEach(r=>{const parts=String(r[13]||'').split(' | '),msg=parts.slice(3).join(' | ')||String(r[13]||''),k=msg;
+    const x=g[k]||(g[k]={msg,n:0,last:'',ver:'',dev:new Set(),scr:new Set()});x.n++;x.last=String(r[0]);x.ver=parts[0]||String(r[5]||'');if(parts[1])x.dev.add(parts[1]);if(parts[2])x.scr.add(parts[2])});
+  return Object.values(g).sort((a,b)=>String(b.last).localeCompare(String(a.last)));
+}
+function renderErrors(){
+  const gs=errGroups();
+  $('#errors').innerHTML=`<div class="panel"><h2>오류 목록 <span class="muted small">최근 14일 · 같은 오류는 묶음</span></h2>${gs.length?`<div class="tablewrap"><table class="errs"><thead><tr><th>횟수</th><th>오류</th><th>마지막</th></tr></thead><tbody>${gs.map(x=>`<tr><td><span class="cnt">${x.n}</span></td><td class="msg">${esc(x.msg)}<div class="muted small">${esc(x.ver)} · ${esc([...x.dev].join(', '))} · ${esc([...x.scr].join(', '))}</div></td><td class="num">${esc(x.last)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">오류가 없어요 👍</p>'}</div>`;
+}
+/* ---- 홈 ---- */
+function renderHome(){
+  const gs=errGroups(),n=gs.reduce((a,x)=>a+x.n,0),si=STATE_INFO||{},sp=si.snap,p=sp&&sp.prof;
+  const us=p&&p.units?Object.entries(p.units):[],no=id=>id.replace('u','')+'단원';
+  const lrn=us.find(([,u])=>u.st==='learn'&&!u.reopened),again=us.filter(([,u])=>(u.st==='open'||u.st==='learn')&&u.reopened).map(([k])=>no(k)),nw=us.find(([,u])=>u.st==='open'&&!u.reopened);
+  const curTxt=[lrn?no(lrn[0])+' 연습 중':nw?no(nw[0])+' 시작 전':'',again.length?'다시 하기: '+again.join(', '):''].filter(Boolean).join(' · ')||'–';
+  $('#home').innerHTML=`<div class="cols">
+  <div class="panel"><h2>아이 앱 상태</h2>${sp?`<div class="kv"><span>마지막 상태</span><span>${esc(atTxt(sp.at))}${si.st&&si.st.at?` <span class="muted small">(받은 시각 ${esc(si.st.at)})</span>`:''}</span><span>앱 버전</span><span class="num">${esc(sp.ver||'')}</span><span>별명</span><span>${esc(p.nick||'')}</span><span>지금 단원</span><span>${esc(curTxt)}</span></div><div><a class="btn" href="#child">아이 화면 그대로 보기 →</a></div>`:`<p class="muted">아직 받은 상태가 없어요.</p><p class="muted small">아이 폰에서 앱을 새 버전으로 한 번 열면 「상태」 줄이 와요.</p>`}</div>
+  <div class="panel"><h2>오류</h2><div class="stats"><div class="stat"><b>${gs.length}</b><span>종류</span></div><div class="stat"><b>${n}</b><span>14일 동안</span></div></div>${gs[0]?`<p class="small" style="margin:0">최근: ${esc(gs[0].msg.slice(0,80))} <span class="muted">· ${esc(gs[0].last)}</span></p>`:''}<div><a class="btn" href="#errors">오류 목록 →</a></div></div>
+  </div>
+  <div class="panel"><h2>바로 가기</h2><div class="row"><a class="btn" href="#test">🧪 시험 모드</a><a class="btn" href="#guide">보호자 화면</a><button type="button" id="hRe">새로고침</button></div></div>
+  <p class="muted small">실시간 · ${hm(CHECKED)} 확인 · 관리 ${ADMIN_VER}</p>`;
+  $('#hRe').onclick=()=>load(true);
+}
+/* ---- ① 아이 화면(보기 전용) ---- */
+function showChild(){
+  const si=STATE_INFO||{};
+  if(!window.ADMIN_STATE){$('#childInfo').textContent='아직 받은 상태가 없어요. 아이 폰에서 앱을 한 번 열면 생겨요.';$('#childFrame').hidden=true;return}
+  $('#childFrame').hidden=false;
+  $('#childInfo').innerHTML=`${esc(atTxt(si.snap.at))} 상태 · 앱 ${esc(si.snap.ver||'')} · 눌러 봐도 저장·전송되지 않아요.`;
+  const f=$('#childFrame'),src='index.html?view=admin#home';
+  if(f.dataset.at!==String(si.snap.at)){f.dataset.at=String(si.snap.at);f.src=src+'&t='+Date.now()}
+}
+/* ---- ② 시험 모드: 아이 앱 ?view=test(저장 키 m3dho-test, 시트 전송 없음) ---- */
+function loadTest(){$('#testFrame').src='index.html?view=test&t='+Date.now()+'#home'}
+$('#tCopy').onclick=()=>{if(!window.ADMIN_STATE)return alert('아직 받은 아이 상태가 없어요.');const s=JSON.parse(JSON.stringify(window.ADMIN_STATE));LS('m3dho-test',JSON.stringify(s));loadTest()};
+$('#tNew').onclick=()=>{LS('m3dho-test',null);loadTest()};
+$('#tReload').onclick=loadTest;
+/* ---- ④ 보호자 화면 ---- */
+function showGuide(){const f=$('#guideFrame');if(!f.src||f.dataset.at!==String(CHECKED)){f.dataset.at=String(CHECKED);f.src='guide.html?admin=1#home'}}
+/* ---- 설정 ---- */
+function renderSettings(){$('#setCode').textContent=LS('g3-admin')?'저장됨':'없음';$('#delCode').hidden=!LS('g3-admin');$('#setData').textContent=RESP?`실시간 · ${hm(CHECKED)} 확인`:'없음'}
+$('#delCode').onclick=()=>{LS('g3-admin',null);RESP=null;window.ADMIN_RESP=null;window.ADMIN_STATE=null;renderSettings();codePanel()};
+
+// 보이는 동안 1분마다 새로
+setInterval(()=>{if(document.visibilityState==='visible'&&LS('g3-admin')&&RESP)load(false)},60000);
+route();load(true);
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body></html>

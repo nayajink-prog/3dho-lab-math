@@ -11,101 +11,7 @@
 <script>try{var t=localStorage.getItem('g3-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Space+Grotesk:wght@700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
-<style>
-/* 3dho-lab 메인 앱과 같은 변수·상단 바·서랍 메뉴·패널. 다른 점: 본문 폭 1100px, 표 머리 파스텔 */
-:root{
-  --bg:#f5f7fa; --surface:#ffffff; --sunk:#eef1f5; --ink:#111418; --muted:#555d68; --line:#dfe3e8;
-  --accent:#1f66d1; --accent-ink:#ffffff; --accent-soft:#e8f0fc; --brand:#111418;
-  --good:#1d7a49; --good-soft:#e1f3e8; --warn:#94600e; --warn-soft:#faefdc; --bad:#b4332d; --bad-soft:#fce6e4;
-  --f-body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
-  --f-num:"IBM Plex Mono",ui-monospace,Consolas,monospace;
-  --r:12px;
-}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0c0e11; --surface:#15181d; --sunk:#1c2026; --ink:#eef1f4; --muted:#a6aeb8; --line:#2b3038;
-  --accent:#6ea6ff; --accent-ink:#0a1322; --accent-soft:#16253d; --brand:#eef1f4;
-  --good:#6fd39b; --good-soft:#12301f; --warn:#f0bd62; --warn-soft:#33270f; --bad:#ff8a82; --bad-soft:#3a1a18; color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#0c0e11; --surface:#15181d; --sunk:#1c2026; --ink:#eef1f4; --muted:#a6aeb8; --line:#2b3038;
-  --accent:#6ea6ff; --accent-ink:#0a1322; --accent-soft:#16253d; --brand:#eef1f4;
-  --good:#6fd39b; --good-soft:#12301f; --warn:#f0bd62; --warn-soft:#33270f; --bad:#ff8a82; --bad-soft:#3a1a18; color-scheme:dark}
-*{box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.6;margin:0}
-body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
-.wrap{max-width:1100px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
-header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
-.top .wrap{padding-block:10px 0}
-.brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:10px}
-.brand h1{font-size:18px;margin:0;letter-spacing:-.01em}
-.brand .where{margin-left:auto;font-size:13px;color:var(--muted)}
-h2{font-size:17px;margin:0;text-wrap:balance}
-h3{font-size:15px;margin:0}
-.muted{color:var(--muted)}.small{font-size:13px}
-.num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
-main{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding-top:20px}main>*{min-width:0}
-section[data-r]{display:none;gap:16px}section[data-r].on{display:grid}
-.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:grid;gap:12px;min-width:0}
-.panel,.panel *{overflow-wrap:break-word;word-break:keep-all}
-.panel p,.panel ol,.panel ul{margin:0}.panel ol,.panel ul{padding-left:20px;display:grid;gap:4px}
-.cols{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
-@media(min-width:900px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.stat{display:grid;gap:2px}.stat b{font-family:var(--f-num);font-size:26px;line-height:1.1}.stat span{font-size:12px;color:var(--muted);letter-spacing:.02em}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;align-items:baseline}.kv>span:nth-child(odd){color:var(--muted);font-size:13px}
-button,.btn{font:inherit;font-weight:600;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:9px 14px;cursor:pointer;min-height:40px;text-decoration:none;display:inline-flex;align-items:center}
-button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-button.ghost{background:transparent}
-button:disabled{opacity:.5;cursor:default}
-select,input,textarea{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);min-height:40px}
-textarea{width:100%;min-height:110px;resize:vertical}
-nav.tabs a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.tablewrap{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:14px}
-th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top;white-space:nowrap}
-th{font-size:12px;color:var(--ink);font-weight:600;letter-spacing:.02em;background:var(--accent-soft)}
-td.tw{white-space:normal}
-.ut .pv{display:flex;align-items:center;gap:8px}.ut .pv .num{min-width:38px}.ut .pv .bar{flex:1;min-width:60px}.ut tr.me td{background:var(--accent-soft)}
-.ut .narrow{display:none}
-@media(max-width:640px){.ut .wide{display:none}.ut .narrow{display:block;font-weight:400}.ut .pv{flex-direction:column;align-items:flex-start;gap:4px}.ut .pv .bar{width:60px;flex:none}.ut td:first-child{width:100%}}
-.bar{height:8px;background:var(--sunk);border-radius:4px;overflow:hidden;min-width:60px}.bar i{display:block;height:100%;background:var(--accent)}
-.good{color:var(--good);font-weight:600}.bad{color:var(--bad);font-weight:600}
-.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;text-align:center}
-.week div{border:1px solid var(--line);border-radius:8px;padding:6px 0;font-size:13px;line-height:1.4}.week div.y{background:var(--accent-soft);border-color:var(--accent)}
-.explain{border-left:3px solid var(--accent);padding:8px 12px;background:var(--sunk);border-radius:0 8px 8px 0;font-size:14px}
-.empty{color:var(--muted);padding:8px 0}
-a.link{color:var(--accent);font-weight:600;text-decoration:none}
-b.k{background:var(--sunk);padding:0 6px;border-radius:5px;font-weight:600}
-.logo{display:inline-flex;align-items:center;gap:8px;color:var(--brand)}.logo .wm{font-family:"Space Grotesk",var(--f-body);font-weight:700;font-size:21px;letter-spacing:-.02em;line-height:1}.logo .wm i{font-style:normal}.logo b{font-family:"Space Grotesk",var(--f-body);font-size:11px;font-weight:700;letter-spacing:.32em;padding:3px 3px 3px 7px;border:1.5px solid var(--accent);border-radius:4px;color:var(--accent);line-height:1}
-.logo b.kr{font-family:var(--f-body);font-size:12px;letter-spacing:.08em;padding:3px 6px}
-.menubtn{border:0;background:transparent;padding:6px;min-height:40px;display:grid;place-items:center;color:var(--ink)}
-.drawer{position:fixed;inset:0;z-index:30;display:flex}
-.drawer[hidden]{display:none!important}
-.drawer .pane{width:min(300px,84vw);height:100%;overflow:auto;background:var(--surface);border-right:1px solid var(--line);display:grid;align-content:start;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px calc(env(safe-area-inset-bottom,0px) + 16px) max(16px,env(safe-area-inset-left,0px))}
-.drawer .scrim{flex:1;background:color-mix(in srgb,#000 45%,transparent)}
-.drawer nav{display:grid;gap:2px;margin-top:6px}
-.drawer nav a{padding:11px 12px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:500}
-.drawer nav a[aria-current="page"]{background:var(--accent-soft);color:var(--accent);font-weight:600}
-.drawer nav hr{border:0;border-top:1px solid var(--line);margin:8px 0;width:100%}
-.drawer nav .grp{font-size:12px;color:var(--muted);padding:6px 12px 0}
-.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--sunk);border-radius:10px;padding:3px;gap:3px}
-.seg button{min-height:34px;border:0;background:transparent;font-size:13px;font-weight:600;color:var(--muted);border-radius:8px;padding:4px;justify-content:center}
-.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px color-mix(in srgb,#000 18%,transparent)}
-.ld{min-height:60vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--muted);font-weight:600}
-.spin{width:36px;height:36px;flex:none;border:4px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spinK .8s linear infinite}
-@keyframes spinK{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.spin{animation-duration:2s}}
-.plab{font-size:12px;font-weight:700;color:var(--muted);margin:6px 0 2px}
-.pbar{position:relative;height:24px;border-radius:6px;background:var(--sunk);overflow:hidden}
-.pbar i{position:absolute;top:0;bottom:0;border-right:2px solid var(--surface)}
-.pbar .pf{background:#cfead8}.pbar .ps{background:#cfe0fb}.pbar .pg{background:#f8e7a2}
-.pbar b{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px}.pbar b.due{background:var(--muted)}.pbar b.fin{background:var(--ink);width:4px}
-.pax{position:relative;height:18px;font-size:12px;color:var(--muted)}.pax span{position:absolute;transform:translateX(-50%);white-space:nowrap}
-.pleg{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:var(--muted);margin:4px 0 0}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pbar .pf{background:#245236}:root:not([data-theme="light"]) .pbar .ps{background:#23406e}:root:not([data-theme="light"]) .pbar .pg{background:#6b5a1c}}
-:root[data-theme="dark"] .pbar .pf{background:#245236}:root[data-theme="dark"] .pbar .ps{background:#23406e}:root[data-theme="dark"] .pbar .pg{background:#6b5a1c}
-.ph{font-size:13px;font-weight:700;margin:4px 0 0}.ptx{font-size:13px;margin:6px 0 0;line-height:1.7}.nw{white-space:nowrap}
-</style></head><body>
+<link rel="stylesheet" href="lab.css"></head><body>
 <header class="top"><div class="wrap">
   <div class="brand"><button type="button" class="menubtn" id="menuBtn" aria-label="메뉴 열기" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h1><span class="logo"><span class="wm"><i>3D</i>ho</span><b class="kr">보호자</b></span></h1><span class="where" id="where"></span></div>
 </div></header>
@@ -355,7 +261,7 @@ const hm=d=>`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).pa
 function dKey(s){const m=String(s||'').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);return m?`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`:''}
 const numOr=v=>{const s=String(v==null?'':v).trim();if(s==='')return null;const n=Number(s.replace(/[^\d.\-]/g,''));return isNaN(n)?s:n};
 const pctOf=v=>{const m=String(v==null?'':v).match(/(\d+(?:\.\d+)?)/);return m?Math.round(Number(m[1])):null};
-const SKIP=['연결 시험','연습지','개선요청','풀이 사진','계획','약속체크','🤔','진도'];
+const SKIP=['연결 시험','연습지','개선요청','풀이 사진','계획','약속체크','🤔','진도','상태','오류'];
 // '진도' 메모 "u1:다시0 u2:진단100 …" → [{no,st,pct}]
 const PROG_LABEL={'완료':'완료','진단':'진단 통과','복습':'3일 뒤 복습','연습':'연습 중','다시':'다시 하기','시작':'시작 전','잠김':'대기'};
 const UNIT_TITLES=["분수의 뜻과 크기 비교","약분과 기약분수","통분","분모가 다른 덧셈·뺄셈","대분수와 가분수","소수와 분수","약수와 배수","분수의 곱셈","분수의 나눗셈","소수의 곱셈·나눗셈","각도와 삼각형·사각형","넓이 (직사각형·삼각형·원)","부피와 겉넓이","비와 비율","비례식과 비례배분","그래프 (띠·원그래프)"];
@@ -433,7 +339,11 @@ async function openWith(code,first){
   if(f==='none'||f==='CODE'){if(f==='none'&&!SUM){return'none'}return f}
   LIVE=false;SUM=f;return'ok';
 }
+// 관리자 앱(admin.html) 안의 「보호자 화면」: 부모 창의 ?admin= 응답(rec·glance·req)으로 같은 요약을 만든다
+const EMBED=(()=>{try{return new URLSearchParams(location.search).has('admin')&&window.parent!==window&&!!window.parent.ADMIN_RESP}catch(e){return false}})();
+function embedLoad(){try{const j=window.parent.ADMIN_RESP;SUM=buildSummary(j);LIVE=true;LIVE_AT=hm(new Date());renderAll()}catch(e){SUM=null;renderAll('none')}}
 async function loadData(){
+  if(EMBED)return embedLoad();
   const code=LS('g3-code');
   if(!code){SUM=null;return renderAll()}
   const r=await openWith(code,true);
@@ -451,6 +361,7 @@ async function tryCode(c){
 // 30초마다(화면이 보이는 동안만) 새로. 다시 보이면 바로 한 번
 let BUSY=false;
 async function tick(){
+  if(EMBED){if(document.visibilityState==='visible')embedLoad();return}
   if(BUSY||document.visibilityState!=='visible'||!LS('g3-code'))return;BUSY=true;
   try{const r=await openWith(LS('g3-code'),false);
     if(r==='ok')renderAll();
@@ -531,6 +442,6 @@ $('#delKey').onclick=()=>{LS('g3-key',null);sendState();renderSettings()};
 
 route();sendState();loadData();
 // 보호자만 쓰는 폰도 아이 앱과 같은 sw.js(화면·자료는 늘 새로, 오프라인이면 캐시)
-if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if(!EMBED&&'serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 </body></html>

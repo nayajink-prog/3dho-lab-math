@@ -23,16 +23,22 @@ const DAD = [
 ];
 
 /* ===== 저장 ===== */
-const KEY = 'm3dho-v1';
-let S = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })();
+// 관리자 앱이 띄우는 모드: ?view=admin 보기 전용(아이 상태 스냅샷, 저장·전송 없음) / ?view=test 시험 모드(별도 저장 키, 전송 없음)
+const VIEW = (() => { try { const v = new URLSearchParams(location.search).get('view'); return v === 'admin' || v === 'test' ? v : ''; } catch (e) { return ''; } })();
+const KEY = VIEW === 'test' ? 'm3dho-test' : 'm3dho-v1';
+let S = (() => {
+  if (VIEW === 'admin') { try { return JSON.parse(JSON.stringify(window.parent.ADMIN_STATE || {})); } catch (e) { return {}; } }
+  try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; }
+})();
 S.profiles = S.profiles || []; S.set = Object.assign({ tts: true, rate: 0.9, url: '', key: '' }, S.set || {}); S.queue = S.queue || [];
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('저장 공간이 부족해요. 그림 갤러리를 조금 지워 주세요.'); } };
+if (VIEW) { S.set.url = ''; S.set.key = ''; S.queue = []; } // 보기 전용·시험 모드는 시트로 아무것도 보내지 않는다
+const save = () => { if (VIEW === 'admin') return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('저장 공간이 부족해요. 그림 갤러리를 조금 지워 주세요.'); } };
 const P = () => S.profiles.find(p => p.id === S.cur);
 // 단원이 늘어나면 예전 프로필에 칸을 채운다. 앞 단원이 다 끝났으면 다음 단원을 연다.
 (S.profiles || []).forEach(p => {
   let add = false; G.UNITS.forEach(u => { if (!p.units[u.id]) { p.units[u.id] = { st: 'locked', days: 0, tries: 0 }; add = true; } });
   if (add && p.diag && !G.UNITS.some(u => ['open', 'learn'].includes(p.units[u.id].st))) { const n = G.UNITS.find(u => p.units[u.id].st === 'locked'); if (n) p.units[n.id].st = 'open'; }
-  if (add) localStorage.setItem(KEY, JSON.stringify(S));
+  if (add) save();
 });
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app');
@@ -496,7 +502,7 @@ function flush() {
   const batch = S.queue.slice(); FLUSHING = true;
   fetch(S.set.url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: S.set.key, rows: batch }) })
     .then(() => { S.queue = S.queue.slice(batch.length); save(); FLUSHING = false; if (S.queue.length) flush(); })
-    .catch(() => { FLUSHING = false; });
+    .catch(e => { FLUSHING = false; if (navigator.onLine) reportErr('시트 전송 실패: ' + (e && e.message ? e.message : e)); });
 }
 window.addEventListener('online', flush);
 
@@ -536,6 +542,7 @@ function vHome() {
   if (!p) return vStart();
   if (!p.intro) return go(p.char ? 'dad1' : 'dad1');
   syncProg(p); // 하루 첫 실행(그리고 진도가 바뀐 뒤)
+  if (!p.stateLast || p.stateLast.d !== today()) sendState(p, '첫 실행');
   flush();
   const u = curUnit(p), rv = dueReviews(p), set = todaySet(p);
   if (set && !set.extra) extraSet(p, set); // 예전에 만든 오늘의 문제에도 추가 연습지를 붙인다
@@ -752,6 +759,60 @@ function vSettings() {
   $('#sSend').onclick = () => { keep(); if (!S.set.url) return toast('주소를 먼저 넣어 주세요'); sendRow({ date: today(), nick: p.nick, kind: '연결 시험', unit: '-', label: '', correct: 0, half: 0, total: 0, score: 0, hints: 0, mins: 0, words: '', note: '시트 연결 확인' }); toast('보냈어요! 아빠 시트에 한 줄이 생겼는지 확인해 주세요'); };
 }
 
+/* ===== 관리자용: 상태 스냅샷(kind '상태')과 오류(kind '오류') =====
+   상태: 하루 첫 실행·마무리 끝에 현재 프로필을 보냄(별명 외 개인정보 없음. 그림 갤러리·시트 주소·비밀 코드는 빼고, 같은 날 같은 내용이면 안 보냄).
+   메모 = "S1:" + base64(deflate-raw(JSON)) (CompressionStream 없으면 "J1:" + JSON), 4만 자 이하. */
+const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+async function packState(o) {
+  const j = JSON.stringify(o);
+  if (typeof CompressionStream === 'undefined') return 'J1:' + j;
+  const cs = new Blob([j]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+  return 'S1:' + b64(new Uint8Array(await new Response(cs).arrayBuffer()));
+}
+function snapOf(p, lite) {
+  const q = JSON.parse(JSON.stringify(p)); delete q.gallery; delete q.stateLast; delete q.progLast;
+  const keep = (o, n) => { if (!o) return o; const ks = Object.keys(o).sort(); ks.slice(0, Math.max(0, ks.length - n)).forEach(k => delete o[k]); return o; };
+  keep(q.plans, 14); keep(q.checks, 14); keep(q.wrap, 14); keep(q.act, 7);
+  if (lite) { delete q.words; keep(q.log, 60); keep(q.act, 0); }
+  return { v: 1, ver: APP_VER, at: new Date().toISOString(), prof: q };
+}
+let STATE_BUSY = false;
+async function sendState(p, when) {
+  if (VIEW || !p || !S.set.url || STATE_BUSY || typeof btoa === 'undefined') return;
+  STATE_BUSY = true;
+  try {
+    const o = snapOf(p, false), h = G.hash(JSON.stringify(o.prof)).toString(36), d = today(); // 보낸 시각(at)은 빼고 비교
+    if (p.stateLast && p.stateLast.d === d && p.stateLast.h === h) return;
+    let memo = await packState(o);
+    if (memo.length > 40000) memo = await packState(snapOf(p, true));
+    if (memo.length > 40000) return;
+    p.stateLast = { d, h }; save();
+    sendRow({ date: d, nick: p.nick, kind: '상태', unit: when, label: APP_VER, correct: '', half: '', total: '', score: '', hints: '', mins: '', words: '', note: memo });
+  } catch (e) { } finally { STATE_BUSY = false; }
+}
+// 오류: 앱 버전 | 기기·브라우저 | 화면 | 메시지 앞 200자. 같은 메시지는 하루 1번
+function devName() {
+  const u = navigator.userAgent || '', ios = /OS (\d+)[_.](\d+)/.exec(u), and = /Android (\d+)/.exec(u);
+  const os = /iPhone|iPad|iPod/.test(u) && ios ? `iOS ${ios[1]}.${ios[2]}` : and ? `Android ${and[1]}` : /Mac OS X/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : '기타';
+  const br = /KAKAOTALK/i.test(u) ? '카톡' : /SamsungBrowser/.test(u) ? '삼성' : /CriOS|Chrome\//.test(u) ? '크롬' : /FxiOS|Firefox\//.test(u) ? '파이어폭스' : /Safari\//.test(u) ? '사파리' : '기타';
+  const sa = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone ? ' 홈화면' : '';
+  return `${os} ${br}${sa}`;
+}
+function reportErr(msg) {
+  if (VIEW) return;
+  try {
+    msg = String(msg || '알 수 없는 오류').replace(/\s+/g, ' ').slice(0, 200);
+    const d = today(), k = 'm3dho-err', h = G.hash(msg).toString(36);
+    let st = {}; try { st = JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { }
+    if (st.d !== d) st = { d, h: [] };
+    if (st.h.includes(h)) return;
+    st.h.push(h); localStorage.setItem(k, JSON.stringify(st));
+    const scr = (location.hash || '#home').slice(0, 30), p = P && S.profiles ? P() : null;
+    sendRow({ date: d, nick: p ? p.nick : '', kind: '오류', unit: scr, label: APP_VER, correct: '', half: '', total: '', score: '', hints: '', mins: '', words: '', note: `${APP_VER} | ${devName()} | ${scr} | ${msg}` });
+  } catch (e) { }
+}
+window.addEventListener('error', e => reportErr((e && e.message ? e.message : 'error') + (e && e.filename ? ` @${String(e.filename).split('/').pop()}:${e.lineno}` : '')));
+window.addEventListener('unhandledrejection', e => { const r = e && e.reason; reportErr('Promise: ' + (r && r.message ? r.message : String(r))); });
 /* ===== 진도 줄(kind '진도') =====
    시트 「한눈에」는 진단으로 건너뛴 단원을 못 봐서 0%로 센다 → 앱이 아는 단원별 상태를 한 줄로 보낸다(개인정보 없음).
    메모 예: "u1:다시0 u2:진단100 u3:진단100 u4:연습45 u5:잠김0 …"  (상태 + 진행 %)
@@ -914,7 +975,7 @@ function vFeed(p) {
   ${w.fed ? '' : `<button class="primary" id="fGo" style="width:100%;font-size:1.2rem;padding:16px">🍞 밥 주기</button>`}</div>
   <button class="${w.fed ? 'primary' : 'ghost'}" data-go="home" style="width:100%">홈으로</button>`;
   wire();
-  const b = $('#fGo'); if (b) { nudge(b); b.onclick = () => { w.fed = true; save(); $('#fBread').classList.add('eat'); b.remove(); setTimeout(() => { const img = app.querySelector('.fstage .chr'); img.src = CHAR_IMG[mood]; pop(img); $('#fMsg').textContent = say; $('#fSub').textContent = all ? '기뻐요' : '아쉬워요'; speak(say); }, 650); }; }
+  const b = $('#fGo'); if (b) { nudge(b); b.onclick = () => { w.fed = true; save(); sendState(p, '마무리'); $('#fBread').classList.add('eat'); b.remove(); setTimeout(() => { const img = app.querySelector('.fstage .chr'); img.src = CHAR_IMG[mood]; pop(img); $('#fMsg').textContent = say; $('#fSub').textContent = all ? '기뻐요' : '아쉬워요'; speak(say); }, 650); }; }
 }
 // 약속 화면(#promise): 일요일 작전 회의 때만 고친다
 function vPromise() {
@@ -988,13 +1049,13 @@ async function doUpdate(manual) {
   }
   if (manual) toast(v ? `최신 버전이에요 (${APP_VER})` : '인터넷이 연결되면 다시 눌러 주세요');
 }
-if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(reg => {
+if (!VIEW && 'serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(reg => {
   SWREG = reg;
   reg.addEventListener('updatefound', () => { const w = reg.installing; if (w) w.addEventListener('statechange', () => { if (w.state === 'activated' && navigator.serviceWorker.controller) checkUpdate(); }); });
 }).catch(() => { }));
-setTimeout(checkUpdate, 1500);
+if (!VIEW) setTimeout(checkUpdate, 1500);
 // 업데이트 직후 한 번: "v…로 업데이트됐어요 · 바뀐 점"
-(() => { let last = null; try { last = localStorage.getItem('m3dho-ver'); localStorage.setItem('m3dho-ver', APP_VER); } catch (e) { } if (last && last !== APP_VER && typeof CHANGELOG !== 'undefined' && CHANGELOG[0]) setTimeout(() => toast(`${APP_VER}로 업데이트됐어요 · 바뀐 점: ${CHANGELOG[0].t.join(' / ')}`, 4000), 800); /* 한 버전에 한 번(m3dho-ver), 4초 뒤 사라짐 */ })();
+if (!VIEW) (() => { let last = null; try { last = localStorage.getItem('m3dho-ver'); localStorage.setItem('m3dho-ver', APP_VER); } catch (e) { } if (last && last !== APP_VER && typeof CHANGELOG !== 'undefined' && CHANGELOG[0]) setTimeout(() => toast(`${APP_VER}로 업데이트됐어요 · 바뀐 점: ${CHANGELOG[0].t.join(' / ')}`, 4000), 800); /* 한 버전에 한 번(m3dho-ver), 4초 뒤 사라짐 */ })();
 
 /* ===== 라우터 ===== */
 function route() {
@@ -1020,4 +1081,8 @@ function route() {
   if (h === 'tour') return vTour(0);
   vHome();
 }
+// 보기 전용·시험 모드 띠
+if (VIEW) { const b = document.createElement('div'); b.className = 'viewbar ' + VIEW; const at = window.parent && window.parent.ADMIN_AT ? new Date(window.parent.ADMIN_AT) : null;
+  b.textContent = VIEW === 'admin' ? `👀 보기 전용 · ${at && !isNaN(at) ? `${at.getMonth() + 1}월 ${at.getDate()}일 ${at.getHours()}시 ${at.getMinutes()}분` : ''} 상태 · 저장·전송 안 함` : '🧪 시험 모드 · 기록은 이 기기 시험용에만, 시트로 안 보내요';
+  document.body.prepend(b); }
 route();
