@@ -241,6 +241,7 @@ function sendState(){const ok=!!sendTarget();$('#rSend').disabled=!ok;$('#rLock'
 $('#rText').oninput=()=>{$('#rCnt').textContent=$('#rText').value.length};
 $('#rKeyOk').onclick=()=>{const v=$('#rKey').value.trim();if(!v)return;LS('g3-key',v);$('#rKey').value='';sendState();$('#rMsg').innerHTML='<span class="good">저장했어요. 이제 보낼 수 있어요.</span>'};
 $('#rSend').onclick=async()=>{
+  if(typeof EMBED!=='undefined'&&EMBED)return $('#rMsg').innerHTML='<span class="muted">관리 앱에서는 보내지 않아요.</span>';
   const text=$('#rText').value.trim(),t=sendTarget();
   if(!text)return $('#rMsg').innerHTML='<span class="bad">내용을 적어 주세요.</span>';
   if(!t)return $('#rMsg').innerHTML='<span class="bad">먼저 앱 비밀 코드를 넣어 주세요.</span>';
@@ -407,7 +408,7 @@ function todayPanel(t){
   let late='';if(pl&&t.fin){const d=tmn(t.fin)-tmn(pl.due);late=d<=0?'계획대로 ✅':`${d}분 늦음`}else if(pl)late='아직이에요';
   return `<div class="panel"><h2>오늘 약속·계획</h2>
   <div class="row" style="justify-content:space-between"><span>오늘 아이 체크: ${t.chk?`<b>지켰어요 ${t.chk.kept}/${t.chk.total}</b>`:'<span class="muted">아직 (보통 밤 마무리 때 해요)</span>'}</span>
-  ${t.chk?(hmm?'<span class="muted small">🤔 주말에 아빠랑 이야기해요</span>':'<button type="button" id="hmmBtn" title="아이 체크와 다르게 봤을 때만">🤔 다르게 봤어요</button>'):''}</div>
+  ${t.chk?(hmm?'<span class="muted small">🤔 주말에 아빠랑 이야기해요</span>':EMBED?'<span class="muted small">🤔 관리 앱에서는 보내지 않아요</span>':'<button type="button" id="hmmBtn" title="아이 체크와 다르게 봤을 때만">🤔 다르게 봤어요</button>'):''}</div>
   ${t.chk&&t.chk.note?`<p class="muted small" style="margin:0">${t.chk.note.split(' · ').map((x,i)=>`${i+1}. ${esc(x)}`).join('<br>')}</p>`:''}
   <div><h3 class="ph">오늘 계획</h3>${pl?`${gBar(pl,pl.blocks,[{t:pl.due,c:'due'}],'계획')}${gBar(pl,t.segs,[{t:pl.due,c:'due'},...(t.fin?[{t:t.fin,c:'fin'}]:[])],'실제')}${gAxis(pl)}
   <p class="ptx">${planText(pl)}</p><p class="muted" style="margin:4px 0 0;font-weight:600">${late}</p>`:'<p class="muted small" style="margin:0">오늘 계획은 없어요. 전날 밤 마무리 때 아이가 세워요.</p>'}</div>
@@ -418,6 +419,7 @@ function todayPanel(t){
 }
 // 🤔: 아이 체크와 다르게 봤을 때만. 누르지 않으면 아이 체크를 그대로 인정. 시트에 '🤔' 한 줄(기기의 앱 key), 화면엔 "주말에 아빠랑 이야기해요"만
 async function sendHmm(){
+  if(EMBED){$('#hmmMsg').innerHTML='<span class="muted">관리 앱에서는 보내지 않아요.</span>';return}
   const t=sendTarget(),m=$('#hmmMsg');
   if(!t){m.innerHTML='<span class="bad">이 기기에 앱 비밀 코드가 없어요. 메뉴 「개선 요청」에서 한 번 넣어 주세요.</span>';return}
   const nums=$$('#hmmPick input:checked').map(x=>x.value);
