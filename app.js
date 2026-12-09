@@ -79,7 +79,7 @@ function playDad(src, force, blocked) { hush(); if (!S.set.tts && !force) return
 function nudge(...els) { document.querySelectorAll('.nudge').forEach(x => x.classList.remove('nudge')); els.flat().forEach(e => { if (e) { e.classList.remove('nudge'); void e.offsetWidth; e.classList.add('nudge'); } }); }
 function shake(e) { if (!e) return; e.classList.remove('shake'); void e.offsetWidth; e.classList.add('shake'); }
 function pop(e) { if (!e) return; e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
-function toast(m, ms) { const t = $('#toast'); t.innerHTML = H(m); t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', ms || 2600); }
+function toast(m, ms) { const t = $('#toast'), w = location.hash === '#wrap'; t.classList.toggle('top', w); t.innerHTML = H(m); t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', w ? 1500 : ms || 2600); } // 마무리 화면에서는 위쪽·1.5초(파란 버튼을 가리지 않게)
 function sheet(html) { $('#sheetIn').innerHTML = html + `<div class="row" style="margin-top:14px"><button class="ghost" id="shClose">닫기</button></div>`; $('#sheet').classList.add('on'); $('#shClose').onclick = closeSheet; bindWords($('#sheetIn')); }
 function closeSheet() { $('#sheet').classList.remove('on'); }
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
@@ -423,7 +423,7 @@ function paperPhoto(row) {
     set.photo = true; save();
     sendRow({ date: today(), nick: p.nick, kind: '풀이 사진', unit: U(set.u).title, label: set.label, correct: '', half: '', total: '', score: '', hints: '', mins: '', words: '', note: '종이 풀이 사진 보냄' });
     actLog(p, { k: 'photo', t: nowHM() });
-    toast('풀이 사진 보냈어요! 이제 1분 마무리만 남았어요 🌙'); go('wrap');
+    go('wrap'); toast('풀이 사진 보냈어요! 이제 1분 마무리만 남았어요 🌙');
   };
   pickMedia(`${set.label} 풀이`, onSent, 'image/*', file => photoSheet(file, `${set.label} 풀이 사진`, row, onSent));
 }
@@ -760,7 +760,8 @@ const nowHM = () => { const d = new Date(); return mt(d.getHours() * 60 + d.getM
 const PT = { free: { e: '🟩', n: '자유', c: 'pf' }, study: { e: '🟦', n: '독서실·수학', c: 'ps' }, game: { e: '🟨', n: '닌텐도', c: 'pg' } };
 const DEF_RULES = [{ t: '독서실에서 연습지 1장', pen: '' }, { t: '9시 전에 답 입력과 사진', pen: '' }, { t: '수학 끝나기 전엔 닌텐도 안 하기', pen: '' }];
 const DEF_SAFE = ['실명·학교·사는 곳·얼굴 사진 올리지 않기', '개인톡·만나자는 제안은 바로 아빠에게', '모르는 링크 누르지 않기'];
-const DEF_PLAN = { from: '15:00', to: '22:00', due: '21:00', blocks: [{ k: 'free', a: '15:00', b: '16:00', n: '자유' }, { k: 'study', a: '16:00', b: '18:00', n: '독서실·수학' }, { k: 'free', a: '18:00', b: '19:30', n: '자유' }, { k: 'game', a: '19:30', b: '20:30', n: '닌텐도' }] };
+// 하교는 보통 17시(차장님 확인). 독서실 시간은 가정값 → 일요일 작전 회의 때 아이가 고친다
+const DEF_PLAN = { from: '17:00', to: '22:30', due: '20:30', blocks: [{ k: 'free', a: '17:00', b: '17:30', n: '자유' }, { k: 'study', a: '17:30', b: '19:30', n: '독서실·수학' }, { k: 'free', a: '19:30', b: '20:00', n: '자유' }, { k: 'game', a: '20:30', b: '21:30', n: '닌텐도' }] };
 const isGameRule = t => /닌텐도|게임/.test(t || '');
 // "어기면"이 닌텐도 시간 줄이기면 줄일 분(예: "다음 날 닌텐도 30분 줄이기", "닌텐도 1시간 빼기")
 const cutMin = pen => { pen = pen || ''; if (!/닌텐도|게임/.test(pen) || !/줄|빼|없/.test(pen)) return 0; const h = /(\d+)\s*시간/.exec(pen), m = /(\d+)\s*분/.exec(pen); return (h ? +h[1] * 60 : 0) + (m ? +m[1] : 0) || 30; };
@@ -782,7 +783,7 @@ function planBar(pl, opt = {}) {
   const A = tm(pl.from), B = Math.max(A + 60, tm(pl.to)), W = B - A, pc = x => (Math.min(B, Math.max(A, x)) - A) / W * 100;
   const segs = (opt.segs || pl.blocks).filter(b => tm(b.b) > tm(b.a)).map(b => { const l = pc(tm(b.a)), w = pc(tm(b.b)) - l; return `<i class="pb ${PT[b.k].c}" style="left:${l.toFixed(2)}%;width:${w.toFixed(2)}%">${w > 9 ? PT[b.k].e : ''}</i>`; }).join('');
   const marks = (opt.marks || [{ t: pl.due, cls: 'due' }]).map(m => `<b class="${m.cls}" style="left:${pc(tm(m.t)).toFixed(2)}%"></b>`).join('');
-  const step = W > 360 ? 120 : 60, ticks = [];
+  const step = W > 420 ? 120 : 60, ticks = [];
   for (let t = Math.ceil(A / 60) * 60; t <= B; t += step) ticks.push(`<span style="left:${pc(t).toFixed(2)}%">${t / 60 % 24}시</span>`);
   return `${opt.label ? `<div class="plab">${opt.label}</div>` : ''}<div class="pbar">${segs}${marks}</div>${opt.axis === false ? '' : `<div class="pax">${ticks.join('')}</div>`}`;
 }
