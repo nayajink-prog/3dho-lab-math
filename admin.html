@@ -52,6 +52,7 @@
 </main>
 
 <script src="changelog.js"></script>
+<script src="prog.js"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -138,9 +139,9 @@ function renderErrors(){
 /* ---- 홈 ---- */
 function renderHome(){
   const gs=errGroups(),n=gs.reduce((a,x)=>a+x.n,0),si=STATE_INFO||{},sp=si.snap,p=sp&&sp.prof;
-  const us=p&&p.units?Object.entries(p.units):[],no=id=>id.replace('u','')+'단원';
-  const lrn=us.find(([,u])=>u.st==='learn'&&!u.reopened),again=us.filter(([,u])=>(u.st==='open'||u.st==='learn')&&u.reopened).map(([k])=>no(k)),nw=us.find(([,u])=>u.st==='open'&&!u.reopened);
-  const curTxt=[lrn?no(lrn[0])+' 연습 중':nw?no(nw[0])+' 시작 전':'',again.length?'다시 하기: '+again.join(', '):''].filter(Boolean).join(' · ')||'–';
+  const us=p&&p.units?Object.entries(p.units):[],no=id=>id.replace('u','')+'단원',stOf=u=>PROG.unitState(u);
+  const lrn=us.find(([,u])=>stOf(u)==='연습'),nw=us.find(([,u])=>stOf(u)==='시작'),firm=us.filter(([,u])=>stOf(u)==='다지기').map(([k,u])=>no(k)+((u.firm&&u.firm.types||[]).length?' ('+u.firm.types.map(t=>PROG.typeName(k,t)).join(', ')+')':''));
+  const curTxt=[lrn?no(lrn[0])+' 연습 중':nw?no(nw[0])+' 시작 전':'',firm.length?'다지는 중: '+firm.join(', '):''].filter(Boolean).join(' · ')||'–';
   $('#home').innerHTML=`<div class="cols">
   <div class="panel"><h2>아이 앱 상태</h2>${sp?`<div class="kv"><span>마지막 상태</span><span>${esc(atTxt(sp.at))}${si.st&&si.st.at?` <span class="muted small">(받은 시각 ${esc(si.st.at)})</span>`:''}</span><span>앱 버전</span><span class="num">${esc(sp.ver||'')}</span><span>별명</span><span>${esc(p.nick||'')}</span><span>지금 단원</span><span>${esc(curTxt)}</span></div><div><a class="btn" href="#child">아이 화면 그대로 보기 →</a></div>`:`<p class="muted">아직 받은 상태가 없어요.</p><p class="muted small">아이 폰에서 앱을 새 버전으로 한 번 열면 「상태」 줄이 와요.</p>`}</div>
   <div class="panel"><h2>오류</h2><div class="stats"><div class="stat"><b>${gs.length}</b><span>종류</span></div><div class="stat"><b>${n}</b><span>14일 동안</span></div></div>${gs[0]?`<p class="small" style="margin:0">최근: ${esc(gs[0].msg.slice(0,80))} <span class="muted">· ${esc(gs[0].last)}</span></p>`:''}<div><a class="btn" href="#errors">오류 목록 →</a></div></div>

@@ -265,7 +265,7 @@ function routeRun() {
   function done(ok, note, fixed) {
     st.done = true;
     const sc = ok && !st.sol ? (st.hint ? 0.5 : 1) : 0;
-    RUN.res[RUN.i] = { u: it.u, lv: it.lv, wi: it.wi, extra: !!it.extra, sc, fixed: !!fixed, hint: st.hint, secs: Math.round((Date.now() - st.t) / 1000), q: G.speech(pr.q) };
+    RUN.res[RUN.i] = { u: it.u, lv: it.lv, t: pr.t, wi: it.wi, extra: !!it.extra, sc, fixed: !!fixed, hint: st.hint, secs: Math.round((Date.now() - st.t) / 1000), q: G.speech(pr.q) };
     if (ok) { const msg = sc === 1 ? pick(['정답! 최고예요 🎉', '맞았어요! 👍', '와, 정확해요 ✨']) : '정답! 힌트를 보고 해냈어요 👍'; fb.innerHTML = fbc('ok', 'yay', `${msg}${note ? '<br><span style="font-weight:600">' + H(note) + '</span>' : ''}`); bindWords(fb); speak(msg.replace(/[🎉👍✨]/g, '') + (note ? ' ' + note : '')); }
     else if (noHelp) { fb.innerHTML = fbc('tip', 'cheer', RUN.kind === 'quick' ? '괜찮아요. 잊은 곳을 찾는 점검이에요. 다음으로 가요!' : '진단은 맞고 틀리고보다 "어디부터 할지" 찾는 거예요. 다음으로 가요!'); }
     else { fb.innerHTML += `<div class="fb tip">정답: ${H(pr.ansT)}</div>`; }
@@ -353,11 +353,12 @@ function finishRun() {
     // 진단으로 건너뛴 단원 빠른 점검: 힌트 없이 5문제 중 4개 이상이면 그대로, 3개 이하면 그림 설명·미리보기부터 다시
     const U0 = p.units[r.u]; U0.qc = { date: d, score: full };
     if (full >= 4) { title = '빠른 점검 통과! ✨'; msg = `「${U(r.u).title}」은 잘 기억하고 있어요.`; }
-    else { U0.st = 'open'; U0.badge = false; U0.viaDiag = false; U0.days = 0; U0.reopened = d;
-      title = '이 단원은 한 번 더 해요'; msg = `「${U(r.u).title}」을 그림 설명과 미리보기부터 다시 해요. 지금 단원은 그대로 남아 있어요.`; }
+    else { const wr = sc.filter(x => x.sc < 1), types = [...new Set(wr.map(x => x.t).filter(Boolean))];
+      U0.st = 'open'; U0.badge = false; U0.viaDiag = false; U0.days = 0; U0.reopened = d; U0.firm = { date: d, types, n: wr.length }; // 진행률은 그대로, '다지는 중'
+      title = '이 단원은 조금 더 다져요'; msg = `「${U(r.u).title}」에서 ${types.length ? types.map(t => PROG.typeName(r.u, t)).join(', ') + '을(를) ' : ''}다시 다져요. 그림 설명과 미리보기부터 해요. 지금 단원은 그대로 남아 있어요.`; }
   } else { title = '복습 끝! 👍'; msg = '한 번 더 풀어 보는 게 진짜 실력이에요.'; }
   save();
-  const row = { date: d, nick: p.nick, kind: KIND[r.kind], unit: r.u ? U(r.u).title : '전체', label: r.label, correct: full, half, total, score, hints, mins: Math.round(secs / 60 * 10) / 10, words: [...r.words].join(','), note: title.replace(/[^\p{L}\p{N}\s!]/gu, '').trim() + (sc.some(x => x.fixed) ? ` · 약분 안 한 정답 ${sc.filter(x => x.fixed).length}개` : '') };
+  const row = { date: d, nick: p.nick, kind: KIND[r.kind], unit: r.u ? U(r.u).title : '전체', label: r.label, correct: full, half, total, score, hints, mins: Math.round(secs / 60 * 10) / 10, words: [...r.words].join(','), note: title.replace(/[^\p{L}\p{N}\s!]/gu, '').trim() + (sc.some(x => x.fixed) ? ` · 약분 안 한 정답 ${sc.filter(x => x.fixed).length}개` : '') + (r.kind === 'quick' && p.units[r.u].firm && p.units[r.u].firm.date === d && p.units[r.u].st !== 'done' ? ` · 다지는 중 · ${p.units[r.u].firm.types.map(t => PROG.typeName(r.u, t)).join(', ')}` : '') };
   sendRow(row);
   { const t1 = new Date(), t0 = new Date(r.t0); actLog(p, { k: 'study', a: mt(t0.getHours() * 60 + t0.getMinutes()), b: mt(t1.getHours() * 60 + t1.getMinutes()), kind: r.kind }); }
   RUN.summary = row;
@@ -494,6 +495,10 @@ function askMomPrint(set) {
 }
 function sendRow(row) {
   if (!S.set.url) return;
+  // 같은 종류·단원·번호·점수는 10초 안에 다시 보내지 않는다(두 번 눌림·다시 그려짐으로 생긴 중복 줄 막기)
+  const k = [row.kind, row.unit, row.label, row.score].join('|'), now = Date.now();
+  if (!['오류', '상태', '진도'].includes(row.kind) && S.lastSent && S.lastSent.k === k && now - S.lastSent.t < 10000) return;
+  S.lastSent = { k, t: now };
   S.queue.push(row); save(); flush();
 }
 let FLUSHING = false; // 보내는 중에 또 보내면 같은 줄이 시트에 두 번 들어가므로 한 번에 하나만
@@ -554,7 +559,9 @@ function vHome() {
   if (!p.diag) main = `<div class="card hl"><h2>🔍 10분 진단</h2><p>어디부터 시작하면 좋을지 찾아볼게요. 시험이 아니라 출발점 찾기예요. 힌트 없이 12문제!</p><button class="primary" id="bDiag" style="width:100%">진단 시작</button></div>` + main;
   else {
     rv.forEach(x => { main += `<div class="card hl"><h2>🔁 3일 뒤 복습 · ${x.title}</h2><p>5문제 중 4개 맞히면 🏅 배지!</p><button class="primary" data-rv="${x.id}" style="width:100%">복습 도전</button></div>`; });
-    if (u && p.units[u.id].st === 'open') main += `<div class="card hl"><h2>${u.icon} 새 단원 · ${u.no}. ${u.title}</h2><p>${H(u.intro)}</p><p class="sub">그림 설명 + 미리보기 5문제(10분 안팎)를 끝내면 오늘의 문제와 🖨️ 연습지 출력이 열려요. 독서실 가기 전에 집에서 먼저 해요.</p><button class="primary" id="bLesson" style="width:100%">그림 설명 보고 시작하기</button></div>`;
+    G.UNITS.filter(x => PROG.unitState(p.units[x.id]) === '다지기').forEach(x => { const f = p.units[x.id].firm || {}, ts = (f.types || []).map(t => PROG.typeName(x.id, t)), o = p.units[x.id];
+      main += `<div class="card firm"><h2>🔧 다지는 중 · ${x.no}. ${x.title}</h2><p style="margin:0 0 4px">${ts.length ? `「${ts.join('」, 「')}」을(를) 한 번 더 단단하게 해요.` : '빠른 점검에서 헷갈린 곳을 한 번 더 단단하게 해요.'}</p><p class="sub" style="margin:0">${o.st === 'open' ? '그림 설명 보고 다지기 문제 5개' : `오늘의 문제로 다지기 ${o.days || 0}/${CHECK_DAYS}일 → 단원 확인`} · 진도는 그대로예요</p>${o.st === 'open' ? `<button class="primary" data-firm="${x.id}" style="width:100%;margin-top:10px">그림 설명 보고 다지기</button>` : ''}</div>`; });
+    if (u && p.units[u.id].st === 'open' && PROG.unitState(p.units[u.id]) !== '다지기') main += `<div class="card hl"><h2>${u.icon} 새 단원 · ${u.no}. ${u.title}</h2><p>${H(u.intro)}</p><p class="sub">그림 설명 + 미리보기 5문제(10분 안팎)를 끝내면 오늘의 문제와 🖨️ 연습지 출력이 열려요. 독서실 가기 전에 집에서 먼저 해요.</p><button class="primary" id="bLesson" style="width:100%">그림 설명 보고 시작하기</button></div>`;
     // 오늘 연습지가 이미 있으면(빠른 점검으로 앞 단원이 다시 열린 날 포함) 그 연습지 카드는 계속 보여 준다
     if (set && (!(u && p.units[u.id].st === 'open') || set.u !== u.id)) {
       const su = U(set.u);
@@ -608,6 +615,7 @@ function vHome() {
   on('#bWrong', () => startRun('similar', null, p.wrong.filter(w => w.due <= today()).slice(0, 5).map((w, i) => ({ u: w.u, lv: w.lv, seed: H32(p.id + 'x' + Date.now() + i), wi: w.id }))));
   on('#bShare', () => shareDad(null));
   on('#bPhoto', () => pickMedia(set && !set.done ? set.label : ''));
+  app.querySelectorAll('[data-firm]').forEach(b => b.onclick = () => go('lesson/' + b.dataset.firm));
   app.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => startRun('review', b.dataset.rv, itemsFor(p, 'review', b.dataset.rv)));
 }
 function vLesson(uid) {
@@ -625,7 +633,7 @@ function vMap() {
   const ic = { locked: '🔒', open: '🔓', learn: '✏️', review: '🔁', done: '🏅' };
   const tx = { locked: '아직 잠겨 있어요', open: '그림 설명부터 시작해요', learn: '연습 중', review: '3일 뒤 복습 기다리는 중', done: '배지 획득!' };
   app.innerHTML = head('home') + `<h1>🗺️ 단원 지도</h1><p class="sub">4~6학년 수학을 한 칸씩 열어 가요.</p>
-  ${[['1부 · 분수', G.UNITS.filter(u => !u.part)], ['2부 · 4~6학년 핵심', G.UNITS.filter(u => u.part)]].map(([h, us], k) => `<h2${k ? ' style="margin-top:16px"' : ''}>${h}</h2>` + us.map(u => { const s = p.units[u.id]; return `<div class="unit ${s.st === 'locked' ? 'locked' : ''}"><span class="st">${ic[s.st]}</span><span class="t"><b>${u.no}. ${u.title}</b><span class="sub">${s.st === 'review' ? `${md(s.due)}에 복습` : tx[s.st]}${s.fast ? ' · 빠른 통과' : ''}${s.viaDiag ? ' · 진단 통과' : ''}${s.days ? ` · ${s.days}일 연습` : ''}</span></span>${s.st !== 'locked' ? `<button class="ghost sm" data-l="${u.id}">그림 설명</button>` : ''}</div>`; }).join('')).join('')}`;
+  ${[['1부 · 분수', G.UNITS.filter(u => !u.part)], ['2부 · 4~6학년 핵심', G.UNITS.filter(u => u.part)]].map(([h, us], k) => `<h2${k ? ' style="margin-top:16px"' : ''}>${h}</h2>` + us.map(u => { const s = p.units[u.id]; return `<div class="unit ${s.st === 'locked' ? 'locked' : ''}"><span class="st">${ic[s.st]}</span><span class="t"><b>${u.no}. ${u.title}</b><span class="sub">${s.st === 'review' ? `${md(s.due)}에 복습` : tx[s.st]}${s.fast ? ' · 빠른 통과' : ''}${s.viaDiag ? ' · 진단 통과' : ''}${PROG.unitState(s) === '다지기' ? ' · 🔧 다지는 중' : ''}${s.days ? ` · ${s.days}일 연습` : ''}</span></span>${s.st !== 'locked' ? `<button class="ghost sm" data-l="${u.id}">그림 설명</button>` : ''}</div>`; }).join('')).join('')}`;
   wire();
   app.querySelectorAll('[data-l]').forEach(b => b.onclick = () => go('lesson/' + b.dataset.l));
 }
@@ -727,7 +735,7 @@ function vDraw() {
 }
 // 업데이트 내역(날짜별, 최신이 위)
 function changelogHtml() {
-  return `<ul style="margin:8px 0 0;padding-left:18px">${(typeof CHANGELOG !== 'undefined' ? CHANGELOG : []).map(c => `<li style="margin-bottom:6px"><b>${c.d}</b> · <span class="sub">${c.v}</span><br>${c.t.map(H).join(' / ')}</li>`).join('')}</ul>`;
+  return `<ul style="margin:8px 0 0;padding-left:18px">${(typeof CHANGELOG !== 'undefined' ? CHANGELOG : []).filter(c => c.kid).map(c => `<li style="margin-bottom:6px"><b>${c.d}</b> · <span class="sub">${c.v}</span><br>${c.t.map(H).join(' / ')}</li>`).join('')}</ul>`;
 }
 function vSettings() {
   const p = P();
@@ -817,24 +825,7 @@ window.addEventListener('unhandledrejection', e => { const r = e && e.reason; re
    시트 「한눈에」는 진단으로 건너뛴 단원을 못 봐서 0%로 센다 → 앱이 아는 단원별 상태를 한 줄로 보낸다(개인정보 없음).
    메모 예: "u1:다시0 u2:진단100 u3:진단100 u4:연습45 u5:잠김0 …"  (상태 + 진행 %)
    상태: 완료(배지) · 진단(진단 통과, 빠른 점검 전) · 복습(단원 확인 통과, 3일 뒤 복습 전) · 연습(오늘의 문제 중) · 다시(빠른 점검으로 다시 열림) · 시작(새 단원, 그림 설명 전) · 잠김 */
-function unitState(u) {
-  if (u.st === 'done') return u.viaDiag ? '진단' : '완료';
-  if (u.st === 'review') return '복습';
-  if (u.st === 'learn') return u.reopened ? '다시' : '연습';
-  if (u.st === 'open') return u.reopened ? '다시' : '시작';
-  return '잠김';
-}
-function unitPct(u, st) {
-  if (st === '완료' || st === '진단') return 100;
-  if (st === '복습') return 80;
-  if (st === '연습' || st === '다시') return Math.min(60, Math.round((u.days || 0) / CHECK_DAYS * 60));
-  return 0;
-}
-function progMemo(p) {
-  const xs = G.UNITS.map(x => { const u = p.units[x.id], st = unitState(u); return { id: x.id, st, pct: unitPct(u, st) }; });
-  const done = xs.filter(x => x.st === '완료' || x.st === '진단').length, pct = Math.round(xs.reduce((a, x) => a + x.pct, 0) / xs.length);
-  return { done, pct, memo: xs.map(x => `${x.id}:${x.st}${x.pct}`).join(' ') };
-}
+const progMemo = p => PROG.progMemo(G.UNITS, p.units); // 단원 상태·%는 prog.js(보호자 앱·아침 요약과 같은 규칙)
 // 진도가 바뀌었거나 그날 처음이면 한 줄 보낸다(같은 날 같은 내용이면 안 보냄)
 function syncProg(p) {
   if (!p || !p.diag) return;

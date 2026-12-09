@@ -133,6 +133,7 @@
 </main>
 
 <script src="changelog.js"></script>
+<script src="prog.js"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -193,7 +194,7 @@ function renderAll(state,msg){
   $('#reqList').innerHTML=SUM?reqHtml(SUM.requests||[]):'<p class="muted small">홈에서 보호자 코드를 넣으면 보여요.</p>';
 }
 // 목표일 대비: 12/8(1부 3단원 진단 통과)부터 2027-02-26까지 16단원. 자료에 plan이 있으면 그 값을 쓴다
-const PLAN={start:'2026-12-08',startDone:3,goal:'2027-02-26',total:16};
+const PLAN=PROG.PLAN; // 진도 규칙·계획은 prog.js 공통
 function pace(done,pl){pl=Object.assign({},PLAN,pl||{});const t=Date.parse(ymd(new Date())),s=Date.parse(pl.start),g=Date.parse(pl.goal);const exp=pl.startDone+(pl.total-pl.startDone)*Math.min(1,Math.max(0,(t-s)/(g-s)));const gap=Math.floor(exp)-done;return gap>0?`<span class="bad">지연 ${gap}단원</span>`:'<span class="good">순조</span>'}
 function progOf(p){if(p==null)return null;if(typeof p==='number')return{pct:Math.round(p)};return{done:p.done,total:p.total||16,pct:p.pct!=null?p.pct:p.total?Math.round(p.done/p.total*100):null}}
 const photoTxt=v=>v===true?'<span class="good">✔</span>':v===false?'<span class="bad">아직</span>':'–';
@@ -210,7 +211,7 @@ function homeHtml(j){
   <div class="panel"><h2>진도</h2>
     <div class="stats"><div class="stat"><b>${p&&p.done!=null?`${p.done}<span class="muted small">/${p.total}</span>`:'–'}</b><span>단원</span></div><div class="stat"><b>${p&&p.pct!=null?p.pct+'%':'–'}</b><span>진행</span></div><div class="stat"><b>${esc(j.streak||0)}</b><span>연속 일수</span></div></div>
     ${p&&p.pct!=null?`<div class="bar"><i style="width:${p.pct}%"></i></div>`:''}
-    <div class="kv"><span>지금 단원</span><span>${u?`${esc(u.no)}. ${esc(u.title)}`:'–'}</span><span>상태</span><span>${u&&u.state?esc(u.state):'–'}</span><span>목표일(2/26) 대비</span><span>${p&&p.done!=null?pace(p.done,j.plan):'–'}</span></div></div>
+    <div class="kv"><span>지금 단원</span><span>${u?`${esc(u.no)}. ${esc(u.title)}`:'–'}</span><span>상태</span><span>${u&&u.state?esc(u.state):'–'}</span><span>목표일(2/26) 대비</span><span>${p&&p.done!=null?pace(p.done,j.plan):'–'}</span></div>${(j.firms||[]).length?`<div class="firmbox"><b>🔧 다지는 중</b> · ${j.firms.map(f=>esc(PROG.firmLine(f))+(f.firm.n?` <span class="muted">(헷갈린 ${f.firm.n}문제)</span>`:'')).join(' / ')}<div class="muted small">진행률은 그대로예요. 혼내지 말고 "다시 다지는 중"이라고 말해 주세요.</div></div>`:''}</div>
   </div>
   <div class="panel"><h2>이번 주</h2><div class="week">${days.map(d=>`<div class="${d.y?'y':''}">${d.lab}<br>${d.y?'✔':'·'}</div>`).join('')}</div></div>
   ${j.hint?`<div class="panel"><h2>보호자 할 일</h2><p>${esc(j.hint)}</p></div>`:''}
@@ -226,7 +227,7 @@ function unitsHtml(j){
   // 640px 이하: 2열(단원 + 아래 작은 회색 상태 / 진행 %·막대), 넓으면 상태 열을 따로. 100%는 "완료", 지금 단원은 굵게
   const cur=j.unit&&j.unit.no;
   return `<div class="panel"><h2>단원 진도</h2><div class="tablewrap"><table class="ut"><thead><tr><th>단원</th><th>진행</th><th class="wide">상태</th></tr></thead><tbody>${j.units.map(u=>{const pct=Number(u.pct)||0,me=String(u.no)===String(cur);
-    return `<tr${me?' class="me"':''}><td class="tw">${me?'<b>':''}${esc(u.no)}. ${esc(u.title)}${me?'</b>':''}${u.state?`<div class="narrow muted small">${esc(u.state)}</div>`:''}</td><td><div class="pv"><span class="num">${pct>=100?'완료':pct+'%'}</span><div class="bar"><i style="width:${Math.min(100,pct)}%"></i></div></div></td><td class="wide">${esc(u.state||'')}</td></tr>`}).join('')}</tbody></table></div></div>`;
+    return `<tr${me?' class="me"':''}><td class="tw">${me?'<b>':''}${esc(u.no)}. ${esc(u.title)}${me?'</b>':''}${u.state?`<div class="narrow muted small">${esc(u.state)}${u.firm&&u.firm.types&&u.firm.types.length?' · '+esc(u.firm.types.join(', ')):''}</div>`:''}</td><td><div class="pv"><span class="num">${u.firm?pct+'%':pct>=100?'완료':pct+'%'}</span><div class="bar${u.firm?' firm':''}"><i style="width:${Math.min(100,pct)}%"></i></div></div></td><td class="wide">${esc(u.state||'')}${u.firm&&u.firm.types&&u.firm.types.length?`<div class="muted small">${esc(u.firm.types.join(', '))}</div>`:''}</td></tr>`}).join('')}</tbody></table></div></div>`;
 }
 function reqHtml(list){
   return list.length?`<div class="tablewrap"><table><thead><tr><th>받은 날</th><th>작성자</th><th>내용</th><th>상태</th><th>반영</th></tr></thead><tbody>${list.slice(0,10).map(r=>`<tr><td class="num">${esc(r.date)}</td><td>${esc(r.who)}</td><td class="tw">${esc(r.text)}</td><td>${esc(r.status||'접수')}</td><td class="num">${esc(r.ver||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">아직 처리 중인 요청이 없어요.</p>';
@@ -259,61 +260,9 @@ $('#rSend').onclick=async()=>{
 let LIVE=false,LIVE_AT='',ENC_MEMO=null;
 const hm=d=>`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
 // 시트 표시값 날짜(2026-12-08, 2026. 12. 8, 2026/12/8 …) → yyyy-mm-dd
-function dKey(s){const m=String(s||'').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);return m?`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`:''}
-const numOr=v=>{const s=String(v==null?'':v).trim();if(s==='')return null;const n=Number(s.replace(/[^\d.\-]/g,''));return isNaN(n)?s:n};
-const pctOf=v=>{const m=String(v==null?'':v).match(/(\d+(?:\.\d+)?)/);return m?Math.round(Number(m[1])):null};
-const SKIP=['연결 시험','연습지','개선요청','풀이 사진','계획','약속체크','🤔','진도','상태','오류'];
-// '진도' 메모 "u1:다시0 u2:진단100 …" → [{no,st,pct}]
-const PROG_LABEL={'완료':'완료','진단':'진단 통과','복습':'3일 뒤 복습','연습':'연습 중','다시':'다시 하기','시작':'시작 전','잠김':'대기'};
-const UNIT_TITLES=["분수의 뜻과 크기 비교","약분과 기약분수","통분","분모가 다른 덧셈·뺄셈","대분수와 가분수","소수와 분수","약수와 배수","분수의 곱셈","분수의 나눗셈","소수의 곱셈·나눗셈","각도와 삼각형·사각형","넓이 (직사각형·삼각형·원)","부피와 겉넓이","비와 비율","비례식과 비례배분","그래프 (띠·원그래프)"];
-function parseProg(note){const xs=[];String(note||'').split(/\s+/).forEach(t=>{const m=t.match(/^u(\d+):([^\d]+)(\d+)$/);if(m)xs.push({no:+m[1],st:m[2],pct:Math.min(100,+m[3])})});return xs.length?xs.sort((a,b)=>a.no-b.no):null}
-function buildSummary(j){
-  const rows=(Array.isArray(j.rec)?j.rec.slice(1):[]).filter(r=>Array.isArray(r)&&r.length>=4);
-  // 받은 시각이 같은 중복 줄은 하나로
-  const seen=new Set(),rec=[];rows.forEach(r=>{const k=String(r[0]);if(k&&seen.has(k))return;seen.add(k);rec.push(r)});
-  const kind=r=>String(r[3]||'').trim(),date=r=>dKey(r[1])||dKey(r[0]);
-  const photos=rec.filter(r=>kind(r)==='풀이 사진'),study=rec.filter(r=>kind(r)&&!SKIP.includes(kind(r)));
-  const today=ymd(new Date()),wk=new Date();wk.setDate(wk.getDate()-6);const from=ymd(wk);
-  const recent=study.filter(r=>date(r)>=from).map(r=>{const k=kind(r),d=date(r);
-    return{date:d,kind:k,score:numOr(r[9]),total:numOr(r[8]),hints:numOr(r[10]),
-      photo:k==='오늘의 문제'?photos.some(p=>date(p)===d):null,t:String(r[0])}}).reverse();
-  // 연속 일수: 오늘(없으면 어제)부터 거꾸로 공부한 날
-  const days=new Set(study.map(date));let streak=0;const c=new Date();if(!days.has(ymd(c)))c.setDate(c.getDate()-1);
-  while(days.has(ymd(c))){streak++;c.setDate(c.getDate()-1)}
-  // 「한눈에」 16단원
-  const g=Array.isArray(j.glance)?j.glance:[],cell=(r,cI)=>String((g[r-1]||[])[cI]==null?'':(g[r-1]||[])[cI]).trim();
-  const units=[];for(let r=13;r<=28;r++){const a=cell(r,0);if(!a)continue;const m=a.match(/^(\d+)\s*[.)]?\s*(.*)$/);units.push({no:m?Number(m[1]):r-12,title:m&&m[2]?m[2]:a,pct:pctOf(cell(r,6))||0})}
-  const e5=cell(5,4),em=e5.match(/^(\d+)\s*[.)]?\s*(.*)$/);
-  let cu=units.find(u=>em&&u.no===Number(em[1]))||units.find(u=>e5&&(u.title===e5||e5.includes(u.title)||u.title.includes(e5)));
-  units.forEach(u=>u.state=u.pct>=100?'완료':u===cu?'연습 중':u.pct>0?'연습 중':'대기');
-  let unit=cu?{no:cu.no,title:cu.title,state:cu.pct>=100?'완료':'연습 중'}:e5?{no:em?em[1]:'',title:em?em[2]:e5,state:'연습 중'}:null;
-  let pct=null;(g[8]||[]).some(v=>{if(/%/.test(String(v))){pct=pctOf(v);return true}return false});
-  if(pct==null&&units.length)pct=Math.round(units.reduce((s,u)=>s+Math.min(100,u.pct),0)/units.length);
-  let progress={done:units.filter(u=>u.pct>=100).length,total:16,pct},pu=null;
-  // 아이 앱이 보낸 가장 최근 '진도' 줄이 있으면 그걸로(시트 「한눈에」는 진단으로 건너뛴 단원을 0%로 셈)
-  const pr=[...rec].reverse().find(r=>kind(r)==='진도'),pm=pr?parseProg(pr[13]):null;
-  if(pm){
-    const ttl=n=>(units.find(u=>u.no===n)||{}).title||UNIT_TITLES[n-1]||`${n}단원`;
-    pu=pm.map(x=>({no:x.no,title:ttl(x.no),pct:x.pct,state:PROG_LABEL[x.st]||x.st,st:x.st}));
-    const done=pm.filter(x=>x.st==='완료'||x.st==='진단').length;
-    progress={done,total:pm.length,pct:Math.round(pm.reduce((a,x)=>a+x.pct,0)/pm.length)};
-    const cur=pu.find(x=>x.st==='연습')||pu.find(x=>x.st==='다시')||pu.find(x=>x.st==='시작')||pu.find(x=>x.st==='복습');
-    unit=cur?{no:cur.no,title:cur.title,state:cur.state+(pu.some(x=>x.st==='다시'&&x!==cur)?` · 다시 하기: ${pu.filter(x=>x.st==='다시'&&x!==cur).map(x=>x.no+'단원').join(', ')}`:'')}:unit;
-  }
-  // 힌트 많이 쓴 단원
-  const hs={};study.forEach(r=>{const u=String(r[4]||'').trim(),h=Number(r[10]);if(u&&u!=='-'&&u!=='전체'&&h>0)hs[u]=(hs[u]||0)+h});
-  const weakTypes=Object.entries(hs).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([unit,hints])=>({unit,hints}));
-  // 개선요청 탭: [헤더] + 최근 10줄 → 머리글 이름으로 열을 찾는다
-  const rq=Array.isArray(j.req)?j.req:[],hd=(rq[0]||[]).map(String),col=(re,d)=>{const i=hd.findIndex(h=>re.test(h));return i>=0?i:d};
-  const ci={d:col(/시각|날/,0),w:col(/작성|별명|보낸/,1),t:col(/내용|메모|요청/,2),s:col(/상태/,3),v:col(/반영|버전/,5)};
-  const md=s=>{const k=dKey(s);return k?`${+k.slice(5,7)}/${+k.slice(8)}`:String(s||'')};
-  const requests=rq.slice(1).filter(r=>Array.isArray(r)&&String(r[ci.t]||'').trim()).map(r=>({date:md(r[ci.d]),who:String(r[ci.w]||''),text:String(r[ci.t]||''),status:String(r[ci.s]||'')||'접수',ver:String(r[ci.v]||'')})).reverse();
-  const tod=recent.filter(r=>r.date===today),daily=tod.find(r=>r.kind==='오늘의 문제');
-  const hint=!tod.length?'오늘은 아직 공부 기록이 없어요.':daily&&!daily.photo?'오늘 공부했어요. 풀이 사진이 아직이에요 — 저녁에 한 번만 챙겨 주세요.':daily?'오늘 공부와 풀이 사진 모두 끝났어요.':'오늘 공부했어요. 오늘의 문제는 아직이에요.';
-  const nr=study[study.length-1];
-  const today2=todayOf(study,rec,kind,date);
-  return{live:true,today2,updated:'',nick:nr?String(nr[2]||''):'',progress,unit,streak,recent,weakTypes,requests,hint,units:pu||units,plan:PLAN};
-}
+// 시트 줄 다루기·요약 만들기는 prog.js(아이 앱·아침 요약 스크립트와 같은 규칙)
+const {dKey,numOr,pctOf,SKIP,PROG_LABEL,UNIT_TITLES,parseProg}=PROG;
+const buildSummary=j=>PROG.buildSummary(j,new Date());
 async function liveFetch(code){
   const ac=new AbortController(),to=setTimeout(()=>ac.abort(),12000);
   try{const r=await fetch(SHEET_URL+'?code='+encodeURIComponent(normCode(code)),{cache:'no-store',signal:ac.signal});
@@ -373,18 +322,7 @@ setInterval(tick,30000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')tick()});
 
 /* ---- 오늘 약속·계획(실시간일 때만): 아이 앱이 보낸 '계획'·'약속체크' 줄과 오늘의 문제·풀이 사진 받은 시각 ---- */
-const tmn=s=>{const[h,m]=String(s||'0:0').split(':').map(Number);return h*60+(m||0)};
-const mtn=n=>`${String(Math.floor(n/60)).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`;
-// 받은 시각 표시값에서 시:분(오전/오후 포함)
-function hmOf(s){const m=String(s||'').match(/(오전|오후|AM|PM)?\s*(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?/i);if(!m)return null;let h=+m[2];const ap=(m[1]||m[4]||'').toUpperCase();if((ap==='오후'||ap==='PM')&&h<12)h+=12;if((ap==='오전'||ap==='AM')&&h===12)h=0;return mtn(h*60+(+m[3]))}
-const PTG={'🟩':'pf','🟦':'ps','🟨':'pg'};
-function parsePlan(note){
-  const pl={from:'15:00',to:'22:00',due:'21:00',blocks:[],cut:0};
-  String(note||'').split(' | ').forEach(x=>{let m;
-    if((m=x.match(/^하교 (\d\d:\d\d)$/)))pl.from=m[1];else if((m=x.match(/^잘 때 (\d\d:\d\d)$/)))pl.to=m[1];else if((m=x.match(/^⬜마감 (\d\d:\d\d)$/)))pl.due=m[1];
-    else if((m=x.match(/^닌텐도 (\d+)분 줄임$/)))pl.cut=+m[1];else if((m=x.match(/^(🟩|🟦|🟨)(.*) (\d\d:\d\d)~(\d\d:\d\d)$/)))pl.blocks.push({c:PTG[m[1]],e:m[1],n:m[2],a:m[3],b:m[4]})});
-  return pl.blocks.length?pl:null;
-}
+const {tmn,mtn,hmOf,PTG,parsePlan}=PROG;
 function gRng(pl){const ts=[tmn(pl.from),tmn(pl.to),tmn(pl.due),...pl.blocks.flatMap(b=>[tmn(b.a),tmn(b.b)])];const A=Math.floor(Math.min(...ts)/30)*30,B=Math.max(A+60,Math.ceil(Math.max(...ts)/30)*30);return[A,B]}
 function gBar(pl,segs,marks,label){
   const[A,B]=gRng(pl),W=B-A,pc=x=>(Math.min(B,Math.max(A,x))-A)/W*100;
@@ -393,15 +331,6 @@ function gBar(pl,segs,marks,label){
 function gAxis(pl){const[A,B]=gRng(pl),W=B-A,st=W>360?120:60,o=[];for(let t=Math.ceil(A/60)*60;t<=B;t+=st)o.push(`<span style="left:${((t-A)/W*100).toFixed(2)}%${t-A<W*.04?';transform:none':''}">${t/60%24}시</span>`);return `<div class="pax">${o.join('')}</div>`}
 // "🏫 하교 17:00 / 🟩 자유 16:30~18:00 / … / ⬜ 마감 20:30 / 🛏️ 잘 때 22:30" (줄어든 닌텐도는 표시)
 const planText=(pl,when)=>[`🏫 하교 ${pl.from}`,...pl.blocks.map(b=>`${b.e} ${esc(b.n)} ${b.a}~${b.b}${b.c==='pg'&&pl.cut?` (${when||'어제'} 약속으로 ${pl.cut}분 줄임)`:''}`),`⬜ 마감 ${pl.due}`,`🛏️ 잘 때 ${pl.to}`].map(x=>`<span class="nw">${x}</span>`).join(' / ');
-function todayOf(study,all,kind,date){
-  const today=ymd(new Date()),tod=all.filter(r=>date(r)===today),last=(k,f)=>{const a=tod.filter(r=>kind(r)===k&&(!f||f(r)));return a[a.length-1]};
-  const tmw=(()=>{const d=new Date();d.setDate(d.getDate()+1);return ymd(d)})(),planOf=d=>{const r=[...all].reverse().find(r=>kind(r)==='계획'&&dKey(r[5])===d);return r?parsePlan(r[13]):null};
-  const ck=last('약속체크');
-  const hasSheet=!!last('연습지'),daily=last('오늘의 문제'),photo=last('풀이 사진');
-  const key=hasSheet||daily?!!(daily&&photo):study.some(r=>date(r)===today);
-  const segs=study.filter(r=>date(r)===today).map(r=>{const e=hmOf(r[0]);if(!e)return null;const mins=Math.max(5,Math.round(Number(r[11])||10));return{c:'ps',a:mtn(Math.max(0,tmn(e)-mins)),b:e}}).filter(Boolean);
-  return{chk:ck?{kept:Number(ck[6])||0,total:Number(ck[8])||0,note:String(ck[13]||'')}:null,plan:planOf(today),plan2:planOf(tmw),key,segs,fin:photo?hmOf(photo[0]):null,hmm:!!last('🤔')};
-}
 function todayPanel(t){
   if(!t)return'';
   const today=ymd(new Date()),hmm=t.hmm||LS('g3-hmm')===today,pl=t.plan;
