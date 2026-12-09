@@ -465,24 +465,28 @@ function todayPanel(t){
   return `<div class="panel"><h2>오늘 약속·계획</h2>
   <div class="row" style="justify-content:space-between"><span>오늘 아이 체크: ${t.chk?`<b>지켰어요 ${t.chk.kept}/${t.chk.total}</b>`:'<span class="muted">아직 (보통 밤 마무리 때 해요)</span>'}</span>
   ${t.chk?(hmm?'<span class="muted small">🤔 주말에 아빠랑 이야기해요</span>':'<button type="button" id="hmmBtn" title="아이 체크와 다르게 봤을 때만">🤔 다르게 봤어요</button>'):''}</div>
-  ${t.chk&&t.chk.note?`<p class="muted small" style="margin:0">${esc(t.chk.note)}</p>`:''}
+  ${t.chk&&t.chk.note?`<p class="muted small" style="margin:0">${t.chk.note.split(' · ').map((x,i)=>`${i+1}. ${esc(x)}`).join('<br>')}</p>`:''}
   ${pl?`<div>${gBar(pl,pl.blocks,[{t:pl.due,c:'due'}],'계획')}${gBar(pl,t.segs,[{t:pl.due,c:'due'},...(t.fin?[{t:t.fin,c:'fin'}]:[])],'실제')}${gAxis(pl)}
   <div class="pleg">${pl.blocks.map(b=>`<span>${b.e} ${esc(b.n)} ${b.a}~${b.b}</span>`).join('')}<span>⬜ 마감 ${pl.due}</span></div>
   <p class="muted" style="margin:4px 0 0;font-weight:600">${late}${pl.cut?` · 닌텐도 ${pl.cut}분 줄임(어제 약속)`:''}</p></div>`:'<p class="muted small" style="margin:0">오늘 계획은 아직 없어요. 전날 밤 마무리 때 아이가 세워요.</p>'}
   <div class="kv"><span>닌텐도 열쇠</span><span>${t.key?'<span class="good">열림 ✅</span>':'🔒 아직 (수학 끝내면 열려요)'}</span></div>
+  <div id="hmmPick" hidden><p class="small" style="margin:0 0 4px">다르게 본 약속 번호를 골라 주세요</p><div class="row">${(t.chk&&t.chk.note?t.chk.note.split(' · '):[]).map((x,i)=>`<label class="small" style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" value="${i+1}" style="min-height:0;width:18px;height:18px;margin:0">${i+1}번</label>`).join('')}<button type="button" id="hmmSend">보내기</button></div></div>
   <p class="muted small" id="hmmMsg" style="margin:0"></p></div>`;
 }
 // 🤔: 아이 체크와 다르게 봤을 때만. 누르지 않으면 아이 체크를 그대로 인정. 시트에 '🤔' 한 줄(기기의 앱 key), 화면엔 "주말에 아빠랑 이야기해요"만
 async function sendHmm(){
   const t=sendTarget(),m=$('#hmmMsg');
   if(!t){m.innerHTML='<span class="bad">이 기기에 앱 비밀 코드가 없어요. 메뉴 「개선 요청」에서 한 번 넣어 주세요.</span>';return}
-  const row={date:ymd(new Date()),nick:'엄마',kind:'🤔',unit:'',label:'',correct:'',half:'',total:'',score:'',hints:'',mins:'',words:'',note:'아이 약속 체크와 다르게 봄'};
-  $('#hmmBtn').disabled=true;
+  const nums=$$('#hmmPick input:checked').map(x=>x.value);
+  if(!nums.length){m.innerHTML='<span class="bad">번호를 하나 이상 골라 주세요.</span>';return}
+  // 시트에는 날짜와 엇갈린 약속 줄 번호만(아이 이름·자유 문장 없음)
+  const row={date:ymd(new Date()),nick:'엄마',kind:'🤔',unit:'',label:'',correct:'',half:'',total:'',score:'',hints:'',mins:'',words:'',note:nums.join(',')};
+  $('#hmmSend').disabled=true;
   try{await fetch(t.url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:t.key||'',rows:[row]})});
-    LS('g3-hmm',row.date);$('#hmmBtn').outerHTML='<span class="muted small">🤔 주말에 아빠랑 이야기해요</span>';
-  }catch(e){$('#hmmBtn').disabled=false;m.innerHTML='<span class="bad">보내지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.</span>'}
+    LS('g3-hmm',row.date);$('#hmmPick').hidden=true;m.innerHTML='';$('#hmmBtn').outerHTML='<span class="muted small">🤔 주말에 아빠랑 이야기해요</span>';
+  }catch(e){$('#hmmSend').disabled=false;m.innerHTML='<span class="bad">보내지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.</span>'}
 }
-document.addEventListener('click',e=>{if(e.target.closest('#hmmBtn'))sendHmm()});
+document.addEventListener('click',e=>{if(e.target.closest('#hmmBtn')){const k=$('#hmmPick');if(k)k.hidden=!k.hidden}if(e.target.closest('#hmmSend'))sendHmm()});
 
 /* ---- 설정 ---- */
 function renderSettings(){
