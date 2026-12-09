@@ -100,10 +100,11 @@ b.k{background:var(--sunk);padding:0 6px;border-radius:5px;font-weight:600}
 .pbar i{position:absolute;top:0;bottom:0;border-right:2px solid var(--surface)}
 .pbar .pf{background:#cfead8}.pbar .ps{background:#cfe0fb}.pbar .pg{background:#f8e7a2}
 .pbar b{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px}.pbar b.due{background:var(--muted)}.pbar b.fin{background:var(--ink);width:4px}
-.pax{position:relative;height:18px;font-size:12px;color:var(--muted)}.pax span{position:absolute;transform:translateX(-50%);white-space:nowrap}.pax span:first-child{transform:none}
+.pax{position:relative;height:18px;font-size:12px;color:var(--muted)}.pax span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .pleg{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:var(--muted);margin:4px 0 0}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pbar .pf{background:#245236}:root:not([data-theme="light"]) .pbar .ps{background:#23406e}:root:not([data-theme="light"]) .pbar .pg{background:#6b5a1c}}
 :root[data-theme="dark"] .pbar .pf{background:#245236}:root[data-theme="dark"] .pbar .ps{background:#23406e}:root[data-theme="dark"] .pbar .pg{background:#6b5a1c}
+.ph{font-size:13px;font-weight:700;margin:4px 0 0}.ptx{font-size:13px;margin:6px 0 0;line-height:1.7}.nw{white-space:nowrap}
 </style></head><body>
 <header class="top"><div class="wrap">
   <div class="brand"><button type="button" class="menubtn" id="menuBtn" aria-label="메뉴 열기" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h1><span class="logo"><span class="wm"><i>3D</i>ho</span><b class="kr">보호자</b></span></h1><span class="where" id="where"></span></div>
@@ -470,18 +471,22 @@ function parsePlan(note){
     else if((m=x.match(/^닌텐도 (\d+)분 줄임$/)))pl.cut=+m[1];else if((m=x.match(/^(🟩|🟦|🟨)(.*) (\d\d:\d\d)~(\d\d:\d\d)$/)))pl.blocks.push({c:PTG[m[1]],e:m[1],n:m[2],a:m[3],b:m[4]})});
   return pl.blocks.length?pl:null;
 }
+function gRng(pl){const ts=[tmn(pl.from),tmn(pl.to),tmn(pl.due),...pl.blocks.flatMap(b=>[tmn(b.a),tmn(b.b)])];const A=Math.floor(Math.min(...ts)/30)*30,B=Math.max(A+60,Math.ceil(Math.max(...ts)/30)*30);return[A,B]}
 function gBar(pl,segs,marks,label){
-  const A=tmn(pl.from),B=Math.max(A+60,tmn(pl.to)),W=B-A,pc=x=>(Math.min(B,Math.max(A,x))-A)/W*100;
+  const[A,B]=gRng(pl),W=B-A,pc=x=>(Math.min(B,Math.max(A,x))-A)/W*100;
   return `<div class="plab">${label}</div><div class="pbar">${segs.filter(b=>tmn(b.b)>tmn(b.a)).map(b=>`<i class="${b.c}" style="left:${pc(tmn(b.a)).toFixed(2)}%;width:${(pc(tmn(b.b))-pc(tmn(b.a))).toFixed(2)}%"></i>`).join('')}${marks.map(m=>`<b class="${m.c}" style="left:${pc(tmn(m.t)).toFixed(2)}%"></b>`).join('')}</div>`;
 }
-function gAxis(pl){const A=tmn(pl.from),B=Math.max(A+60,tmn(pl.to)),W=B-A,st=W>360?120:60,o=[];for(let t=Math.ceil(A/60)*60;t<=B;t+=st)o.push(`<span style="left:${((t-A)/W*100).toFixed(2)}%">${t/60%24}시</span>`);return `<div class="pax">${o.join('')}</div>`}
+function gAxis(pl){const[A,B]=gRng(pl),W=B-A,st=W>360?120:60,o=[];for(let t=Math.ceil(A/60)*60;t<=B;t+=st)o.push(`<span style="left:${((t-A)/W*100).toFixed(2)}%${t-A<W*.04?';transform:none':''}">${t/60%24}시</span>`);return `<div class="pax">${o.join('')}</div>`}
+// "🏫 하교 17:00 / 🟩 자유 16:30~18:00 / … / ⬜ 마감 20:30 / 🛏️ 잘 때 22:30" (줄어든 닌텐도는 표시)
+const planText=(pl,when)=>[`🏫 하교 ${pl.from}`,...pl.blocks.map(b=>`${b.e} ${esc(b.n)} ${b.a}~${b.b}${b.c==='pg'&&pl.cut?` (${when||'어제'} 약속으로 ${pl.cut}분 줄임)`:''}`),`⬜ 마감 ${pl.due}`,`🛏️ 잘 때 ${pl.to}`].map(x=>`<span class="nw">${x}</span>`).join(' / ');
 function todayOf(study,all,kind,date){
   const today=ymd(new Date()),tod=all.filter(r=>date(r)===today),last=(k,f)=>{const a=tod.filter(r=>kind(r)===k&&(!f||f(r)));return a[a.length-1]};
-  const ck=last('약속체크'),pr=[...all].reverse().find(r=>kind(r)==='계획'&&dKey(r[5])===today);
+  const tmw=(()=>{const d=new Date();d.setDate(d.getDate()+1);return ymd(d)})(),planOf=d=>{const r=[...all].reverse().find(r=>kind(r)==='계획'&&dKey(r[5])===d);return r?parsePlan(r[13]):null};
+  const ck=last('약속체크');
   const hasSheet=!!last('연습지'),daily=last('오늘의 문제'),photo=last('풀이 사진');
   const key=hasSheet||daily?!!(daily&&photo):study.some(r=>date(r)===today);
   const segs=study.filter(r=>date(r)===today).map(r=>{const e=hmOf(r[0]);if(!e)return null;const mins=Math.max(5,Math.round(Number(r[11])||10));return{c:'ps',a:mtn(Math.max(0,tmn(e)-mins)),b:e}}).filter(Boolean);
-  return{chk:ck?{kept:Number(ck[6])||0,total:Number(ck[8])||0,note:String(ck[13]||'')}:null,plan:pr?parsePlan(pr[13]):null,key,segs,fin:photo?hmOf(photo[0]):null,hmm:!!last('🤔')};
+  return{chk:ck?{kept:Number(ck[6])||0,total:Number(ck[8])||0,note:String(ck[13]||'')}:null,plan:planOf(today),plan2:planOf(tmw),key,segs,fin:photo?hmOf(photo[0]):null,hmm:!!last('🤔')};
 }
 function todayPanel(t){
   if(!t)return'';
@@ -491,9 +496,9 @@ function todayPanel(t){
   <div class="row" style="justify-content:space-between"><span>오늘 아이 체크: ${t.chk?`<b>지켰어요 ${t.chk.kept}/${t.chk.total}</b>`:'<span class="muted">아직 (보통 밤 마무리 때 해요)</span>'}</span>
   ${t.chk?(hmm?'<span class="muted small">🤔 주말에 아빠랑 이야기해요</span>':'<button type="button" id="hmmBtn" title="아이 체크와 다르게 봤을 때만">🤔 다르게 봤어요</button>'):''}</div>
   ${t.chk&&t.chk.note?`<p class="muted small" style="margin:0">${t.chk.note.split(' · ').map((x,i)=>`${i+1}. ${esc(x)}`).join('<br>')}</p>`:''}
-  ${pl?`<div>${gBar(pl,pl.blocks,[{t:pl.due,c:'due'}],'계획')}${gBar(pl,t.segs,[{t:pl.due,c:'due'},...(t.fin?[{t:t.fin,c:'fin'}]:[])],'실제')}${gAxis(pl)}
-  <div class="pleg">${pl.blocks.map(b=>`<span>${b.e} ${esc(b.n)} ${b.a}~${b.b}</span>`).join('')}<span>⬜ 마감 ${pl.due}</span></div>
-  <p class="muted" style="margin:4px 0 0;font-weight:600">${late}${pl.cut?` · 닌텐도 ${pl.cut}분 줄임(어제 약속)`:''}</p></div>`:'<p class="muted small" style="margin:0">오늘 계획은 아직 없어요. 전날 밤 마무리 때 아이가 세워요.</p>'}
+  <div><h3 class="ph">오늘 계획</h3>${pl?`${gBar(pl,pl.blocks,[{t:pl.due,c:'due'}],'계획')}${gBar(pl,t.segs,[{t:pl.due,c:'due'},...(t.fin?[{t:t.fin,c:'fin'}]:[])],'실제')}${gAxis(pl)}
+  <p class="ptx">${planText(pl)}</p><p class="muted" style="margin:4px 0 0;font-weight:600">${late}</p>`:'<p class="muted small" style="margin:0">오늘 계획은 없어요. 전날 밤 마무리 때 아이가 세워요.</p>'}</div>
+  <div><h3 class="ph">내일 계획 · 오늘 밤 아이가 세움</h3>${t.plan2?`${gBar(t.plan2,t.plan2.blocks,[{t:t.plan2.due,c:'due'}],'계획')}${gAxis(t.plan2)}<p class="ptx">${planText(t.plan2,'오늘')}</p>`:'<p class="muted small" style="margin:0">아직이에요. 오늘 밤 마무리 때 세워요.</p>'}</div>
   <div class="kv"><span>닌텐도 열쇠</span><span>${t.key?'<span class="good">열림 ✅</span>':'🔒 아직 (수학 끝내면 열려요)'}</span></div>
   <div id="hmmPick" hidden><p class="small" style="margin:0 0 4px">다르게 본 약속 번호를 골라 주세요</p><div class="row">${(t.chk&&t.chk.note?t.chk.note.split(' · '):[]).map((x,i)=>`<label class="small" style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" value="${i+1}" style="min-height:0;width:18px;height:18px;margin:0">${i+1}번</label>`).join('')}<button type="button" id="hmmSend">보내기</button></div></div>
   <p class="muted small" id="hmmMsg" style="margin:0"></p></div>`;

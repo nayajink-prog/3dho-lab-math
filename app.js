@@ -812,11 +812,12 @@ function basePlan(p, d) {
 const planNote = pl => [`하교 ${pl.from}`, ...pl.blocks.filter(b => tm(b.b) > tm(b.a)).map(b => `${PT[b.k].e}${String(b.n || PT[b.k].n).replace(/[|~]/g, '')} ${b.a}~${b.b}`), `⬜마감 ${pl.due}`, `잘 때 ${pl.to}`, ...(pl.cut ? [`닌텐도 ${pl.cut}분 줄임`] : [])].join(' | ');
 // 시간 막대: 하교~잘 때. marks: [{t,cls,label}]
 function planBar(pl, opt = {}) {
-  const A = tm(pl.from), B = Math.max(A + 60, tm(pl.to)), W = B - A, pc = x => (Math.min(B, Math.max(A, x)) - A) / W * 100;
+  const ts = [tm(pl.from), tm(pl.to), tm(pl.due), ...pl.blocks.filter(b => tm(b.b) > tm(b.a)).flatMap(b => [tm(b.a), tm(b.b)])]; // 칸이 하교 전·잘 때 뒤로 나가도 막대에 보이게
+  const A = Math.floor(Math.min(...ts) / 30) * 30, B = Math.max(A + 60, Math.ceil(Math.max(...ts) / 30) * 30), W = B - A, pc = x => (Math.min(B, Math.max(A, x)) - A) / W * 100;
   const segs = (opt.segs || pl.blocks).filter(b => tm(b.b) > tm(b.a)).map(b => { const l = pc(tm(b.a)), w = pc(tm(b.b)) - l; return `<i class="pb ${PT[b.k].c}" style="left:${l.toFixed(2)}%;width:${w.toFixed(2)}%">${w > 9 ? PT[b.k].e : ''}</i>`; }).join('');
   const marks = (opt.marks || [{ t: pl.due, cls: 'due' }]).map(m => `<b class="${m.cls}" style="left:${pc(tm(m.t)).toFixed(2)}%"></b>`).join('');
   const step = W > 420 ? 120 : 60, ticks = [];
-  for (let t = Math.ceil(A / 60) * 60; t <= B; t += step) ticks.push(`<span style="left:${pc(t).toFixed(2)}%">${t / 60 % 24}시</span>`);
+  for (let t = Math.ceil(A / 60) * 60; t <= B; t += step) ticks.push(`<span style="left:${pc(t).toFixed(2)}%${pc(t) < 4 ? ';transform:none' : ''}">${t / 60 % 24}시</span>`);
   return `${opt.label ? `<div class="plab">${opt.label}</div>` : ''}<div class="pbar">${segs}${marks}</div>${opt.axis === false ? '' : `<div class="pax">${ticks.join('')}</div>`}`;
 }
 const planLegend = pl => `<div class="pleg">${pl.blocks.filter(b => tm(b.b) > tm(b.a)).map(b => `<span>${PT[b.k].e} ${hx(b.n || PT[b.k].n)} ${b.a}~${b.b}</span>`).join('')}<span>⬜ 답 입력 마감 ${pl.due}</span></div>`;
@@ -851,9 +852,18 @@ function vWrap() {
   return vFeed(p);
 }
 const timeOpts = (v, lo = 12 * 60, hi = 23 * 60 + 30) => { let o = ''; for (let t = lo; t <= hi; t += 30) o += `<option ${mt(t) === v ? 'selected' : ''}>${mt(t)}</option>`; return o; };
+// 계획 화면 회색 안내(막지 않음): 아이가 스스로 알아채게만
+function planNotes(pl) {
+  const bs = pl.blocks.filter(b => tm(b.b) > tm(b.a)), n = [], g = bs.find(b => b.k === 'game');
+  if (bs.some(b => tm(b.a) < tm(pl.from))) n.push('하교 전 시간이 들어 있어요');
+  if (bs.some(b => tm(b.b) > tm(pl.to))) n.push('잘 때 뒤 시간이 들어 있어요');
+  if (bs.some((b, i) => bs.some((c, j) => j > i && tm(b.a) < tm(c.b) && tm(c.a) < tm(b.b)))) n.push('칸끼리 시간이 겹쳐요');
+  if (g && tm(pl.due) > tm(g.a)) n.push('답 입력 마감이 닌텐도 시작보다 늦어요');
+  return n.length ? `<p class="pnote">${n.join(' · ')}</p>` : '';
+}
 function vPlanEdit(p) {
   const d = addDays(today(), 1), pl = basePlan(p, d);
-  const draw = () => { $('#pPrev').innerHTML = planBar(pl) + planLegend(pl); };
+  const draw = () => { $('#pPrev').innerHTML = planBar(pl) + planLegend(pl) + planNotes(pl); };
   app.innerHTML = head('home') + `<p class="sub">오늘 마무리 1/3</p><h1>📅 내일 계획 (${md(d)})</h1><p class="sub" style="margin:-4px 0 10px">시각만 골라요. 칸 이름은 바꿔도 돼요. 어제 계획이 미리 들어가 있어요.</p>
   <div class="card"><div id="pPrev"></div></div>
   <div class="card ped"><div class="prow"><span>🏫 하교</span><select data-f="from">${timeOpts(pl.from)}</select><span>🛏️ 잘 때</span><select data-f="to">${timeOpts(pl.to)}</select></div>
