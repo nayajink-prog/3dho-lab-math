@@ -350,7 +350,11 @@ const hm=d=>`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).pa
 function dKey(s){const m=String(s||'').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);return m?`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`:''}
 const numOr=v=>{const s=String(v==null?'':v).trim();if(s==='')return null;const n=Number(s.replace(/[^\d.\-]/g,''));return isNaN(n)?s:n};
 const pctOf=v=>{const m=String(v==null?'':v).match(/(\d+(?:\.\d+)?)/);return m?Math.round(Number(m[1])):null};
-const SKIP=['연결 시험','연습지','개선요청','풀이 사진','계획','약속체크','🤔'];
+const SKIP=['연결 시험','연습지','개선요청','풀이 사진','계획','약속체크','🤔','진도'];
+// '진도' 메모 "u1:다시0 u2:진단100 …" → [{no,st,pct}]
+const PROG_LABEL={'완료':'완료','진단':'진단 통과','복습':'3일 뒤 복습','연습':'연습 중','다시':'다시 하기','시작':'시작 전','잠김':'대기'};
+const UNIT_TITLES=["분수의 뜻과 크기 비교","약분과 기약분수","통분","분모가 다른 덧셈·뺄셈","대분수와 가분수","소수와 분수","약수와 배수","분수의 곱셈","분수의 나눗셈","소수의 곱셈·나눗셈","각도와 삼각형·사각형","넓이 (직사각형·삼각형·원)","부피와 겉넓이","비와 비율","비례식과 비례배분","그래프 (띠·원그래프)"];
+function parseProg(note){const xs=[];String(note||'').split(/\s+/).forEach(t=>{const m=t.match(/^u(\d+):([^\d]+)(\d+)$/);if(m)xs.push({no:+m[1],st:m[2],pct:Math.min(100,+m[3])})});return xs.length?xs.sort((a,b)=>a.no-b.no):null}
 function buildSummary(j){
   const rows=(Array.isArray(j.rec)?j.rec.slice(1):[]).filter(r=>Array.isArray(r)&&r.length>=4);
   // 받은 시각이 같은 중복 줄은 하나로
@@ -370,10 +374,20 @@ function buildSummary(j){
   const e5=cell(5,4),em=e5.match(/^(\d+)\s*[.)]?\s*(.*)$/);
   let cu=units.find(u=>em&&u.no===Number(em[1]))||units.find(u=>e5&&(u.title===e5||e5.includes(u.title)||u.title.includes(e5)));
   units.forEach(u=>u.state=u.pct>=100?'완료':u===cu?'연습 중':u.pct>0?'연습 중':'대기');
-  const unit=cu?{no:cu.no,title:cu.title,state:cu.pct>=100?'완료':'연습 중'}:e5?{no:em?em[1]:'',title:em?em[2]:e5,state:'연습 중'}:null;
+  let unit=cu?{no:cu.no,title:cu.title,state:cu.pct>=100?'완료':'연습 중'}:e5?{no:em?em[1]:'',title:em?em[2]:e5,state:'연습 중'}:null;
   let pct=null;(g[8]||[]).some(v=>{if(/%/.test(String(v))){pct=pctOf(v);return true}return false});
   if(pct==null&&units.length)pct=Math.round(units.reduce((s,u)=>s+Math.min(100,u.pct),0)/units.length);
-  const progress={done:units.filter(u=>u.pct>=100).length,total:16,pct};
+  let progress={done:units.filter(u=>u.pct>=100).length,total:16,pct},pu=null;
+  // 아이 앱이 보낸 가장 최근 '진도' 줄이 있으면 그걸로(시트 「한눈에」는 진단으로 건너뛴 단원을 0%로 셈)
+  const pr=[...rec].reverse().find(r=>kind(r)==='진도'),pm=pr?parseProg(pr[13]):null;
+  if(pm){
+    const ttl=n=>(units.find(u=>u.no===n)||{}).title||UNIT_TITLES[n-1]||`${n}단원`;
+    pu=pm.map(x=>({no:x.no,title:ttl(x.no),pct:x.pct,state:PROG_LABEL[x.st]||x.st,st:x.st}));
+    const done=pm.filter(x=>x.st==='완료'||x.st==='진단').length;
+    progress={done,total:pm.length,pct:Math.round(pm.reduce((a,x)=>a+x.pct,0)/pm.length)};
+    const cur=pu.find(x=>x.st==='연습')||pu.find(x=>x.st==='다시')||pu.find(x=>x.st==='시작')||pu.find(x=>x.st==='복습');
+    unit=cur?{no:cur.no,title:cur.title,state:cur.state+(pu.some(x=>x.st==='다시'&&x!==cur)?` · 다시 하기: ${pu.filter(x=>x.st==='다시'&&x!==cur).map(x=>x.no+'단원').join(', ')}`:'')}:unit;
+  }
   // 힌트 많이 쓴 단원
   const hs={};study.forEach(r=>{const u=String(r[4]||'').trim(),h=Number(r[10]);if(u&&u!=='-'&&u!=='전체'&&h>0)hs[u]=(hs[u]||0)+h});
   const weakTypes=Object.entries(hs).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([unit,hints])=>({unit,hints}));
@@ -386,7 +400,7 @@ function buildSummary(j){
   const hint=!tod.length?'오늘은 아직 공부 기록이 없어요.':daily&&!daily.photo?'오늘 공부했어요. 풀이 사진이 아직이에요 — 저녁에 한 번만 챙겨 주세요.':daily?'오늘 공부와 풀이 사진 모두 끝났어요.':'오늘 공부했어요. 오늘의 문제는 아직이에요.';
   const nr=study[study.length-1];
   const today2=todayOf(study,rec,kind,date);
-  return{live:true,today2,updated:'',nick:nr?String(nr[2]||''):'',progress,unit,streak,recent,weakTypes,requests,hint,units,plan:PLAN};
+  return{live:true,today2,updated:'',nick:nr?String(nr[2]||''):'',progress,unit,streak,recent,weakTypes,requests,hint,units:pu||units,plan:PLAN};
 }
 async function liveFetch(code){
   const ac=new AbortController(),to=setTimeout(()=>ac.abort(),12000);

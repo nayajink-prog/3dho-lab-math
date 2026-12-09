@@ -356,6 +356,7 @@ function finishRun() {
   { const t1 = new Date(), t0 = new Date(r.t0); actLog(p, { k: 'study', a: mt(t0.getHours() * 60 + t0.getMinutes()), b: mt(t1.getHours() * 60 + t1.getMinutes()), kind: r.kind }); }
   RUN.summary = row;
   if (r.kind === 'daily' && p.sets.daily) { p.sets.daily.row = row; save(); } // 홈에서 사진을 나중에 보낼 때도 같은 결과 글을 쓰도록
+  syncProg(p); // 진단·단원 확인·복습·빠른 점검·오늘의 문제가 끝나면 진도 줄
   app.innerHTML = head('home') + `${r.kind === 'daily' ? `<div class="card hl" style="text-align:center;border-width:3px"><p style="font-size:1.15rem;font-weight:800;margin:0 0 10px">✅ 답 입력 끝! 마지막 1단계 남았어요</p><button class="primary" id="bPaper" style="width:100%;font-size:1.25rem;padding:18px">📷 풀이 사진 찍고 결과 보내기</button><p class="sub" style="margin:8px 0 0">종이에 푼 연습지를 찍어 결과와 함께 가족 단톡방(아빠)에 보내면 오늘 공부 끝이에요.</p></div>` : ''}<div class="card hl" style="text-align:center">${charSvg(badge || full === total ? 'yay' : 'cheer', 110)}<h1>${title}</h1>${badge ? `<div class="badge">🏅</div><p><b>${U(badge).title}</b></p>` : ''}<p>${msg}</p>
     <div class="stat"><div><b>${full}</b>혼자 맞힘</div><div><b>${half}</b>힌트로 맞힘</div><div><b>${total - full - half}</b>다시 볼 문제</div></div>${extra}</div>
     ${badge ? `<div class="card"><h2>✏️ 내가 선생님</h2><p>${cname()}에게 「${U(badge).title}」을 그림으로 설명해 줄래요?</p><button class="primary" id="bTeach" style="width:100%">그림 그리러 가기</button></div>` : ''}
@@ -534,6 +535,7 @@ function vHome() {
   const p = P();
   if (!p) return vStart();
   if (!p.intro) return go(p.char ? 'dad1' : 'dad1');
+  syncProg(p); // 하루 첫 실행(그리고 진도가 바뀐 뒤)
   flush();
   const u = curUnit(p), rv = dueReviews(p), set = todaySet(p);
   if (set && !set.extra) extraSet(p, set); // 예전에 만든 오늘의 문제에도 추가 연습지를 붙인다
@@ -750,6 +752,36 @@ function vSettings() {
   $('#sSend').onclick = () => { keep(); if (!S.set.url) return toast('주소를 먼저 넣어 주세요'); sendRow({ date: today(), nick: p.nick, kind: '연결 시험', unit: '-', label: '', correct: 0, half: 0, total: 0, score: 0, hints: 0, mins: 0, words: '', note: '시트 연결 확인' }); toast('보냈어요! 아빠 시트에 한 줄이 생겼는지 확인해 주세요'); };
 }
 
+/* ===== 진도 줄(kind '진도') =====
+   시트 「한눈에」는 진단으로 건너뛴 단원을 못 봐서 0%로 센다 → 앱이 아는 단원별 상태를 한 줄로 보낸다(개인정보 없음).
+   메모 예: "u1:다시0 u2:진단100 u3:진단100 u4:연습45 u5:잠김0 …"  (상태 + 진행 %)
+   상태: 완료(배지) · 진단(진단 통과, 빠른 점검 전) · 복습(단원 확인 통과, 3일 뒤 복습 전) · 연습(오늘의 문제 중) · 다시(빠른 점검으로 다시 열림) · 시작(새 단원, 그림 설명 전) · 잠김 */
+function unitState(u) {
+  if (u.st === 'done') return u.viaDiag ? '진단' : '완료';
+  if (u.st === 'review') return '복습';
+  if (u.st === 'learn') return u.reopened ? '다시' : '연습';
+  if (u.st === 'open') return u.reopened ? '다시' : '시작';
+  return '잠김';
+}
+function unitPct(u, st) {
+  if (st === '완료' || st === '진단') return 100;
+  if (st === '복습') return 80;
+  if (st === '연습' || st === '다시') return Math.min(60, Math.round((u.days || 0) / CHECK_DAYS * 60));
+  return 0;
+}
+function progMemo(p) {
+  const xs = G.UNITS.map(x => { const u = p.units[x.id], st = unitState(u); return { id: x.id, st, pct: unitPct(u, st) }; });
+  const done = xs.filter(x => x.st === '완료' || x.st === '진단').length, pct = Math.round(xs.reduce((a, x) => a + x.pct, 0) / xs.length);
+  return { done, pct, memo: xs.map(x => `${x.id}:${x.st}${x.pct}`).join(' ') };
+}
+// 진도가 바뀌었거나 그날 처음이면 한 줄 보낸다(같은 날 같은 내용이면 안 보냄)
+function syncProg(p) {
+  if (!p || !p.diag) return;
+  const m = progMemo(p), d = today();
+  if (p.progLast && p.progLast.d === d && p.progLast.m === m.memo) return;
+  p.progLast = { d, m: m.memo }; save();
+  sendRow({ date: d, nick: p.nick, kind: '진도', unit: '', label: `${m.done}/${G.UNITS.length}`, correct: m.done, half: '', total: G.UNITS.length, score: m.pct, hints: '', mins: '', words: '', note: m.memo });
+}
 /* ===== 약속·계획 (①단계) =====
    목적: 하교 후 계획 없이 게임만 하지 않게, 스스로 공부하는 습관. 엄마 대신 앱이 챙긴다(혼내는 말 금지, 늦음은 회색으로만).
    마무리 순서 고정: 답 입력 → 풀이 사진 → 내일 계획(1분) → 오늘 약속 셀프 체크 → 빵빵이 밥 */
