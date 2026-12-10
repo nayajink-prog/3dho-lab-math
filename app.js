@@ -147,7 +147,7 @@ function itemsFor(p, kind, uid) {
 function uniq(items) {
   const seen = new Set();
   items.forEach(it => {
-    for (let k = 0; k < 30; k++) { const q = G.make(it.u, it.lv, it.seed).q; if (!seen.has(q)) { seen.add(q); break; } it.seed = (Math.imul(it.seed, 31) + 7) >>> 0; }
+    for (let k = 0; k < 30; k++) { const q = G.make(it.u, it.lv, it.seed, it.es).q; if (!seen.has(q)) { seen.add(q); break; } it.seed = (Math.imul(it.seed, 31) + 7) >>> 0; }
   });
   return items;
 }
@@ -172,6 +172,10 @@ function extraSet(p, set) {
   }
   return set.extra;
 }
+// 서술형 단계: 푼 날 0~6 → 1(예시 따라 쓰기), 7~13 → 2(②·④ 채워 줌), 14~ → 3(다섯 칸 모두)
+const essayStage = p => { const n = ((p.essay && p.essay.days) || []).length; return n < 7 ? 1 : n < 14 ? 2 : 3; };
+const ES_STAGE = { 1: '1단계 · 예시 보고 따라 쓰기', 2: '2단계 · ②식·④답은 채워 줘요', 3: '3단계 · 다섯 칸 모두 써요' };
+const ES_CHK = ['① 구하는 것을 썼어요', '② 식을 썼어요', '③ 계산 과정을 썼어요', '④ 답에 단위를 붙였어요', '⑤ 이유를 한 줄 썼어요'];
 function todaySet(p) {
   const d = today();
   if (p.sets.daily && p.sets.daily.date === d) return p.sets.daily;
@@ -188,6 +192,9 @@ function todaySet(p) {
   for (let k = 0; k < mix; k++) { const i = plan.indexOf(k === 0 && plan.includes('easy') ? 'easy' : 'mid'); plan.splice(i >= 0 ? i : 0, 1); }
   plan.forEach((lv, i) => items.push({ u: u.id, lv, seed: H32(`${p.id}|d|${u.id}|${day}|${i}`) }));
   for (let k = 0; k < mix; k++) { const sd = H32(`${p.id}|dp|${d}|${k}`); items.push({ u: past[sd % past.length].id, lv: 'mid', seed: sd, past: true }); }
+  // 서술형 1문제: 이번 단원 보통(없으면 마지막) 문제 하나를 바꿔 맨 뒤로. 단계는 서술형을 푼 날 수로(7일=1주)
+  { let k = items.map((x, i) => x.u === u.id && !x.wi && !x.past && x.lv === 'mid' ? i : -1).filter(i => i >= 0).pop(); if (k == null) k = items.map((x, i) => x.u === u.id && !x.wi && !x.past ? i : -1).filter(i => i >= 0).pop();
+    if (k != null) { const e = items.splice(k, 1)[0]; items.push({ ...e, es: essayStage(p) }); } }
   p.sets.daily = { date: d, kind: 'daily', u: u.id, label: `${u.no}-${String(day).padStart(2, '0')}`, items: uniq(items), done: false };
   extraSet(p, p.sets.daily);
   save();
@@ -206,7 +213,7 @@ function routeRun() {
   if (!RUN) return go('home');
   if (RUN.i >= RUN.items.length) return finishRun();
   const it = RUN.items[RUN.i];
-  const pr = G.make(it.u, it.lv, it.seed);
+  const pr = G.make(it.u, it.lv, it.seed, it.es);
   const st = { tries: 0, hint: false, sol: false, done: false, t: Date.now(), sel: null };
   const scored = RUN.items.filter(x => !x.extra);
   const noHelp = RUN.kind === 'diag' || RUN.kind === 'quick';
@@ -214,7 +221,9 @@ function routeRun() {
   <div class="prog">${RUN.items.map((x, i) => `<i class="${i < RUN.i ? (RUN.res[i] ? (RUN.res[i].sc === 1 ? 'ok' : RUN.res[i].sc > 0 ? 'half' : 'no') : '') : i === RUN.i ? 'cur' : ''}"></i>`).join('')}</div>
   <p class="sub">${KIND[RUN.kind]}${RUN.label ? ' · ' + RUN.label : ''} · ${it.extra ? '연습' : `문제 ${RUN.items.slice(0, RUN.i + 1).filter(x => !x.extra).length} (전체 ${scored.length}개)`}${it.wi ? ' · 🔁 복습' : ''} · ${U(it.u).title}</p>
   <div class="card">
+    ${pr.es ? `<div class="esb">✍️ 서술형 · ${ES_STAGE[pr.es.stage]}<br><span>종이에 ① 구하는 것 ② 식 ③ 계산 ④ 답(단위) ⑤ 이유를 쓰고, 여기에는 ④ 답만 넣어요.</span></div>` : ''}
     <div class="qbox" id="q">${H(pr.q)}</div>${pr.qfig ? `<div class="qfig">${pr.qfig}</div>` : ''}
+    <p class="fmt">📝 ${G.fmtOf(pr)}${pr.es && pr.es.unit ? ` · 단위 ${H(pr.es.unit)}` : ''}</p>
     <div class="helpers">${noHelp ? `<span class="sub">${RUN.kind === 'quick' ? '빠른 점검은' : '진단은'} 힌트 없이 풀어요. 몰라도 괜찮아요!</span>` : `<button id="bEasy">🗣️ 무슨 말이야?</button><button id="bPic">🖼️ 그림으로 보여줘</button>`}<button id="bSpk">🔊</button></div>
     <div class="easy" id="easy" hidden>${H(pr.easy)}</div>
     <div id="pl"></div>
@@ -264,12 +273,19 @@ function routeRun() {
   };
   function done(ok, note, fixed) {
     st.done = true;
+    // 정답 확인 뒤에만: 문제 글에서 구하는 것(노랑)·조건(파랑) 색 표시
+    if (pr.askQ) { $('#q').innerHTML = G.marked(pr) + '<div class="qkey"><mark class="qa">구하는 것</mark> <mark class="qc">조건</mark></div>'; bindWords($('#q')); }
     const sc = ok && !st.sol ? (st.hint ? 0.5 : 1) : 0;
     RUN.res[RUN.i] = { u: it.u, lv: it.lv, t: pr.t, wi: it.wi, extra: !!it.extra, sc, fixed: !!fixed, hint: st.hint, secs: Math.round((Date.now() - st.t) / 1000), q: G.speech(pr.q) };
     if (ok) { const msg = sc === 1 ? pick(['정답! 최고예요 🎉', '맞았어요! 👍', '와, 정확해요 ✨']) : '정답! 힌트를 보고 해냈어요 👍'; fb.innerHTML = fbc('ok', 'yay', `${msg}${note ? '<br><span style="font-weight:600">' + H(note) + '</span>' : ''}`); bindWords(fb); speak(msg.replace(/[🎉👍✨]/g, '') + (note ? ' ' + note : '')); }
     else if (noHelp) { fb.innerHTML = fbc('tip', 'cheer', RUN.kind === 'quick' ? '괜찮아요. 잊은 곳을 찾는 점검이에요. 다음으로 가요!' : '진단은 맞고 틀리고보다 "어디부터 할지" 찾는 거예요. 다음으로 가요!'); }
     else { fb.innerHTML += `<div class="fb tip">정답: ${H(pr.ansT)}</div>`; }
     const nextBtn = `<button class="primary" id="bNext">${RUN.i + 1 >= RUN.items.length ? '결과 보기 ▶' : '다음 문제 ▶'}</button>`;
+    // 서술형: 종이에 쓴 5칸을 스스로 체크(사진은 마지막에 풀이 사진으로)
+    if (pr.es) { fb.insertAdjacentHTML('beforeend', `<div class="eschk"><b>종이에 쓴 것을 스스로 체크해요</b>${ES_CHK.map((t, k) => `<label><input type="checkbox" data-k="${k}"> ${t}</label>`).join('')}<p class="sub" style="margin:4px 0 0">솔직하게 체크해요. 풀이 사진은 마지막에 같이 보내요.</p></div>`);
+      const cks = () => [...fb.querySelectorAll('.eschk input')].filter(x => x.checked).length;
+      fb.querySelectorAll('.eschk input').forEach(x => x.onchange = () => { RUN.res[RUN.i].chk = cks(); });
+      RUN.res[RUN.i].es = true; RUN.res[RUN.i].chk = 0; RUN.res[RUN.i].stage = pr.es.stage; RUN.res[RUN.i].ok = ok; }
     acts.innerHTML = (!ok && !noHelp && !it.extra ? `<button class="ghost" id="bSim">비슷한 문제 풀기</button>` : '') + nextBtn;
     $('#bNext').onclick = () => { RUN.i++; routeRun(); };
     nudge($('#bNext')); if (ok) pop(fb.firstElementChild);
@@ -363,6 +379,8 @@ function finishRun() {
   { const t1 = new Date(), t0 = new Date(r.t0); actLog(p, { k: 'study', a: mt(t0.getHours() * 60 + t0.getMinutes()), b: mt(t1.getHours() * 60 + t1.getMinutes()), kind: r.kind }); }
   RUN.summary = row;
   if (r.kind === 'daily' && p.sets.daily) { p.sets.daily.row = row; save(); } // 홈에서 사진을 나중에 보낼 때도 같은 결과 글을 쓰도록
+  { const er = r.res.find(x => x && x.es); if (er && r.kind === 'daily') { p.essay = p.essay || { days: [] }; if (!p.essay.days.includes(d)) p.essay.days.push(d); save();
+      sendRow({ date: d, nick: p.nick, kind: '서술형', unit: r.u ? U(r.u).title : '', label: r.label, correct: er.sc === 1 ? 1 : 0, half: er.sc === 0.5 ? 1 : 0, total: 5, score: er.chk || 0, hints: er.hint ? 1 : 0, mins: Math.round(er.secs / 6) / 10, words: '', note: `서술형 · 체크 ${er.chk || 0}/5 · ${ES_STAGE[er.stage] || ''} · ${er.ok ? '답 맞음' : '답 다시'}` }); } }
   syncProg(p); // 진단·단원 확인·복습·빠른 점검·오늘의 문제가 끝나면 진도 줄
   app.innerHTML = head('home') + `${r.kind === 'daily' ? `<div class="card hl" style="text-align:center;border-width:3px"><p style="font-size:1.15rem;font-weight:800;margin:0 0 10px">✅ 답 입력 끝! 마지막 1단계 남았어요</p><button class="primary" id="bPaper" style="width:100%;font-size:1.25rem;padding:18px">📷 풀이 사진 찍고 결과 보내기</button><p class="sub" style="margin:8px 0 0">종이에 푼 연습지를 찍어 결과와 함께 가족 단톡방(아빠)에 보내면 오늘 공부 끝이에요.</p></div>` : ''}<div class="card hl" style="text-align:center">${charSvg(badge || full === total ? 'yay' : 'cheer', 110)}<h1>${title}</h1>${badge ? `<div class="badge">🏅</div><p><b>${U(badge).title}</b></p>` : ''}<p>${msg}</p>
     <div class="stat"><div><b>${full}</b>혼자 맞힘</div><div><b>${half}</b>힌트로 맞힘</div><div><b>${total - full - half}</b>다시 볼 문제</div></div>${extra}</div>
@@ -463,22 +481,22 @@ function dataUrlFile(d, name) {
 const LV = { e: 'easy', m: 'mid', h: 'hard' };
 const CIRC = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮'.split('');
 // 추가 연습지는 씨앗 하나(xs)와 지난 단원 목록(pu)만 붙인다: 링크가 20자 안팎만 길어진다
-const encSet = st => [st.label, st.date, st.u, st.items.map(it => `${it.u}.${it.lv[0]}.${(it.seed >>> 0).toString(36)}${it.wi ? '.r' : ''}`).join('_'), ...(st.extra ? [(st.extra.xs >>> 0).toString(36), st.extra.pu.map(x => x.slice(1)).join('.')] : [])].join('~');
+const encSet = st => [st.label, st.date, st.u, st.items.map(it => `${it.u}.${it.lv[0]}.${(it.seed >>> 0).toString(36)}${it.wi ? '.r' : ''}${it.es ? '.s' + it.es : ''}`).join('_'), ...(st.extra ? [(st.extra.xs >>> 0).toString(36), st.extra.pu.map(x => x.slice(1)).join('.')] : [])].join('~');
 const dadLink = st => location.href.split('#')[0] + '#dv/' + encSet(st);
 function vDadView(code) {
   let st;
   try {
     const [label, date, u, its, xs, pu] = decodeURIComponent(code).split('~');
-    st = { label, date, u, items: its.split('_').map(x => { const [uu, l, sd, r] = x.split('.'); return { u: uu, lv: LV[l], seed: parseInt(sd, 36), wi: !!r }; }) };
+    st = { label, date, u, items: its.split('_').map(x => { const [uu, l, sd, ...fl] = x.split('.'), es = fl.find(f => /^s[1-3]$/.test(f)); return { u: uu, lv: LV[l], seed: parseInt(sd, 36), wi: fl.includes('r'), ...(es ? { es: +es[1] } : {}) }; }) };
     if (xs) { const pl = pu ? pu.split('.').map(x => 'u' + x).filter(U) : [], x0 = parseInt(xs, 36); st.extra = { label: label + '+', xs: x0, pu: pl, items: extraItems(u, pl, x0) }; }
     if (!U(st.u) || !/^\d{4}-\d\d-\d\d$/.test(date) || st.items.some(x => !U(x.u) || !x.lv || isNaN(x.seed))) throw 0;
   } catch (e) { app.innerHTML = head() + '<div class="card"><p>연습지 링크가 잘못됐어요. 카톡의 링크를 다시 눌러 주세요.</p></div>'; wire(); return; }
-  const prs = st.items.map(it => G.make(it.u, it.lv, it.seed));
+  const prs = st.items.map(it => G.make(it.u, it.lv, it.seed, it.es));
   app.innerHTML = head() + `<h1>👨‍👩‍👧 보호자용 연습지</h1><p class="sub">${md(st.date)} · 번호 <b>${H(st.label)}</b> · ${U(st.u).no}. ${U(st.u).title} · ${prs.length}문제</p>
   <div class="card"><h2>🖨️ 엄마가 출력하기</h2><p class="sub" style="margin:0 0 8px">아이 앱과 똑같은 연습지(앞면 문제, 뒷면 그림 힌트·거꾸로 정답)가 나와요. 양면이면 긴 쪽 넘기기.</p><button class="primary" id="bDvPrint" style="width:100%">🖨️ 연습지 출력</button></div>
   <div class="card hl"><h2>통화 때 이렇게</h2><ul style="margin:0;padding-left:20px"><li>"오늘 몇 번이 제일 헷갈렸어?"</li><li>답 대신 "그림으로 그리면 어떻게 돼?"</li><li>아이가 설명하면, 아래 그림 풀이와 맞춰 보기만 해요.</li></ul><p class="sub" style="margin:8px 0 0">🔁 표시는 예전에 틀려서 다시 나온 문제예요.</p></div>
   ${prs.map((pr, i) => `<div class="card dv"><div class="dq"><b>${CIRC[i]}</b> ${st.items[i].wi ? '🔁 ' : ''}${H(pr.q)}</div>${pr.qfig || ''}
-  <details><summary>정답</summary><p style="font-size:1.15rem"><b>${H(pr.ansT)}</b></p></details>
+  <details><summary>정답</summary><p style="font-size:1.15rem"><b>${H(pr.ansT)}</b></p>${pr.es ? `<p class="sub" style="margin:0">✍️ 서술형 · ${ES_STAGE[pr.es.stage]}<br>① ${H(pr.es.ask)} ② ${H(pr.es.expr)} ③ ${H(pr.es.calc)} ④ ${H(pr.es.ans)} ⑤ ${H(pr.es.why)}</p>` : ''}</details>
   <details><summary>그림 풀이 (${pr.steps.length}단계)</summary>${pr.steps.map((s2, k) => `<div class="dstep">${s2.fig}<p class="say">${k + 1}. ${H(s2.say)}</p></div>`).join('')}</details></div>`).join('')}
   ${st.extra ? (() => { const xp = st.extra.items.map(it => G.make(it.u, it.lv, it.seed)); return `<div class="card"><h2>➕ 추가 연습지 ${H(st.extra.label)} (10문제, 선택)</h2><p class="sub" style="margin:0 0 6px">출력하면 오늘 연습지 뒤에 함께 나와요. 지난 단원 + 이번 단원 보통·어려움 문제예요. 독서실에서 시간이 남을 때 풀어요.</p>
   <details><summary>문제와 정답 보기</summary>${xp.map((pr, i) => `<div class="dq" style="margin-top:8px"><b>${CIRC[i]}</b> <span class="sub">${U(st.extra.items[i].u).no}단원</span> ${H(pr.q)}<br><b>정답: ${H(pr.ansT)}</b></div>`).join('')}</details></div>`; })() : ''}
@@ -995,20 +1013,36 @@ function printSet(set) {
   setTimeout(() => window.print(), 100);
 }
 // 연습지 두 쪽(앞면 문제, 뒷면 그림 힌트·거꾸로 정답). extra면 추가 연습지(지난 단원 + 이번 단원 보통·어려움)
+// 서술형 쪽(첫 장 앞면): 예시 답안 1개 + 오늘 서술형 5칸 / 뒷면: 그림 힌트·정답(거꾸로)
+function essayPage(set, p, pr, no) {
+  const ex = G.make(set.u, 'mid', (pr.seed ^ 0x2468ace) >>> 0, 3), e = pr.es, st = e.stage, hx2 = t => H(t).replace(/class="w"/g, 'style="font-weight:800"');
+  const row = (k, lab, val) => `<div class="esr"><b>${k}</b><span class="lab">${lab}</span><span class="val">${val || ''}</span></div>`;
+  const filled = x => [row('①', '구하는 것', hx2(x.es.ask)), row('②', '식', hx2(x.es.expr)), row('③', '계산', hx2(x.es.calc)), row('④', '답(단위)', hx2(x.es.ans)), row('⑤', '이유', hx2(x.es.why))].join('');
+  const blankRows = [row('①', '구하는 것'), row('②', '식', st === 2 ? hx2(e.expr) : ''), row('③', '계산', ''), row('④', '답(단위)', st === 2 ? hx2(e.ans) : ''), row('⑤', '이유', '')].join('');
+  return `
+  <div class="pg"><h3><span>3Dho LAB 수학 · ✍️ 서술형 <b>${set.label}</b></span><span>${md(set.date)} · ${p ? p.nick : set.dv ? '' : '시험 출력'}</span></h3>
+  <div class="esx"><div class="esh">📖 예시 답안 (이렇게 써요)</div><p>${hx2(ex.q)}</p>${filled(ex)}</div>
+  <div class="esq"><div class="esh">${no} 오늘의 서술형 · ${ES_STAGE[st]}</div><p>${hx2(pr.q)}</p><p class="pfmt">(${G.fmtOf(pr)}${e.unit ? ` · 단위 ${hx2(e.unit)}` : ''})${st === 1 ? ' · 위 예시처럼 따라 써요' : ''}</p>${blankRows}</div>
+  <p class="pnext">다 쓰면: 앱에는 ④ 답만 넣고 → 5칸 체크 → 📷 풀이 사진</p></div>
+  <div class="pg"><h3><span>🔍 서술형 힌트 · ${set.label}</span><span></span></h3>
+  <div class="ph"><div><b>${no}</b> ${hx2(pr.hint1)}${pr.steps[0].fig}</div></div>
+  <div class="pans"><b>서술형 답 (거꾸로)</b> · ② ${hx2(e.expr)} · ④ ${hx2(e.ans)}</div></div>`;
+}
 function printPages(set, p, extra) {
-  const prs = set.items.map(it => G.make(it.u, it.lv, it.seed));
+  const prs = set.items.map(it => G.make(it.u, it.lv, it.seed, it.es));
   // 문제가 10개를 넘거나(복습 포함) 문제 글이 긴 단원(그래프 등)이면 3칸으로 촘촘하게: 앞·뒷면이 각각 A4 한 장에 들어가야 쪽 번호가 맞다
   const tl = prs.reduce((a, pr) => a + G.speech(pr.q).length, 0), dense = prs.length > 10 || tl > 550, xdense = tl > 1000; // xdense: 그래프처럼 아주 긴 글 13문제
   const circ = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬'.split('');
   const blank = pr => pr.inp === 'choice' ? pr.choices.map(c => `<div>○ ${H(c)}</div>`).join('') : pr.inp === 'mixed' ? `<div style="margin-top:3mm">답: <span class="pbox"></span> <span style="display:inline-flex;flex-direction:column;vertical-align:middle;gap:1mm"><span class="pbox"></span><span style="border-top:1.5px solid #000"></span><span class="pbox"></span></span></div>` : pr.inp === 'frac' ? `<div style="margin-top:3mm">답: <span style="display:inline-flex;flex-direction:column;vertical-align:middle;gap:1mm"><span class="pbox"></span><span style="border-top:1.5px solid #000"></span><span class="pbox"></span></span></div>` : `<div style="margin-top:3mm">답: <span class="pbox" style="width:22mm"></span></div>`;
-  return `
+  const ei = prs.findIndex(x => x.es);
+  return `${ei >= 0 ? essayPage(set, p, prs[ei], circ[ei]) : ''}
   <div class="pg"><h3><span>3Dho LAB 수학 · ${extra ? '➕ 추가 연습지' : '오늘의 번호'} <b>${set.label}</b></span><span>${md(set.date)} · ${p ? p.nick : set.dv ? '' : '시험 출력'}</span></h3>
   <p style="margin:0 0 4mm">${extra ? `시간이 남으면 풀어요(선택). 지난 단원 + ${U(set.u).no}단원 보통·어려움 문제예요. 앱에서 「추가 연습지 답 입력」으로 답을 넣을 수 있어요.` : `${U(set.u).no}. ${U(set.u).title} · 다 풀면 앱에서 <b>${set.label}</b> → 「풀기·답 입력」으로 답을 넣어요.`} 막히면 뒷면을 봐요 🔍</p>
   <div style="display:flex;gap:4mm;align-items:center;border:1.5px solid #000;border-radius:3mm;padding:2.5mm 4mm;margin:0 0 4mm;font-size:12pt"><b style="white-space:nowrap">엄마 확인 ☐</b><span style="white-space:nowrap">칭찬 한마디:</span><span style="flex:1;border-bottom:1px solid #000;height:6mm"></span></div>
-  <div class="pq${dense ? ' dense' : ''}${xdense ? ' xdense' : ''}">${prs.map((pr, i) => `<div><span class="n">${circ[i]}</span>${set.items[i].wi ? '🔁 ' : ''}${H(pr.q).replace(/class="w"/g, 'style="font-weight:800"')}${blank(pr)}</div>`).join('')}</div>
+  <div class="pq${dense ? ' dense' : ''}${xdense ? ' xdense' : ''}">${prs.map((pr, i) => pr.es ? `<div class="pes-ref"><span class="n">${circ[i]}</span>✍️ 서술형은 <b>맨 앞 장</b>에 있어요</div>` : `<div><span class="n">${circ[i]}</span>${set.items[i].wi ? '🔁 ' : ''}${H(pr.q).replace(/class="w"/g, 'style="font-weight:800"')}<div class="pfmt">(${G.fmtOf(pr)})</div>${pr.askQ ? '<div class="pask">✏️ 구하는 것: ______________ <span>(조건에 밑줄 긋기)</span></div>' : ''}${blank(pr)}</div>`).join('')}</div>
   <p class="pnext">${extra ? '다 풀면: 앱 「➕ 추가 연습지 답 입력」(선택)' : '다 풀면: 앱에 답 입력 → 📷 사진 찍어 아빠에게'}</p></div>
   <div class="pg"><h3><span>🔍 막히면 보는 그림 힌트 · ${set.label}</span><span></span></h3>
-  <div class="ph${dense ? ' dense' : ''}">${prs.map((pr, i) => `<div><b>${circ[i]}</b> ${H(pr.hint1).replace(/class="w"/g, 'style="font-weight:800"')}${pr.steps[0].fig}</div>`).join('')}</div>
+  <div class="ph${dense ? ' dense' : ''}">${prs.map((pr, i) => pr.es ? '' : `<div><b>${circ[i]}</b> ${H(pr.hint1).replace(/class="w"/g, 'style="font-weight:800"')}${pr.steps[0].fig}</div>`).join('')}</div>
   <div class="pans"><b>정답 (거꾸로)</b> · ${prs.map((pr, i) => `${circ[i]} ${H(pr.ansT)}`).join(' &nbsp; ')}</div></div>`;
 }
 

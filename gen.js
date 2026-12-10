@@ -607,10 +607,100 @@ const G = (() => {
     }
   };
 
-  function make(unit, lv, seed) {
+
+  /* ---------- 서술형(오늘의 문제 1개): 5칸 틀 ① 구하는 것 ② 식 ③ 계산 ④ 답(단위) ⑤ 이유 ----------
+     앱은 ④ 답만 입력해서 채점(값이 맞으면 정답). 단계(stage): 1 예시 보고 따라 쓰기 / 2 ②·④ 채워 줌 / 3 다섯 칸 모두 */
+  const fr = (n, d) => `{${n}/${d}}`, frT = (n, d) => `${n}/${d}`; // 화면용 / 칠판(그림)용
+  const red = (n, d) => { const g = gcd(n, d); return [n / g, d / g]; };
+  const fracAns = (n, d) => { const [a, b] = red(n, d); return b === 1 ? `${a}` : a > b ? `{${Math.floor(a / b)} ${a % b}/${b}}` : fr(a, b); };
+  const ESSAY = {
+    u1(R) { const d = pick(R, [4, 5, 6, 8]), n = ri(R, 1, d - 1);
+      return { q: `피자를 똑같이 ${d}조각으로 나누어 ${n}조각을 먹었어요. 먹은 피자는 전체의 얼마인지 [[분수]]로 나타내는 풀이 과정을 쓰고 답을 구하세요.`,
+        ask: '먹은 피자는 전체의 얼마', cond: [`똑같이 ${d}조각으로 나누어`, `${n}조각을 먹었어요`],
+        inp: 'frac', ans: { n, d }, rule: 'any', unit: '', expr: `${n} ÷ ${d} (전체 ${d}조각 중 ${n}조각)`, calc: `전체 ${d}조각 중 ${n}조각 → ${fr(n, d)}`, ansTxt: fr(n, d), why: '똑같이 나눈 조각 수를 분모, 먹은 조각 수를 분자에 썼어요.' }; },
+    u2(R) { const b = pick(R, [6, 8, 10, 12]), g0 = pick(R, [2, 2, 3]), a = g0 * ri(R, 1, Math.max(1, Math.floor((b - 1) / g0))); const A = Math.min(a, b - 1), [x, y] = red(A, b), g = A / x;
+      return { q: `초콜릿 ${b}칸 중 ${A}칸을 먹었어요. 먹은 양을 [[기약분수]]로 나타내는 풀이 과정을 쓰고 답을 구하세요.`,
+        ask: '먹은 양', cond: [`${b}칸 중 ${A}칸`], inp: 'frac', ans: { n: x, d: y }, rule: 'reduced', unit: '', expr: fr(A, b), calc: g > 1 ? `분자·분모를 ${g}로 나누면 ${fr(A, b)} = ${fr(x, y)}` : `${fr(A, b)}는 더 약분되지 않아요`, ansTxt: fr(x, y), why: '분모와 분자를 최대공약수로 나누어 약분했어요.' }; },
+    u3(R) { const b = pick(R, [2, 3, 4]), d = pick(R, [3, 5, 6].filter(x => x !== b)), L = lcm(b, d), a = ri(R, 1, b - 1), c = ri(R, 1, d - 1);
+      return { q: `우유 ${fr(a, b)} L와 주스 ${fr(c, d)} L의 양을 비교하려고 [[통분]]해요. 가장 작은 [[공통분모]]는 얼마인지 풀이 과정을 쓰고 답을 구하세요.`,
+        ask: '가장 작은 [[공통분모]]', cond: [`우유 ${fr(a, b)} L`, `주스 ${fr(c, d)} L`], inp: 'int', ans: { n: L, d: 1 }, rule: 'int', unit: '', expr: `${b}와 ${d}의 최소공배수`, calc: `${b}의 배수: ${[1, 2, 3, 4].map(k => b * k).join(', ')}… / ${d}의 배수: ${[1, 2, 3].map(k => d * k).join(', ')}… → ${L}`, ansTxt: `${L}`, why: '두 분모의 최소공배수가 가장 작은 공통분모라서요.' }; },
+    u4(R) { const sub = R() < 0.6, b = pick(R, [3, 4, 5]), d = pick(R, [2, 3, 4, 5, 6].filter(x => x !== b)), L = lcm(b, d);
+      const a = ri(R, 1, b - 1), c = ri(R, 1, d - 1), A = a * L / b, C = c * L / d, minus = sub && A > C, N = minus ? A - C : A + C; // 빼면 0 이하가 되면 덧셈 문제로
+      return minus ? { q: `우유가 ${fr(a, b)} L 있었는데 ${fr(c, d)} L를 마셨어요. 남은 우유는 몇 L인지 풀이 과정을 쓰고 답을 구하세요.`, ask: '남은 우유는 몇 L', cond: [`${fr(a, b)} L 있었는데`, `${fr(c, d)} L를 마셨어요`],
+          inp: 'mixed', ans: { n: N, d: L }, rule: 'any', unit: 'L', expr: `${fr(a, b)} − ${fr(c, d)}`, calc: `분모 ${b}와 ${d}의 최소공배수 ${L}로 통분하면 ${fr(A, L)} − ${fr(C, L)} = ${fr(N, L)}`, ansTxt: fracAns(N, L), why: '마신 만큼 빼야 남은 양이 나오니까 뺄셈을 했고, 분모가 달라서 통분했어요.' }
+        : { q: `물통에 물 ${fr(a, b)} L를 넣고 ${fr(c, d)} L를 더 넣었어요. 물통의 물은 모두 몇 L인지 풀이 과정을 쓰고 답을 구하세요.`, ask: '물통의 물은 모두 몇 L', cond: [`물 ${fr(a, b)} L를 넣고`, `${fr(c, d)} L를 더 넣었어요`],
+          inp: 'mixed', ans: { n: N, d: L }, rule: 'any', unit: 'L', expr: `${fr(a, b)} + ${fr(c, d)}`, calc: `분모 ${b}와 ${d}의 최소공배수 ${L}로 통분하면 ${fr(A, L)} + ${fr(C, L)} = ${fr(N, L)}`, ansTxt: fracAns(N, L), why: '더 넣은 만큼 합해야 모두의 양이 나오니까 덧셈을 했고, 분모가 달라서 통분했어요.' }; },
+    u5(R) { const w = ri(R, 1, 3), d = pick(R, [3, 4, 5]), n = ri(R, 1, d - 1), N = w * d + n;
+      return { q: `끈 {${w} ${n}/${d}} m를 ${fr(1, d)} m씩 자르면 모두 몇 도막이 되는지 풀이 과정을 쓰고 답을 구하세요.`, ask: '모두 몇 도막', cond: [`끈 {${w} ${n}/${d}} m`, `${fr(1, d)} m씩 자르면`],
+        inp: 'int', ans: { n: N, d: 1 }, rule: 'int', unit: '도막', expr: `{${w} ${n}/${d}} = ${fr(N, d)}`, calc: `${w} × ${d} + ${n} = ${N} → ${fr(1, d)}이 ${N}개`, ansTxt: `${N}`, why: '대분수를 가분수로 바꾸면 1/' + d + '이 몇 개인지 알 수 있어서요.' }; },
+    u6(R) { const x = ri(R, 1, 9);
+      return { q: `물병에 물이 0.${x} L 있어요. 물의 양을 [[분수]]로 나타내는 풀이 과정을 쓰고 답을 구하세요.`, ask: '물의 양을 [[분수]]로', cond: [`0.${x} L`], inp: 'frac', ans: { n: x, d: 10 }, rule: 'any', unit: 'L', expr: `0.${x} = ${fr(x, 10)}`, calc: `0.1이 ${x}개 → ${fr(x, 10)}`, ansTxt: fracAns(x, 10), why: '소수 첫째 자리는 10분의 몇이라서요.' }; },
+    u7(R) { const [a, b] = pick(R, [[4, 6], [6, 9], [6, 8], [10, 15], [8, 12]]), L = lcm(a, b);
+      return { q: `버스 두 대가 오전 8시에 같이 출발했어요. 한 대는 ${a}분마다, 다른 한 대는 ${b}분마다 출발해요. 다음에 두 버스가 같이 출발하는 것은 몇 분 뒤인지 풀이 과정을 쓰고 답을 구하세요.`, ask: '다음에 두 버스가 같이 출발하는 것은 몇 분 뒤', cond: [`${a}분마다`, `${b}분마다`, '오전 8시에 같이 출발'],
+        inp: 'int', ans: { n: L, d: 1 }, rule: 'int', unit: '분 뒤', expr: `${a}와 ${b}의 최소공배수`, calc: `${a}의 배수 ${[1, 2, 3, 4].map(k => a * k).join(', ')}… / ${b}의 배수 ${[1, 2, 3].map(k => b * k).join(', ')}… → ${L}`, ansTxt: `${L}`, why: '두 버스가 함께 출발하는 때는 두 간격의 공배수 중 가장 작은 수라서요.' }; },
+    u8(R) { const b = pick(R, [3, 4, 5]), a = ri(R, 1, b - 1), k = ri(R, 2, 5), N = a * k;
+      return { q: `하루에 ${fr(a, b)}시간씩 ${k}일 동안 책을 읽었어요. 모두 몇 시간 읽었는지 풀이 과정을 쓰고 답을 구하세요.`, ask: '모두 몇 시간', cond: [`하루에 ${fr(a, b)}시간씩`, `${k}일 동안`], inp: 'mixed', ans: { n: N, d: b }, rule: 'any', unit: '시간', expr: `${fr(a, b)} × ${k}`, calc: `분자에만 곱해요: ${fr(a * k, b)}`, ansTxt: fracAns(N, b), why: '같은 양이 여러 번 있으니까 곱셈을 했어요.' }; },
+    u9(R) { const b = pick(R, [2, 3, 4, 5]), a = ri(R, 1, b - 1), k = ri(R, 2, 4);
+      return { q: `밀가루 ${fr(a, b)} kg을 ${k}봉지에 똑같이 나누어 담았어요. 한 봉지에 몇 kg씩 담았는지 풀이 과정을 쓰고 답을 구하세요.`, ask: '한 봉지에 몇 kg씩', cond: [`밀가루 ${fr(a, b)} kg`, `${k}봉지에 똑같이 나누어`], inp: 'frac', ans: { n: a, d: b * k }, rule: 'any', unit: 'kg', expr: `${fr(a, b)} ÷ ${k}`, calc: `${fr(a, b)} × ${fr(1, k)} = ${fr(a, b * k)}`, ansTxt: fracAns(a, b * k), why: '똑같이 나누니까 나눗셈을 했고, ÷' + k + '는 ×1/' + k + '과 같아요.' }; },
+    u10(R) { const x = ri(R, 2, 9), k = ri(R, 2, 6), P = x * k;
+      return { q: `주스를 한 컵에 0.${x} L씩 ${k}컵 마셨어요. 모두 몇 L 마셨는지 풀이 과정을 쓰고 답을 구하세요.`, ask: '모두 몇 L', cond: [`한 컵에 0.${x} L씩`, `${k}컵`], inp: 'dec', ans: { n: P, d: 10 }, rule: 'any', unit: 'L', expr: `0.${x} × ${k}`, calc: `${x} × ${k} = ${P} → 0.1이 ${P}개 = ${F(P / 10)}`, ansTxt: F(P / 10), why: '같은 양을 여러 번 마셨으니까 곱셈을 했어요.' }; },
+    u11(R) { const A = ri(R, 4, 9) * 10, B = ri(R, 3, 7) * 10, C = 180 - A - B;
+      return { q: `삼각형 모양 깃발의 두 각이 ${A}°와 ${B}°예요. 나머지 한 각은 몇 도인지 풀이 과정을 쓰고 답을 구하세요.`, ask: '나머지 한 각은 몇 도', cond: [`두 각이 ${A}°와 ${B}°`, '삼각형'], inp: 'int', ans: { n: C, d: 1 }, rule: 'int', unit: '°', expr: `180 − ${A} − ${B}`, calc: `180 − ${A} = ${180 - A}, ${180 - A} − ${B} = ${C}`, ansTxt: `${C}`, why: '삼각형 세 각의 합은 180°라서 두 각을 뺐어요.' }; },
+    u12(R) { const w = ri(R, 4, 12), h = ri(R, 3, 9);
+      return { q: `가로 ${w} m, 세로 ${h} m인 직사각형 모양 텃밭이 있어요. 텃밭의 넓이는 몇 m²인지 풀이 과정을 쓰고 답을 구하세요.`, ask: '텃밭의 넓이는 몇 m²', cond: [`가로 ${w} m`, `세로 ${h} m`, '직사각형'], inp: 'int', ans: { n: w * h, d: 1 }, rule: 'int', unit: 'm²', expr: `${w} × ${h}`, calc: `${w} × ${h} = ${w * h}`, ansTxt: `${w * h}`, why: '직사각형 넓이는 가로 × 세로라서요.' }; },
+    u13(R) { const a = ri(R, 2, 6), b = ri(R, 2, 5), c = ri(R, 2, 5);
+      return { q: `가로 ${a} cm, 세로 ${b} cm, 높이 ${c} cm인 상자의 부피는 몇 cm³인지 풀이 과정을 쓰고 답을 구하세요.`, ask: '상자의 부피는 몇 cm³', cond: [`가로 ${a} cm`, `세로 ${b} cm`, `높이 ${c} cm`], inp: 'int', ans: { n: a * b * c, d: 1 }, rule: 'int', unit: 'cm³', expr: `${a} × ${b} × ${c}`, calc: `${a} × ${b} = ${a * b}, ${a * b} × ${c} = ${a * b * c}`, ansTxt: `${a * b * c}`, why: '직육면체 부피는 가로 × 세로 × 높이라서요.' }; },
+    u14(R) { const N = pick(R, [20, 25, 50]), k = ri(R, 1, N === 50 ? 20 : 10), P = k * 100 / N;
+      return { q: `우리 반 ${N}명 중 ${k}명이 안경을 써요. 안경을 쓴 친구는 전체의 몇 %인지 풀이 과정을 쓰고 답을 구하세요.`, ask: '안경을 쓴 친구는 전체의 몇 %', cond: [`${N}명 중 ${k}명`], inp: 'int', ans: { n: P, d: 1 }, rule: 'int', unit: '%', expr: `${k} ÷ ${N} × 100`, calc: `${fr(k, N)} = ${fr(P, 100)} → ${P}%`, ansTxt: `${P}`, why: '전체에 대한 비율에 100을 곱하면 백분율이라서요.' }; },
+    u15(R) { const [a, b] = pick(R, [[2, 1], [3, 2], [3, 1], [4, 1], [2, 3]]), T = (a + b) * ri(R, 2, 5), X = T * a / (a + b);
+      return { q: `사탕 ${T}개를 형과 동생이 ${a} : ${b}로 나누어 가지려고 해요. 형은 몇 개를 가지는지 풀이 과정을 쓰고 답을 구하세요.`, ask: '형은 몇 개', cond: [`사탕 ${T}개`, `${a} : ${b}`], inp: 'int', ans: { n: X, d: 1 }, rule: 'int', unit: '개', expr: `${T} × ${fr(a, a + b)}`, calc: `${T} ÷ ${a + b} = ${T / (a + b)}, ${T / (a + b)} × ${a} = ${X}`, ansTxt: `${X}`, why: '전체를 ' + (a + b) + '묶음으로 나누어 형 몫 ' + a + '묶음을 구했어요.' }; },
+    u16(R) { const N = pick(R, [20, 40, 50, 60]), p = pick(R, [10, 20, 25, 30]), X = N * p / 100;
+      return { q: `학생 ${N}명에게 좋아하는 과일을 물었더니 귤이 ${p}%였어요. 귤을 좋아하는 학생은 몇 명인지 풀이 과정을 쓰고 답을 구하세요.`, ask: '귤을 좋아하는 학생은 몇 명', cond: [`학생 ${N}명`, `귤이 ${p}%`], inp: 'int', ans: { n: X, d: 1 }, rule: 'int', unit: '명', expr: `${N} × ${p} ÷ 100`, calc: `${N} × ${p} = ${N * p}, ${N * p} ÷ 100 = ${X}`, ansTxt: `${X}`, why: '전체 학생 수에 백분율만큼을 곱했어요.' }; }
+  };
+  const flat = t => String(t).replace(/\{(\d+) (\d+)\/(\d+)\}/g, '$1과 $2/$3').replace(/\{(\d+)\/(\d+)\}/g, '$1/$2').replace(/\[\[|\]\]/g, '');
+  function essay(unit, seed, stage) {
+    const R = rng((seed ^ 0x5e55a7) >>> 0), e = ESSAY[unit] ? ESSAY[unit](R) : ESSAY.u4(R);
+    const ansT = e.ansTxt + (e.unit ? ' ' + e.unit : '');
+    return { t: 'essay', q: e.q, easy: `① 무엇을 구하는지 → ② 식 → ③ 계산 → ④ 답과 단위 → ⑤ 왜 그렇게 했는지, 차례로 종이에 써요.`, inp: e.inp, ans: e.ans, rule: e.rule, ansT,
+      hint1: `구하는 것: ${e.ask}. 식을 먼저 세워 봐요: ${e.expr}`, steps: [{ fig: board([flat(e.expr), ...flat(e.calc).split(/, (?=\d)/).slice(0, 2)]), say: `식은 ${e.expr}. ${e.calc}. 답은 ${ansT} 🎉` }],
+      es: { stage: stage || 3, ask: e.ask, expr: e.expr, calc: e.calc, ans: ansT, why: e.why, unit: e.unit }, askQ: e.ask, cond: e.cond };
+  }
+  /* ---------- 문장제: 구하는 것(askQ)·조건(cond) 구간. 앱은 정답 확인 뒤에 색으로 표시, 연습지는 "구하는 것" 칸 ---------- */
+  const WORD = { 'u1.meaning': 1, 'u7.bus': 1, 'u9.nDivN': 1, 'u11.tri': 1, 'u11.quad': 1, 'u11.line': 1, 'u11.iso': 1, 'u12.rect': 1, 'u12.par': 1, 'u12.tri': 1, 'u12.circle': 1, 'u12.trap': 1, 'u13.vol': 1, 'u13.cubeV': 1, 'u13.cubeS': 1, 'u13.surf': 1, 'u14.ratio': 1, 'u14.pct': 1, 'u15.share': 1, 'u16.max': 1, 'u16.count': 1, 'u16.len': 1 };
+  function wordMark(p) {
+    if (!WORD[`${p.u}.${p.t}`]) return;
+    const q = p.q;
+    let ask = '';
+    const m1 = q.match(/[^\s.)]*의 (?:넓이|부피|겉넓이)는[^?]*\?/), m2 = q.match(/한 명이 먹는 양은\?/);
+    if (m1) ask = m1[0]; else if (m2) ask = m2[0];
+    else { const ms = q.match(/[^.?)]*\?/g); ask = ms ? ms[ms.length - 1].trim() : ''; }
+    const before = ask ? q.slice(0, q.lastIndexOf(ask)) : q;
+    const cond = [...new Set((before.match(/\([^)]*%[^)]*\)|(?:똑같이 )?\d+(?:\.\d+)?\s?(?:°|cm|개|명|%|분마다|조각으로|조각을|시에)|\d+ : \d+|[^\s,]*(?:삼각형|사각형|평행사변형|사다리꼴|직사각형|정육면체|직육면체|원)(?=의|에서|이|에)/g) || []))].filter(Boolean);
+    p.askQ = ask; p.cond = cond;
+  }
+  // 문제 글에 표시: 구하는 것(⟪⟫) → <mark class="qa">, 조건(⟨⟩) → <mark class="qc">
+  function marked(p) {
+    let q = p.q;
+    if (p.askQ && q.includes(p.askQ)) q = q.replace(p.askQ, '⟪' + p.askQ + '⟫');
+    (p.cond || []).forEach(c => { const i = q.indexOf(c); if (i >= 0 && !/⟪[^⟫]*$/.test(q.slice(0, i))) q = q.slice(0, i) + '⟨' + c + '⟩' + q.slice(i + c.length); });
+    return html(q).replace(/⟪/g, '<mark class="qa">').replace(/⟫/g, '</mark>').replace(/⟨/g, '<mark class="qc">').replace(/⟩/g, '</mark>');
+  }
+  // 답 형식 안내(문제 아래 작은 글씨)
+  function fmtOf(p) {
+    if (p.inp === 'choice') return '알맞은 것을 골라요';
+    if (p.rule === 'reduced') return '기약분수로 답해요';
+    if (p.rule === 'improper') return '가분수로 답해요';
+    if (p.rule === 'mixed') return '대분수로 답해요';
+    if (p.inp === 'dec') return p.rule === 'dec' ? '소수로 답해요' : '수로 답해요 · 소수도 돼요';
+    if (p.inp === 'int') return '자연수로 답해요';
+    return p.inp === 'mixed' ? '분수로 답해요 · 대분수도 돼요' : '분수로 답해요';
+  }
+  function make(unit, lv, seed, es) {
+    if (es) { const e = essay(unit, seed, es); e.u = unit; e.lv = lv; e.seed = seed; return e; }
     const R = rng(seed);
     const p = GEN[unit](R, lv);
     p.u = unit; p.lv = lv; p.seed = seed;
+    wordMark(p);
     return p;
   }
 
@@ -633,9 +723,10 @@ const G = (() => {
     const same = r.n * p.ans.d === p.ans.n * r.d;
     if (!same) return { ok: false };
     // 문제가 형식(기약분수·가분수·대분수)을 정한 경우만 형식까지 본다. 값은 맞지만 형식이 다르면 오답 + 부드러운 안내(near)
-    if (p.rule === 'reduced' && gcd(r.nn, r.dd) !== 1) return { ok: false, near: `값은 맞아요! 끝까지 [[약분]]해요.` };
-    if (p.rule === 'improper' && (r.w > 0)) return { ok: false, near: `값은 맞아요! 통째 막대 칸은 비우고, 조각을 모두 세어서 [[가분수]]로 써요.` };
-    if (p.rule === 'mixed' && !(r.w > 0 && r.nn < r.dd && r.nn > 0)) return { ok: false, near: `값은 맞아요! 통째 막대 개수를 왼쪽 칸에 쓰는 [[대분수]]로 써요.` };
+    // 문제가 형식(기약분수·가분수·대분수)을 정했는데 값만 맞은 경우: 정답(혼자 맞힘)으로 치고 형식만 안내(fixed)
+    if (p.rule === 'reduced' && gcd(r.nn, r.dd) !== 1) return { ok: true, fixed: true, note: `이 문제는 끝까지 [[약분]]해서 [[기약분수]]로 써요.` };
+    if (p.rule === 'improper' && (r.w > 0)) return { ok: true, fixed: true, note: `이 문제는 [[가분수]]로 써요. 통째 막대 칸은 비우고 조각을 모두 세어요.` };
+    if (p.rule === 'mixed' && !(r.w > 0 && r.nn < r.dd && r.nn > 0)) return { ok: true, fixed: true, note: `이 문제는 [[대분수]]로 써요. 통째 막대 개수를 왼쪽 칸에 써요.` };
     if (p.rule === 'dec' && p.inp === 'dec' && !r.dec && r.n % r.d !== 0) return { ok: false };
     // 형식을 정하지 않은 문제: 값이 같으면 모두 정답(약분 안 한 분수, 대분수↔가분수). 점수는 그대로, 더 간단한 꼴만 한 줄 안내
     let note = '', fixed = false;
@@ -647,5 +738,5 @@ const G = (() => {
     return { ok: true, note, fixed };
   }
 
-  return { rng, hash, gcd, lcm, html, speech, bars, pizzas, grid, multiples, UNITS, LATER, GLOSS, make, check };
+  return { rng, hash, gcd, lcm, html, speech, bars, pizzas, grid, multiples, UNITS, LATER, GLOSS, make, check, fmtOf, marked };
 })();

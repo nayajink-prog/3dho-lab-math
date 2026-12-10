@@ -162,8 +162,10 @@
     const requests = rq.slice(1).filter(r => Array.isArray(r) && String(r[ci.t] || '').trim()).map(r => ({ date: md(r[ci.d]), who: String(r[ci.w] || ''), text: String(r[ci.t] || ''), status: String(r[ci.s] || '') || '접수', ver: String(r[ci.v] || '') })).reverse().slice(0, 10);
     const tod = recent.filter(r => r.date === today), daily = tod.find(r => r.kind === '오늘의 문제');
     const hint = !tod.length ? '오늘은 아직 공부 기록이 없어요.' : daily && !daily.photo ? '오늘 공부했어요. 풀이 사진이 아직이에요 — 저녁에 한 번만 챙겨 주세요.' : daily ? '오늘 공부와 풀이 사진 모두 끝났어요.' : '오늘 공부했어요. 오늘의 문제는 아직이에요.';
+    // 이번 주 서술형: 날짜·답·5칸 체크·풀이 사진(같은 날) — 일요일 작전 회의 때 같이 봄
+    const essays = rec.filter(r => kind(r) === '서술형' && date(r) >= from).map(r => ({ date: date(r), label: String(r[5] || ''), ok: /답 맞음/.test(String(r[13] || '')), chk: Number(r[9]) || 0, stage: (String(r[13] || '').match(/(\d단계[^·]*)/) || [])[1] || '', photo: photos.some(p => date(p) === date(r)) })).reverse();
     const nr = study[study.length - 1];
-    return { live: true, today2: todayOf(study, rec, now), updated: '', nick: nr ? String(nr[2] || '') : '', progress, unit, firms, streak, recent, weakTypes, requests, hint, units: outUnits, plan: PLAN };
+    return { live: true, essays, today2: todayOf(study, rec, now), updated: '', nick: nr ? String(nr[2] || '') : '', progress, unit, firms, streak, recent, weakTypes, requests, hint, units: outUnits, plan: PLAN };
   }
   // 다지는 중 한 줄: "1단원 · 크기 비교(분모가 같을 때), 분수로 나타내기"
   const firmLine = f => `${f.no}단원${f.firm.types && f.firm.types.length ? ' · ' + f.firm.types.join(', ') : ''}`;
