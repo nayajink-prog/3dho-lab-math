@@ -58,6 +58,7 @@
 <script src="changelog.js"></script>
 <script src="prog.js"></script>
 <script src="errnotes.js"></script>
+<script src="errlog.js"></script>
 <script src="upd.js"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -65,7 +66,14 @@ const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){return null}};
 const normCode=c=>String(c||'').toUpperCase().replace(/[^0-9A-Z]/g,'');
 const SHEET_URL='https://script.google.com/macros/s/AKfycbwRlINQhM3iQJ7LNaBxaE5-kQNvwWnZOuUxF4GslGtlgZ86mlL4i3nY2K2wp0yyLIs6/exec';
-const ADMIN_VER='v1.0';
+const ADMIN_VER='v1.1';
+// 오류 자동 기록(errlog.js): 출처 "관리 앱". 이 기기에 앱 비밀 코드(아이 앱 설정·보호자 앱 g3-key)가 있으면 기존 기록 경로 {key,rows},
+// 없으면 관리자 코드로 {admin, action:'log', rows} (Apps Script에 같은 분기가 있어야 기록됨)
+const appKey=()=>{try{return (JSON.parse(localStorage.getItem('m3dho-v1')||'{}').set||{}).key||''}catch(e){return''}};
+window.gErr=typeof ERRLOG!=='undefined'?ERRLOG.install({src:'관리 앱',key:'adm-err',ver:()=>typeof CHANGELOG!=='undefined'&&CHANGELOG[0]?CHANGELOG[0].v+' 관리 '+ADMIN_VER:'관리 '+ADMIN_VER,
+  skip:()=>!(appKey()||LS('g3-key')||LS('g3-admin')),
+  send:row=>{const k=appKey()||LS('g3-key'),body=k?{key:k,rows:[row]}:{admin:LS('g3-admin'),action:'log',rows:[row]};return fetch(SHEET_URL,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)})}}):null;
+const gErr=m=>{try{window.gErr&&window.gErr(m)}catch(e){}};
 
 /* ---- 테마·서랍 메뉴(보호자 안내와 같음) ---- */
 const TH='g3-theme';
@@ -94,8 +102,8 @@ let RESP=null,CHECKED='';
 window.ADMIN_RESP=null;window.ADMIN_STATE=null;window.ADMIN_AT=null; // 아이 앱·보호자 화면(iframe)이 읽는다
 async function fetchAdmin(code){
   const ac=new AbortController(),to=setTimeout(()=>ac.abort(),15000);
-  try{const r=await fetch(SHEET_URL+'?admin='+encodeURIComponent(normCode(code)),{cache:'no-store',signal:ac.signal});
-    if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
+  try{let j;try{const r=await fetch(SHEET_URL+'?admin='+encodeURIComponent(normCode(code)),{cache:'no-store',signal:ac.signal});
+    if(!r.ok)throw new Error('HTTP '+r.status);j=await r.json()}catch(e){if(navigator.onLine)gErr('시트 조회 실패: '+(e&&e.name==='AbortError'?'시간 초과':e&&e.message?e.message:e));throw e}
     if(j&&j.ok===false&&j.error==='CODE')return'CODE';if(!j||j.ok!==true)throw new Error('bad');return j;
   }finally{clearTimeout(to)}
 }
@@ -106,9 +114,10 @@ async function unpack(memo){
   if(!memo.startsWith('S1:'))throw new Error('형식');
   const bin=atob(memo.slice(3)),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
   const ds=new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-  return JSON.parse(await new Response(ds).text());
+  let t;try{t=await new Response(ds).text()}catch(e){throw new Error('압축 풀기 실패')}
+  try{return JSON.parse(t)}catch(e){throw new Error('JSON 형식 오류')}
 }
-const toS=o=>({profiles:[o.prof],cur:o.prof.id,set:{tts:false,rate:1,url:'',key:''},queue:[]});
+const toS=o=>{if(!o||!o.prof||typeof o.prof!=='object'||!o.prof.units)throw new Error('프로필 없음');return {profiles:[o.prof],cur:o.prof.id,set:{tts:false,rate:1,url:'',key:''},queue:[]}};
 async function load(first){
   const code=LS('g3-admin');if(!code)return codePanel();
   if(first)$('#home').innerHTML='<div class="ld" role="status"><span class="spin"></span>로딩중…</div>';
@@ -116,13 +125,16 @@ async function load(first){
   if(j==='CODE'){LS('g3-admin',null);RESP=null;return codePanel('코드가 맞지 않아요.')}
   if(!j){if(!RESP)$('#home').innerHTML='<div class="panel"><p class="bad">자료를 받지 못했어요.</p><p class="muted small">관리자용 시트 연결(doGet)이 아직 준비 전이거나 인터넷이 끊겼어요.</p><div><button type="button" onclick="load(true)">다시 시도</button></div></div>';return}
   RESP=j;window.ADMIN_RESP=j;CHECKED=new Date();
-  window.ADMIN_STATE=null;window.ADMIN_AT=null;let snap=null;
-  if(j.state&&j.state.memo){try{snap=await unpack(j.state.memo);window.ADMIN_STATE=toS(snap);window.ADMIN_AT=snap.at||null}catch(e){snap=null}}
-  STATE_INFO={snap,st:j.state};
+  let snap=null,ns=null,fail='';
+  if(j.state&&j.state.memo){try{snap=await unpack(j.state.memo);ns=toS(snap)}catch(e){fail=e&&e.message?e.message:String(e);snap=null;ns=null}}
+  if(fail){gErr('아이 화면 복원 실패: '+fail.slice(0,80)+(j.state&&j.state.at?' (상태 '+j.state.at+')':''));if(STATE_INFO&&STATE_INFO.snap){snap=STATE_INFO.snap;ns=window.ADMIN_STATE}}
+  window.ADMIN_STATE=ns;window.ADMIN_AT=snap?snap.at||null:null;
+  STATE_INFO={snap,st:j.state,fail};
   // 자동 새로고침(1분마다) 때 검토 중이면 검토 화면은 다시 그리지 않음(고른 것·한마디·펼침 유지)
   renderHome();renderErrors();if(first||!reviewBusy()){renderReview();route()}
 }
 let STATE_INFO=null;
+window.STATE_INFO_TXT=()=>{const si=STATE_INFO||{},st=si.st||{},sp=si.snap||{};return [st.at||(sp.at?atTxt(sp.at):''),st.ver||sp.ver||''].filter(Boolean).join(' 상태 · ')}; // 아이 화면 프레임이 복원 실패 안내에 씀
 function codePanel(msg){
   $('#home').innerHTML=`<div class="panel"><h2>관리자 코드</h2><p>관리자 코드를 넣으면 열려요. 이 기기에서는 다음부터 바로 열려요.</p>${msg?`<p class="bad">${esc(msg)}</p>`:''}
   <div class="row"><input id="cIn" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="관리자 코드" style="width:200px"><button type="button" class="primary" id="cOk">열기</button></div></div>`;
@@ -140,7 +152,7 @@ function errCard(x){const n=x.note;
   return `<div class="panel errc lv-${x.level}"><h3>${x.badge} ${esc(n?n.title:'새 오류')} <span class="muted small">${esc(x.lname)} · ${x.n}번</span></h3>
   ${x.up?`<div class="up">⬆ ${esc(x.up.text)}</div>`:''}
   <div class="kv2">${n?`<b>상황</b><span>${esc(n.sit)}</span><b>영향</b><span>${esc(n.eff)}</span><b>조치</b><span>${esc(n.act)}</span>`:`<b>문구</b><span>${esc(x.msg)}</span><b>설명</b><span>아침 점검 때 설명이 추가돼요.</span>`}</div>
-  <div class="meta">처음 ${esc(x.first)} · 마지막 ${esc(x.last)} · ${esc([...x.vers].join(', '))} · ${esc([...x.devs].join(', '))}${x.scrs.size?' · '+esc([...x.scrs].join(', ')):''}${n?`<br>문구: ${esc([...x.msgs].slice(0,3).join(' / '))}`:''}</div></div>`}
+  <div class="meta">출처 ${esc([...x.srcs].join(', '))} · 처음 ${esc(x.first)} · 마지막 ${esc(x.last)} · ${esc([...x.vers].join(', '))} · ${esc([...x.devs].join(', '))}${x.scrs.size?' · '+esc([...x.scrs].join(', ')):''}${n?`<br>문구: ${esc([...x.msgs].slice(0,3).join(' / '))}`:''}</div></div>`}
 function renderErrors(){
   const gs=errGroups(),c=ERRJUDGE.counts(gs),hot=gs.filter(x=>x.level!=='ok'),ok=gs.filter(x=>x.level==='ok');
   $('#errors').innerHTML=`<div class="panel"><h2>오류 목록 <span class="muted small">최근 14일 · 같은 오류는 묶음</span></h2><p class="errsum" style="margin:0">${errSum(c)}</p><p class="muted small" style="margin:0">🔴 조치 필요 · 🟡 지켜보기 · 🔵 확인 중(새 오류) · 🟢 조치 불필요. 같은 오류가 하루 3번 이상이면 한 단계 올라가요.</p></div>
@@ -226,7 +238,7 @@ function renderReview(){
 /* ---- ① 아이 화면(보기 전용) ---- */
 function showChild(){
   const si=STATE_INFO||{};
-  if(!window.ADMIN_STATE){$('#childInfo').textContent='아직 받은 상태가 없어요. 아이 폰에서 앱을 한 번 열면 생겨요.';$('#childFrame').hidden=true;return}
+  if(!window.ADMIN_STATE){$('#childInfo').textContent=si.fail?`아이 화면을 불러오지 못했어요(${si.st&&si.st.at?si.st.at+' 상태 · ':''}${si.st&&si.st.ver?si.st.ver+' · ':''}${si.fail}). 오류 목록에 기록했어요.`:'아직 받은 상태가 없어요. 아이 폰에서 앱을 한 번 열면 생겨요.';$('#childFrame').hidden=true;return}
   $('#childFrame').hidden=false;
   $('#childInfo').innerHTML=`${esc(atTxt(si.snap.at))} 상태 · 앱 ${esc(si.snap.ver||'')} · 눌러 봐도 저장·전송되지 않아요.`;
   const f=$('#childFrame'),src='index.html?view=admin#home';

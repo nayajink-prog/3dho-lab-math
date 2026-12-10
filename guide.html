@@ -146,6 +146,7 @@
 <script src="changelog.js"></script>
 <script src="prog.js"></script>
 <script src="upd.js"></script>
+<script src="errlog.js"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -295,8 +296,8 @@ const {dKey,numOr,pctOf,SKIP,PROG_LABEL,UNIT_TITLES,parseProg}=PROG;
 const buildSummary=j=>PROG.buildSummary(j,new Date());
 async function liveFetch(code){
   const ac=new AbortController(),to=setTimeout(()=>ac.abort(),12000);
-  try{const r=await fetch(SHEET_URL+'?code='+encodeURIComponent(normCode(code)),{cache:'no-store',signal:ac.signal});
-    if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
+  try{let j;try{const r=await fetch(SHEET_URL+'?code='+encodeURIComponent(normCode(code)),{cache:'no-store',signal:ac.signal});
+    if(!r.ok)throw new Error('HTTP '+r.status);j=await r.json()}catch(e){if(navigator.onLine&&window.gErr)window.gErr('시트 조회 실패: '+(e&&e.name==='AbortError'?'시간 초과':e&&e.message?e.message:e));throw e}
     if(j&&j.ok===false&&j.error==='CODE')return'CODE';
     if(!j||j.ok!==true)throw new Error('bad');
     return buildSummary(j);
@@ -321,6 +322,9 @@ async function openWith(code,first){
 }
 // 관리자 앱(admin.html) 안의 「보호자 화면」: 부모 창의 ?admin= 응답(rec·glance·req)으로 같은 요약을 만든다
 const EMBED=(()=>{try{return new URLSearchParams(location.search).has('admin')&&window.parent!==window&&!!window.parent.ADMIN_RESP}catch(e){return false}})();
+// 오류 자동 기록(errlog.js): 아이 앱과 같은 '오류' 줄, 출처 "보호자 앱". 앱 비밀 코드가 있는 기기에서만 보냄(기존 기록 경로). 관리 앱 안(EMBED)에서는 안 보냄
+window.gErr=typeof ERRLOG!=='undefined'?ERRLOG.install({src:'보호자 앱',key:'g3-err',ver:()=>typeof CHANGELOG!=='undefined'&&CHANGELOG[0]?CHANGELOG[0].v:'v?',skip:()=>EMBED||!sendTarget(),
+  send:row=>{const t=sendTarget();return fetch(t.url,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:t.key||'',rows:[row]})})}}):null;
 function embedLoad(){try{const j=window.parent.ADMIN_RESP;SUM=buildSummary(j);LIVE=true;LIVE_AT=hm(new Date());renderAll()}catch(e){SUM=null;renderAll('none')}}
 async function loadData(){
   if(EMBED)return embedLoad();

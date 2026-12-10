@@ -1,4 +1,4 @@
-/* errnotes.js v1.1 (2026-12-10) — 오류 판정 코멘트. 관리 앱(admin.html)과 tools/build_summary.mjs가 함께 쓴다.
+/* errnotes.js v1.2 (2026-12-10) — 오류 판정 코멘트. 관리 앱(admin.html)과 tools/build_summary.mjs가 함께 쓴다.
    아이 정보(이름·점수·답)는 넣지 않는다. 오류 문구 유형만.
    level: ok(🟢 조치 불필요) · watch(🟡 지켜보기) · act(🔴 조치 필요). 매칭 없음 = new(🔵 확인 중, 새 오류)
    같은 id(새 오류는 같은 문구)가 같은 날 3번 이상이면 한 단계 올림(ok→watch, watch→act).
@@ -16,6 +16,23 @@
       sit: '기록을 시트로 보내다가 인터넷 끊김이 아닌 다른 이유로 실패했어요.',
       eff: '기록은 폰에 남아 있고 다음에 앱을 열거나 인터넷이 다시 연결되면 또 보내요.',
       act: '같은 문구가 며칠 이어지면 시트 연결 주소·권한을 확인해요.' },
+    // 보호자 앱(guide.html liveFetch)·관리 앱(fetchAdmin)이 시트에서 현황을 받다가 끊김
+    { id: 'net-fetch-failed', match: /^시트 조회 실패: (Load failed|Failed to fetch|NetworkError|시간 초과)/, level: 'ok',
+      title: '현황 받는 순간 인터넷 끊김',
+      sit: '보호자 앱이나 관리 앱이 시트에서 현황을 받는 순간 인터넷이 끊기거나 너무 오래 걸렸어요.',
+      eff: '보호자 앱은 저장된 요약을 보여 주고, 관리 앱은 다음 새로고침 때 다시 받아요. 기록은 그대로예요.',
+      act: '없음. 하루 3번 이상 반복되면 🟡로 바뀌어요.' },
+    { id: 'net-fetch-other', match: /^시트 조회 실패:/, level: 'watch',
+      title: '현황 받기 실패(다른 이유)',
+      sit: '시트가 오류를 돌려주거나(HTTP 오류) 받은 내용을 읽지 못했어요.',
+      eff: '그동안 보호자 앱은 저장된 요약, 관리 앱은 이전 자료를 보여 줘요.',
+      act: '같은 문구가 이어지면 Apps Script 배포·doGet 응답을 확인해요.' },
+    // 관리 앱 「아이 화면 보기」: 상태 메모를 풀지 못함(형식·압축·프로필 없음) 또는 보기 화면에 상태가 비어 있음
+    { id: 'child-view-restore', match: /^아이 화면 복원 실패:/, level: 'act',
+      title: '아이 화면 보기 복원 실패',
+      sit: '관리 앱 「아이 화면 보기」가 아이 상태를 풀지 못했어요.',
+      eff: '관리 앱의 아이 화면 보기만 안 돼요. 아이 앱과 기록에는 영향 없어요.',
+      act: '문구의 상태 시각·버전으로 상태 메모 형식을 확인해요.' },
     // window error 리스너: 다른 출처 스크립트(카톡 인앱 브라우저·확장 프로그램)가 낸 오류는 내용 없이 "Script error."로만 와요
     { id: 'script-error-xorigin', match: /^Script error\.?$/i, level: 'watch',
       title: '외부 스크립트 오류(내용 숨김)',
@@ -37,12 +54,12 @@
     const g = {};
     (rows || []).filter(r => Array.isArray(r) && String(r[3]) === '오류').forEach(r => {
       const msg = msgOf(r), note = noteOf(msg), key = note ? note.id : 'new:' + msg, p = String(r[13] || '').split(' | ');
-      const x = g[key] || (g[key] = { key, id: note ? note.id : '', note, msg, msgs: new Set(), n: 0, first: '', firstT: Infinity, last: '', lastT: -1, vers: new Set(), devs: new Set(), scrs: new Set(), days: {} });
+      const x = g[key] || (g[key] = { key, id: note ? note.id : '', note, msg, msgs: new Set(), n: 0, first: '', firstT: Infinity, last: '', lastT: -1, vers: new Set(), devs: new Set(), scrs: new Set(), srcs: new Set(), days: {} });
       const t = tsOf(r[0]) || tsOf(r[1]), d = dayOf(r[1]) || dayOf(r[0]);
       x.n++; x.msgs.add(msg); if (d) x.days[d] = (x.days[d] || 0) + 1;
       if (t <= x.firstT) { x.firstT = t; x.first = String(r[0] || ''); }
       if (t >= x.lastT) { x.lastT = t; x.last = String(r[0] || ''); x.msg = msg; }
-      const v = p.length >= 4 ? p[0] : String(r[5] || ''); if (v) x.vers.add(v); if (p.length >= 4 && p[1]) x.devs.add(p[1]); if (p.length >= 4 && p[2]) x.scrs.add(p[2]);
+      const v = p.length >= 4 ? p[0] : String(r[5] || ''); if (v) x.vers.add(v); if (p.length >= 4 && p[1]) x.devs.add(p[1]); if (p.length >= 4 && p[2]) x.scrs.add(p[2]); x.srcs.add(srcOf(p.length >= 4 ? p[2] : String(r[4] || '')));
     });
     return Object.values(g).map(x => {
       const [upDay, upN] = Object.entries(x.days).sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]))[0] || ['', 0];
@@ -53,7 +70,9 @@
   }
   // 단계별 오류 줄 수
   const counts = gs => { const c = { ok: 0, watch: 0, act: 0, new: 0 }; (gs || []).forEach(x => { c[x.level] += x.n; }); return c; };
-  const API = { ERRNOTES, judge, counts, noteOf, msgOf, dayOf, tsOf, BADGE, LNAME };
+  // 출처: 화면 칸이 "보호자 앱 …"/"관리 앱 …"이면 그 앱, 아니면 아이 앱
+  const srcOf = scr => /^보호자 앱/.test(scr) ? '보호자 앱' : /^관리 앱/.test(scr) ? '관리 앱' : '아이 앱';
+  const API = { srcOf, ERRNOTES, judge, counts, noteOf, msgOf, dayOf, tsOf, BADGE, LNAME };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else { root.ERRNOTES = ERRNOTES; root.ERRJUDGE = API; }
 })(typeof window !== 'undefined' ? window : globalThis);

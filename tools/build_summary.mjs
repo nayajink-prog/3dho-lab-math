@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// build_summary.mjs v1.1 (2026-12-10) — 관리자 응답(?admin= 결과 JSON)으로 보호자 요약(summary.json)을 만든다.
+// build_summary.mjs v1.2 (2026-12-10) — 관리자 응답(?admin= 결과 JSON)으로 보호자 요약(summary.json)을 만든다.
 // 사용: node tools/build_summary.mjs adm.json > summary.json
 //       node tools/build_summary.mjs adm.json --check   → 아침 점검용 {errors24h, errTop, openedYesterday, lastStateAt, lastVer, errLevels, newErrors, errAlert}
-// 오류 판정은 errnotes.js(관리 앱과 같은 규칙): errLevels {ok,watch,act,new} = 단계별 오류 줄 수, newErrors = 설명 없는 새 오류 문구(최대 5개, 문구만)
+// 오류 판정은 errnotes.js(관리 앱과 같은 규칙): errLevels {ok,watch,act,new} = 단계별 오류 줄 수, newErrors = 설명 없는 새 오류 "[출처] 문구"(최대 5개), errSources = 출처(아이 앱·보호자 앱·관리 앱)별 오류 줄 수
 // 계산 규칙은 prog.js(아이 앱·보호자 앱과 같은 함수). 코드·주소는 넣지 않는다(응답 파일만 읽음). send 필드는 만들지 않는다.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -20,7 +20,7 @@ const now = m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)) : 
 
 // 오류 판정: summary는 응답 전체(최근 14일), --check는 최근 24시간
 const errRows = (Array.isArray(j.errors) ? j.errors.slice(1) : []).filter(r => Array.isArray(r) && String(r[3]) === '오류');
-const errJudge = rows => { const gs = EJ.judge(rows, PROG.ymd(now)); return { errLevels: EJ.counts(gs), newErrors: gs.filter(x => x.level === 'new').slice(0, 5).map(x => x.msg.slice(0, 80)) }; };
+const errJudge = rows => { const gs = EJ.judge(rows, PROG.ymd(now)); return { errLevels: EJ.counts(gs), newErrors: gs.filter(x => x.level === 'new').slice(0, 5).map(x => `[${[...x.srcs].join('·')}] ${x.msg.slice(0, 80)}`), errSources: gs.reduce((o, x) => { x.srcs.forEach(k => { o[k] = (o[k] || 0) + x.n; }); return o; }, {}) }; };
 if (check) {
   const t24 = now.getTime() - 24 * 3600e3, e = errJudge(errRows.filter(r => (EJ.tsOf(r[0]) || EJ.tsOf(r[1])) >= t24));
   process.stdout.write(JSON.stringify({ ...PROG.morningCheck(j, now), ...e, errAlert: e.errLevels.act > 0 || e.errLevels.new > 0 }, null, 1) + '\n'); process.exit(0);

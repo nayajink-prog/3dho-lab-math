@@ -422,6 +422,7 @@ function finishRun() {
   });
   save();
   syncProg(p); // 진단·단원 확인·복습·빠른 점검·오늘의 문제가 끝나면 진도 줄
+  if (!side) setTimeout(() => sendState(p, r.res.some(x => x && x.wr) ? '서술형 제출' : '공부 끝'), 0); // 관리 앱 「아이 화면 보기」가 최신이 되게
   app.innerHTML = head('home') + `${r.kind === 'daily' ? `<div class="card hl" style="text-align:center;border-width:3px"><p style="font-size:1.15rem;font-weight:800;margin:0 0 10px">✅ 답 입력 끝! 마지막 1단계 남았어요</p><button class="primary" id="bPaper" style="width:100%;font-size:1.25rem;padding:18px">📷 풀이 사진 찍고 결과 보내기</button><p class="sub" style="margin:8px 0 0">종이에 푼 연습지를 찍어 결과와 함께 가족 단톡방(아빠)에 보내면 오늘 공부 끝이에요.</p></div>` : ''}<div class="card hl" style="text-align:center">${charSvg(badge || full === total ? 'yay' : 'cheer', 110)}<h1>${title}</h1>${badge ? `<div class="badge">🏅</div><p><b>${U(badge).title}</b></p>` : ''}<p>${msg}</p>
     <div class="stat"><div><b>${full}</b>혼자 맞힘</div><div><b>${half}</b>힌트로 맞힘</div><div><b>${total - full - half}</b>다시 볼 문제</div></div>${extra}</div>
     ${badge ? `<div class="card"><h2>✏️ 내가 선생님</h2><p>${cname()}에게 「${U(badge).title}」을 그림으로 설명해 줄래요?</p><button class="primary" id="bTeach" style="width:100%">그림 그리러 가기</button></div>` : ''}
@@ -563,14 +564,24 @@ let FLUSHING = false; // 보내는 중에 또 보내면 같은 줄이 시트에 
 function flush() {
   if (FLUSHING || !S.set.url || !S.queue.length || !navigator.onLine) return;
   const batch = S.queue.slice(); FLUSHING = true;
-  fetch(S.set.url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: S.set.key, rows: batch }) })
+  const body = JSON.stringify({ key: S.set.key, rows: batch });
+  fetch(S.set.url, { method: 'POST', mode: 'no-cors', keepalive: new Blob([body]).size < 60000, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body })
     .then(() => { S.queue = S.queue.slice(batch.length); save(); FLUSHING = false; if (S.queue.length) flush(); })
     .catch(e => { FLUSHING = false; if (navigator.onLine) reportErr('시트 전송 실패: ' + (e && e.message ? e.message : e)); });
 }
 window.addEventListener('online', flush);
+// 앱을 내릴 때(화면 끔·다른 앱) 지금 상태를 한 번 더(20분 간격·하루 8번 상한은 sendState가 지킴)
+if (!VIEW) document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { const p = S.profiles && P(); if (p) sendState(p, '앱 내림'); flush(); } });
 
 /* ===== 화면들 ===== */
 function vStart() {
+  if (VIEW === 'admin' && !S.profiles.length) {
+    try { const ps = window.parent.ADMIN_STATE; if (ps && ps.profiles && ps.profiles.length) { S = Object.assign(JSON.parse(JSON.stringify(ps)), { set: { tts: false, rate: 1, url: '', key: '' }, queue: [] }); return go('home'); } } catch (e) { }
+    const si = (() => { try { return window.parent.STATE_INFO_TXT ? window.parent.STATE_INFO_TXT() : ''; } catch (e) { return ''; } })();
+    try { window.parent.gErr && window.parent.gErr('아이 화면 복원 실패: 보기 화면에 상태 없음' + (si ? ' (' + si + ')' : '')); } catch (e) { }
+    app.innerHTML = head() + `<div class="card hl" style="text-align:center"><h1>아이 화면을 불러오지 못했어요</h1><p>${H(si || '받은 상태가 없어요')}</p><button class="primary" id="bRe" style="width:100%">다시 불러오기</button></div>`;
+    $('#bRe').onclick = () => location.reload(); return;
+  }
   if (S.profiles.length) {
     app.innerHTML = head() + `<h1>누가 공부하나요?</h1>${S.profiles.map(p => `<button class="unit" style="width:100%" data-p="${p.id}"><span class="st">${charSvg('smile', 40)}</span><span class="t"><b>${p.nick}</b><span class="sub">배지 ${G.UNITS.filter(u => p.units[u.id].badge).length}개 · 연속 ${streak(p)}일</span></span></button>`).join('')}<button class="ghost" id="bNew" style="width:100%">+ 새로 만들기</button>`;
     wire();
@@ -830,7 +841,7 @@ function vSettings() {
 }
 
 /* ===== 관리자용: 상태 스냅샷(kind '상태')과 오류(kind '오류') =====
-   상태: 하루 첫 실행·마무리 끝에 현재 프로필을 보냄(별명 외 개인정보 없음. 그림 갤러리·시트 주소·비밀 코드는 빼고, 같은 날 같은 내용이면 안 보냄).
+   상태: 하루 첫 실행·마무리·공부 끝(서술형·생각 문제 포함)·앱 내릴 때 현재 프로필을 보냄(하루 최대 8번, 앱 내림은 20분 간격). (별명 외 개인정보 없음. 그림 갤러리·시트 주소·비밀 코드는 빼고, 같은 날 같은 내용이면 안 보냄).
    메모 = "S1:" + base64(deflate-raw(JSON)) (CompressionStream 없으면 "J1:" + JSON), 4만 자 이하. */
 const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
 async function packState(o) {
@@ -852,11 +863,14 @@ async function sendState(p, when) {
   STATE_BUSY = true;
   try {
     const o = snapOf(p, false), h = G.hash(JSON.stringify(o.prof)).toString(36), d = today(); // 보낸 시각(at)은 빼고 비교
-    if (p.stateLast && p.stateLast.d === d && p.stateLast.h === h) return;
+    const L = p.stateLast && p.stateLast.d === d ? p.stateLast : { d, h: '', n: 0, t: 0 };
+    if (L.h === h) return;
+    if ((L.n || 0) >= 8) return;
+    if (when === '앱 내림' && Date.now() - (L.t || 0) < 20 * 60e3) return; // 앱 내림만 20분 간격(공부 끝·서술형 제출은 바로)
     let memo = await packState(o);
     if (memo.length > 40000) memo = await packState(snapOf(p, true));
     if (memo.length > 40000) return;
-    p.stateLast = { d, h }; save();
+    p.stateLast = { d, h, n: (L.n || 0) + 1, t: Date.now() }; save();
     sendRow({ date: d, nick: p.nick, kind: '상태', unit: when, label: APP_VER, correct: '', half: '', total: '', score: '', hints: '', mins: '', words: '', note: memo });
   } catch (e) { } finally { STATE_BUSY = false; }
 }
