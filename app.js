@@ -31,7 +31,8 @@ let S = (() => {
   try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; }
 })();
 S.profiles = S.profiles || []; S.set = Object.assign({ tts: true, rate: 0.9, url: '', key: '' }, S.set || {}); S.queue = S.queue || [];
-if (VIEW) { S.set.url = ''; S.set.key = ''; S.queue = []; } // 보기 전용·시험 모드는 시트로 아무것도 보내지 않는다
+if (VIEW) { S.set.url = ''; S.set.key = ''; S.queue = []; }
+if (VIEW) try { document.documentElement.classList.add('vw-' + VIEW); } catch (e) { } // 관리 앱 프레임 안: 바깥 여백을 줄여 폭을 넓게(index.html .vw-admin) // 보기 전용·시험 모드는 시트로 아무것도 보내지 않는다
 const save = () => { if (VIEW === 'admin') return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('저장 공간이 부족해요. 그림 갤러리를 조금 지워 주세요.'); } };
 const P = () => S.profiles.find(p => p.id === S.cur);
 // 단원이 늘어나면 예전 프로필에 칸을 채운다. 앞 단원이 다 끝났으면 다음 단원을 연다.
@@ -825,7 +826,8 @@ function vDraw() {
 }
 // 업데이트 내역(날짜별, 최신이 위)
 function changelogHtml() {
-  return `<ul style="margin:8px 0 0;padding-left:18px">${(typeof CHANGELOG !== 'undefined' ? CHANGELOG : []).filter(c => c.kid).map(c => `<li style="margin-bottom:6px"><b>${c.d}</b> · <span class="sub">${c.v}</span><br>${c.t.map(H).join(' / ')}</li>`).join('')}</ul>`;
+  const list = (typeof CHANGELOG !== 'undefined' ? CHANGELOG : []).filter(c => c.kid);
+  return typeof UPD !== 'undefined' && UPD.clHtml ? UPD.clHtml(list, H) : `<ul>${list.map(c => `<li><b>${c.d}</b> · ${c.v}<br>${c.t.map(H).join(' / ')}</li>`).join('')}</ul>`;
 }
 function vSettings() {
   const p = P();

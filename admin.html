@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="lab.css">
 <style>
 .phone{width:100%;max-width:420px;height:min(78vh,760px);border:1px solid var(--line);border-radius:18px;background:var(--surface);display:block}
+@media (max-width:600px){section[data-r=guide] .phone,section[data-r=child] .phone{width:calc(100% + 20px);max-width:none!important;margin:0 -10px;border-radius:10px;height:calc(100dvh - 140px)}section[data-r=child] .stack{gap:8px}}
 .errs td{white-space:normal}.errs td.msg{min-width:180px;word-break:break-all}
 .errc{display:grid;gap:4px}.errc h3{margin:0;font-size:16px}.errc .kv2{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:14px}.errc .kv2 b{color:var(--muted);font-weight:600}.errc .meta{font-size:12px;color:var(--muted);word-break:break-all}.errc .up{font-size:13px;font-weight:700;color:var(--warn)}.errc.lv-act{border-left:4px solid var(--bad)}.errc.lv-watch{border-left:4px solid var(--warn)}.errc.lv-new{border-left:4px solid var(--accent)}.errc.lv-ok{border-left:4px solid var(--good)}.errok>summary{cursor:pointer;font-weight:600;padding:6px 0}.errsum{font-size:15px;font-weight:700}
 .cnt{display:inline-block;min-width:28px;text-align:center;font-weight:700;border-radius:999px;padding:0 8px;background:var(--bad-soft);color:var(--bad)}

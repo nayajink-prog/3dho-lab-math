@@ -97,3 +97,20 @@ b.k{background:var(--sunk);padding:0 6px;border-radius:5px;font-weight:600}
 section[data-r]>.secclose+.panel>h2,section[data-r]>.secclose+.panel>h3{padding-right:96px}
 .wbox{border-top:1px solid var(--line);padding:8px 0}.wbox:first-of-type{border-top:0}
 .nw10 td{white-space:normal;vertical-align:top;font-size:14px}.nw10 td:first-child{min-width:96px}.news10 summary{cursor:pointer;list-style:none}.news10 summary::-webkit-details-marker{display:none}
+/* v1.1 모바일 가독성(600px 이하): table.stk는 행마다 카드로 쌓기(첫 칸 = 카드 제목, 나머지 칸 = 작은 라벨 + 본문). 데스크톱은 표 그대로 */
+:root{--lbl:#4f6380}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--lbl:#a9bdd8}}
+:root[data-theme="dark"]{--lbl:#a9bdd8}
+@media (max-width:600px){
+  body{font-size:15px}
+  table.stk,table.stk tbody,table.stk tr,table.stk td{display:block;width:100%}
+  table.stk thead{display:none}
+  table.stk tr{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 10px}
+  table.stk td{border:0;padding:3px 0;white-space:normal;font-size:15px;line-height:1.6;min-width:0!important}
+  table.stk td:first-child{font-size:16px;font-weight:700;padding:0 0 4px;border-bottom:1px solid var(--line);margin-bottom:4px}
+  table.stk td[data-label]:not(:first-child)::before{content:attr(data-label);display:block;font-size:13px;font-weight:600;color:var(--lbl);line-height:1.4;margin-top:4px}
+  .tablewrap:has(table.stk){overflow:visible}
+  .emb .wrap{padding-left:6px;padding-right:6px}
+  .emb .panel{padding:10px;border-radius:10px}
+  .emb table.stk tr{padding:8px 10px}
+}
