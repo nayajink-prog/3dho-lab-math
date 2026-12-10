@@ -53,6 +53,7 @@
 
 <script src="changelog.js"></script>
 <script src="prog.js"></script>
+<script src="upd.js"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -173,6 +174,7 @@ $('#delCode').onclick=()=>{LS('g3-admin',null);RESP=null;window.ADMIN_RESP=null;
 // 보이는 동안 1분마다 새로
 setInterval(()=>{if(document.visibilityState==='visible'&&LS('g3-admin')&&RESP)load(false)},60000);
 route();load(true);
+if(typeof CHANGELOG!=='undefined')UPD.auto({cur:CHANGELOG[0].v,mount:()=>document.querySelector('main.wrap')});
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 </body></html>

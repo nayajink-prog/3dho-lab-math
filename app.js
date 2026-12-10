@@ -598,7 +598,7 @@ function vHome() {
     if (wrongDue && (!set || set.done)) main += `<div class="card"><h2>🔁 다시 볼 문제 ${wrongDue}개</h2><button class="ghost" id="bWrong" style="width:100%">복습하기</button></div>`;
   }
   const badges = G.UNITS.filter(x => p.units[x.id].badge).length;
-  app.innerHTML = head() + `${NEWVER && !dismissed(NEWVER) ? `<div id="updBar" style="display:flex;align-items:center;gap:8px;padding:6px 10px;margin:0 0 8px;border:1.5px solid var(--acc);border-radius:12px;font-size:.95rem;line-height:1.2;white-space:nowrap"><span style="flex:1;font-weight:800;overflow:hidden;text-overflow:ellipsis">🔄 새 버전이 있어요</span><button class="primary sm" id="bUpd" style="padding:4px 12px">업데이트</button><button class="ghost sm" id="bUpdX" aria-label="닫기" style="padding:4px 10px">✕</button></div>` : ''}<div class="hello">${charSvg('smile')}<div class="bubble">안녕 ${p.nick}! ${cname()}랑 오늘도 한 칸 가 볼까?</div></div>
+  app.innerHTML = head() + `${NEWVER && !UPD.later(NEWVER) ? UPD.cardHtml(UPD.pending(NEWLIST, APP_VER, true), H) : ''}<div class="hello">${charSvg('smile')}<div class="bubble">안녕 ${p.nick}! ${cname()}랑 오늘도 한 칸 가 볼까?</div></div>
   <div class="stat" style="margin:12px 0 14px"><div><b>${streak(p)}</b>연속 일수 🔥</div><div><b>${badges}</b>배지 🏅</div><div><b>${p.wrong.length}</b>복습 대기 🔁</div></div>
   ${p.diag ? homePlanHtml(p) : ''}
   ${main}
@@ -617,8 +617,7 @@ function vHome() {
   wire();
   nudge(app.querySelector('.card.hl .primary'));
   const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
-  on('#bUpd', () => doUpdate(true));
-  on('#bUpdX', () => { try { localStorage.setItem('m3dho-dismiss', NEWVER); } catch (e) { } const x = $('#updBar'); if (x) x.remove(); });
+  if (NEWVER) UPD.bind(app, () => doUpdate(true), NEWVER); // [업데이트] / [나중에]·✕(이번 실행에서만 숨김)
   on('#bDiag', () => startRun('diag', null, itemsFor(p, 'diag')));
   on('#bLesson', () => go('lesson/' + u.id));
   on('#bDaily', () => startRun('daily', set.u, set.items, set.label));
@@ -1058,11 +1057,12 @@ function vPrintTest() {
 
 /* ===== 앱 업데이트 ===== */
 // 새 버전 확인: 서버의 changelog.js 맨 위 버전과 지금 버전(APP_VER)을 비교. 기록·진도(localStorage)와 녹음 캐시는 건드리지 않는다.
-let NEWVER = null, SWREG = null;
-const dismissed = v => { try { return localStorage.getItem('m3dho-dismiss') === v; } catch (e) { return false; } }; // ✕로 닫은 버전은 다시 띄우지 않음
+let NEWVER = null, NEWLIST = null, SWREG = null;
+try { localStorage.removeItem('m3dho-dismiss'); } catch (e) { } // 예전 영구 숨김은 쓰지 않는다(나중에 = 이번 실행만)
 const latestRemote = () => fetch('changelog.js', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(t => (/v:\s*'([^']+)'/.exec(t) || [])[1] || null).catch(() => null);
-function markNew(v) { if (!v || v === APP_VER || NEWVER === v) return; NEWVER = v; if ((location.hash.slice(1) || 'home') === 'home' && !RUN) vHome(); } // 홈에서만 띠를 띄운다(문제 푸는 중엔 X)
-async function checkUpdate() { markNew(await latestRemote()); }
+function markNew(v, list) { if (list) NEWLIST = list; if (!v || v === APP_VER || NEWVER === v) return; NEWVER = v; if ((location.hash.slice(1) || 'home') === 'home' && !RUN) vHome(); } // 홈에서만 띠를 띄운다(문제 푸는 중엔 X)
+async function checkUpdate() { const list = await UPD.fetchList(); markNew(list && list[0] ? list[0].v : null, list); }
+if (!VIEW) document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
 async function doUpdate(manual) {
   try { if (SWREG) await SWREG.update(); } catch (e) { }
   const v = await latestRemote();
@@ -1080,7 +1080,11 @@ if (!VIEW && 'serviceWorker' in navigator) addEventListener('load', () => naviga
 }).catch(() => { }));
 if (!VIEW) setTimeout(checkUpdate, 1500);
 // 업데이트 직후 한 번: "v…로 업데이트됐어요 · 바뀐 점"
-if (!VIEW) (() => { let last = null; try { last = localStorage.getItem('m3dho-ver'); localStorage.setItem('m3dho-ver', APP_VER); } catch (e) { } if (last && last !== APP_VER && typeof CHANGELOG !== 'undefined' && CHANGELOG[0]) setTimeout(() => toast(`${APP_VER}로 업데이트됐어요 · 바뀐 점: ${CHANGELOG[0].t.join(' / ')}`, 4000), 800); /* 한 버전에 한 번(m3dho-ver), 4초 뒤 사라짐 */ })();
+if (!VIEW) (() => { let last = null; try { last = localStorage.getItem('m3dho-ver'); localStorage.setItem('m3dho-ver', APP_VER); } catch (e) { }
+  if (!last || last === APP_VER || typeof CHANGELOG === 'undefined') return;
+  // 지난 버전 이후 아이용(kid:true) 항목만. 없으면 한 줄만. 한 버전에 한 번, 4초 뒤 사라짐
+  const items = UPD.pending(CHANGELOG, last, true);
+  setTimeout(() => toast(items.length ? `새 버전으로 업데이트됐어요 · ${items.map(c => c.t[0]).join(' / ')}` : '새 버전으로 업데이트됐어요', 4000), 800); })();
 
 /* ===== 라우터 ===== */
 function route() {
