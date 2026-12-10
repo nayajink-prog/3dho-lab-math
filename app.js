@@ -658,7 +658,7 @@ function vHome() {
       main += `<div class="card hl"><h2>📅 오늘의 문제 · ${set.label}</h2><p class="sub">${su.no}. ${su.title}${set.items.some(x => x.wi) ? ` · 🔁 복습 ${set.items.filter(x => x.wi).length}개 포함` : ''}</p>
       ${set.done && !set.photo ? `<p style="font-weight:800">거의 끝! 풀이 사진을 찍어 결과와 함께 가족 단톡방(아빠)에 보내요.</p><button class="primary" id="bPaper" style="width:100%">📷 풀이 사진 찍고 결과 보내기</button>${alreadyBtn()}`
       : set.done ? `<p style="font-weight:800">${wrapOf(p).fed ? '오늘 공부 끝! 내일 또 만나요 🎉' : '답 입력·사진 끝! 위에서 1분 마무리를 해요 🌙'}</p><button class="ghost" id="bAgain" style="width:100%">한 번 더 풀어 보기</button>` : `<p>모두 <b>${set.items.length}문제</b>. <b>종이에 연필로 풀이를 쓰면서</b> 풀고, 다 풀면 답을 입력해요. 끝나면 풀이 사진을 아빠에게 보내요.</p>
-      <div class="row"><button class="ghost" id="bPrint">🖨️ 연습지 출력</button><button class="primary" id="bDaily">✏️ 풀기·답 입력</button></div>
+      ${NP_ON() ? `<button class="primary" id="bNoPrint" style="width:100%;margin-bottom:8px">🖨️ 프린터 없이 하기</button>` : ''}<div class="row"><button class="ghost" id="bPrint">🖨️ 연습지 출력</button><button class="primary" id="bDaily">✏️ 풀기·답 입력</button></div>
       <button class="ghost" id="bMom" style="width:100%;margin-top:8px">👩 엄마에게 출력 부탁하기</button>`}
       ${set.extra ? (set.extra.done ? `<p class="sub" style="margin:8px 0 0">➕ 추가 연습지 ${set.extra.label} 끝 ✓</p>` : `<button class="ghost sm" id="bExtra" style="width:100%;margin-top:8px">➕ 추가 연습지 답 입력 (선택 · ${set.extra.label})</button>`) : ''}</div>`;
       if (u.id === set.u && p.units[u.id].st === 'learn' && p.units[u.id].days >= CHECK_DAYS) main += `<div class="card"><h2>🎯 단원 확인 도전</h2><p class="sub">10문제 중 8개 (힌트를 연 문제는 반 개로 쳐요)</p><button class="ghost" id="bCheck" style="width:100%">도전하기</button></div>`;
@@ -695,6 +695,7 @@ function vHome() {
   on('#bDaily', () => startRun('daily', set.u, set.items, set.label));
   on('#bAgain', () => startRun('similar', set.u, set.items.map(x => ({ ...x, seed: (x.seed ^ 0x51ed27) >>> 0, wi: undefined })), set.label));
   on('#bPrint', () => { extraSet(p, set); printSet(set); });
+  on('#bNoPrint', () => go('noprint'));
   on('#bExtra', () => startRun('extra', set.u, set.extra.items, set.extra.label));
   on('#bPaper', () => paperPhoto());
   on('#bSentAlready', alreadySent);
@@ -837,6 +838,7 @@ function vSettings() {
   <div class="card"><h2>✨ 새로 바뀐 점</h2><button class="ghost" id="sNews" style="width:100%">새로 바뀐 점 다시 보기</button></div>
   <div class="card"><h2>🔄 앱 업데이트</h2><p class="sub" style="margin:0 0 8px">지금 버전 <b>${APP_VER}</b> · 기록과 진도는 그대로 남아요.</p><button class="ghost" id="sUpd" style="width:100%">🔄 최신 버전으로 업데이트</button>
   <details style="margin-top:10px"><summary style="font-weight:800;cursor:pointer">📋 업데이트 내역</summary>${changelogHtml()}<button class="ghost sm" type="button" onclick="this.closest('details').open=false" style="width:100%;margin-top:6px">접기 ▴</button></details></div>
+  <div class="card"><div class="switch"><span>🖨️ 프린터 없이 하기</span><button class="ghost sm" id="sNp">${NP_ON() ? '켜짐' : '꺼짐'}</button></div></div>
   <div class="card"><h2>읽어주기</h2><div class="switch"><span>소리 내어 읽기</span><button class="ghost sm" id="sTts">${S.set.tts ? '켜짐 🔊' : '꺼짐 🔇'}</button></div>
   <div class="switch"><span>읽는 속도</span><span class="row" style="flex:none;gap:6px"><button class="ghost sm ${S.set.rate < 0.95 ? 'primary' : ''}" data-r="0.85">천천히</button><button class="ghost sm ${S.set.rate >= 0.95 ? 'primary' : ''}" data-r="1">보통</button></span></div>
   <label class="f">기기 목소리 (문제 읽기용)</label><select id="sVoice">${(('speechSynthesis' in window) ? speechSynthesis.getVoices().filter(v => /^ko/i.test(v.lang)) : []).map(v => `<option ${VOICE && v.name === VOICE.name ? 'selected' : ''}>${v.name}</option>`).join('') || '<option>이 기기에는 한국어 목소리가 없어요</option>'}</select>
@@ -850,6 +852,7 @@ function vSettings() {
   <button class="primary" id="sSave" style="width:100%">저장</button>`;
   wire();
   $('#sTts').onclick = () => { S.set.tts = !S.set.tts; save(); vSettings(); };
+  $('#sNp').onclick = () => { S.set.noprint = !NP_ON(); save(); vSettings(); };
   app.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { S.set.rate = +b.dataset.r; save(); vSettings(); });
   $('#sTest').onclick = () => tts('분모가 다른 분수는 먼저 통분해요. 2분의 1은 6분의 3이에요.', true);
   const sv = $('#sVoice'); if (sv) sv.onchange = () => { S.set.voice = sv.value; save(); pickVoice(); tts('이 목소리로 문제를 읽어 줄게요. 2분의 1 더하기 3분의 1은 얼마일까요?', true); };
@@ -934,15 +937,24 @@ function syncProg(p) {
 /* ===== 새로 바뀐 점(12월 10일) — 업데이트 뒤 처음 열 때 1회, 설정 「새로 바뀐 점 다시 보기」. 문구는 승인본 그대로 ===== */
 const NEWS_ID = '2026-12-10';
 const NEWS = [{"t": "✍️ 서술형 문제가 생겼어", "b": ["오늘의 문제 마지막 ⑩번은 서술형이야.", "답만 쓰는 게 아니라, 어떻게 풀었는지 종이에 5칸으로 써 보는 거야.", "① 무엇을 구하는지 ② 식 ③ 계산 ④ 답(단위까지) ⑤ 왜 그렇게 했는지", "처음 1주는 연습지 첫 장에 있는 예시를 보고 **똑같이 따라 써도 괜찮아!**"]}, {"t": "✍️ 종이에 쓰고, 앱에 옮겨 써", "b": ["서술형과 생각 문제는 종이에 먼저 풀어. 그다음 앱 칸에 그대로 옮겨 써. 길게 써도 괜찮아.", "다 쓰면 모범 답안을 보고 ○/△로 스스로 체크해. 체크는 솔직하게 해도 돼."]}, {"t": "📝 답 모양이 적혀 있어", "b": ["문제 밑에 「대분수로 답해요」처럼 작은 글씨가 생겼어.", "그 모양으로 쓰면 돼. 혹시 다른 모양으로 써도 값이 맞으면 정답이고,", "내가 바른 모양을 알려 줄게."]}, {"t": "✏️ 문장 문제는 먼저 「구하는 것」", "b": ["긴 문장 문제는 풀기 전에 연습지에 「구하는 것」을 먼저 쓰고, 조건에 밑줄을 그어 봐.", "앱에서 답을 확인하면 구하는 것은 노랑, 조건은 파랑으로 보여 줘."]}, {"t": "🧠 생각 문제가 생겼어", "b": ["이미 끝낸 단원에서 하루 1개, 계산 문제 대신 '생각 문제'가 나와.", "답만 쓰는 게 아니라 왜 그런지 내 말로 써 보는 문제야.", "친구의 틀린 풀이를 고쳐 보기도 하고, 맞는 식을 골라 보기도 해."]}, {"t": "👨 아빠가 확인해 줘", "b": ["다 하고 카톡을 보내면 아빠가 읽고 칸마다 확인해.", "다음에 앱을 열면 아빠 한마디와 결과가 보여.", "오늘 공부 완료와 연속 기록은 제출하는 순간 바로 인정돼."]}, {"t": "🔧 다지는 중 · 🔄 새 버전 카드", "b": ["빠른 점검에서 헷갈린 단원은 「다지는 중」이 돼. 진도는 그대로고, 헷갈린 것만 한 번 더 연습하는 거야.", "앞으로 새 버전이 나오면 홈 위에 파란 카드가 떠. [업데이트]를 눌러 줘!"]}];
-const newsSeen = () => { try { return localStorage.getItem('m3dho-news') === NEWS_ID; } catch (e) { return true; } };
+const NEWS_NP = { t: '🖨️ 프린터가 쉬는 동안엔 공책에 풀어', b: ['프린터가 고장 나서 당분간 연습지를 못 뽑아. 홈의 「🖨️ 프린터 없이 하기」를 누르면 문제가 크게 나와. 공책에 번호랑 문제를 쓰고 풀면 돼. 막히면 같은 화면에서 그림 힌트를 볼 수 있어. 다 풀면 공책을 찍어서 보내 줘!'] };
+NEWS.unshift(NEWS_NP);
+const NEWS_NP_ID = '2026-12-11-np';
+const npNewsSeen = () => { try { return localStorage.getItem('m3dho-news-np') === NEWS_NP_ID; } catch (e) { return true; } };
+const newsSeen = () => { try { return localStorage.getItem('m3dho-news') === NEWS_ID && npNewsSeen(); } catch (e) { return true; } };
 function showNews(i) {
   if (!$('#sheetIn')) return;
+  // 12월 10일 카드를 이미 본 아이에게는 새 프린터 카드 1장만
+  const only = !i && !npNewsSeen() && (() => { try { return localStorage.getItem('m3dho-news') === NEWS_ID; } catch (e) { return false; } })();
+  if (only) { const c = NEWS[0], b = t => hx(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    sheet(`<div class="news"><div class="hello">${charSvg('yay', 64)}<h2 style="margin:0">${hx(c.t)}</h2></div>${c.b.map(x => `<p>${b(x)}</p>`).join('')}<div class="row" style="margin-top:12px"><button class="primary" id="nNext">알겠어! 시작하기</button></div></div>`);
+    $('#shClose').hidden = true; $('#nNext').onclick = () => { try { localStorage.setItem('m3dho-news-np', NEWS_NP_ID); } catch (e) { } closeSheet(); }; return; }
   i = i || 0; const c = NEWS[i], last = i === NEWS.length - 1, b = t => hx(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
   sheet(`<div class="news"><p class="sub" style="margin:0 0 6px">새로 바뀐 점 ${i + 1}/${NEWS.length}</p><div class="hello">${charSvg(last ? 'yay' : 'smile', 64)}<h2 style="margin:0">${hx(c.t)}</h2></div>${c.b.map(x => `<p>${b(x)}</p>`).join('')}
   <div class="row" style="margin-top:12px">${i ? '<button class="ghost" id="nPrev">◀ 이전</button>' : ''}<button class="primary" id="nNext">${last ? '알겠어! 시작하기' : '다음 ▶'}</button></div></div>`);
   $('#shClose').hidden = true;
   const pv = $('#nPrev'); if (pv) pv.onclick = () => showNews(i - 1);
-  $('#nNext').onclick = () => { if (!last) return showNews(i + 1); try { localStorage.setItem('m3dho-news', NEWS_ID); } catch (e) { } closeSheet(); };
+  $('#nNext').onclick = () => { if (!last) return showNews(i + 1); try { localStorage.setItem('m3dho-news', NEWS_ID); localStorage.setItem('m3dho-news-np', NEWS_NP_ID); } catch (e) { } closeSheet(); };
 }
 /* ===== 아빠 검토 결과(서술형·생각 문제) =====
    POST {key, action:'reviews'} → {ok, reviews:[{rid,marks,total,max,note,at}]} (docs/gas_review_contract.md). 못 받으면 조용히 「아빠 검토 중」 */
@@ -1171,6 +1183,34 @@ function hintPage(parts, label) {
   <div class="pans">${sec.map(x => `<div><b>${x.tag} 정답 (거꾸로)</b> · ${x.ans}</div>`).join('')}</div></div>`;
 }
 
+/* ===== 🖨️ 프린터 없이 하기(집 프린터가 쉬는 동안) =====
+   오늘의 문제·생각 문제·서술형을 한 화면에 큰 글씨로 → 공책에 번호·문제·풀이를 쓰고 → 답 입력·사진(공책 사진도 markPhoto로 인정)은 그대로.
+   문제마다 [그림 힌트](연습지 마지막 장과 같은 내용), 정답은 맨 아래 거꾸로. 시트에는 그날 '연습지' 줄 메모에 "프린터 없이(공책)". 설정에서 끄면 홈 버튼 숨김 */
+const NP_ON = () => S.set.noprint !== false;
+function vNoPrint() {
+  const p = P(), set = p && p.sets && p.sets.daily;
+  if (!set || set.date !== today()) return go('home');
+  if (!set.np) { set.np = true; save(); sendRow({ date: today(), nick: p.nick, kind: '연습지', unit: U(set.u).title, label: set.label, correct: '', half: '', total: set.items.length, score: '', hints: '', mins: '', words: '', note: `프린터 없이(공책) · ${dadLink(set)}` }); }
+  const circ = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬'.split(''), bold = t => H(t).replace(/class="w"/g, 'style="font-weight:800"');
+  const prs = set.items.map(it => G.make(it.u, it.lv, it.seed, it.es, it.th));
+  const esRows = (x, fill) => [['①', '구하는 것', 'ask'], ['②', '식', 'expr'], ['③', '계산', 'calc'], ['④', '답(단위)', 'ans'], ['⑤', '이유', 'why']].map(([k, lab, f]) => `<div class="npr"><b>${k}</b> ${lab}${fill ? ` <span>${bold(x.es[f])}</span>` : ''}</div>`).join('');
+  const one = (pr, i) => {
+    let b = `<div class="npq"><span class="npn">${circ[i]}</span>${set.items[i].wi ? '🔁 ' : ''}${pr.es ? '✍️ <b>서술형</b> · ' : pr.th ? `🧠 <b>생각 문제</b> · ${U(pr.u).no}단원 ` : ''}${bold(pr.q)}</div><p class="npf">(${G.fmtOf(pr)}${pr.es && pr.es.unit ? ` · 단위 ${bold(pr.es.unit)}` : ''})</p>`;
+    if (pr.inp === 'choice') b += `<div class="npc">${pr.choices.map(c => `<span>○ ${bold(c)}</span>`).join('')}</div>`;
+    if (pr.es) { const ex = G.make(set.u, 'mid', (pr.seed ^ 0x2468ace) >>> 0, 3); b += `<div class="npx"><div class="sub"><b>📖 예시 답안 (이렇게 써요)</b></div><p>${bold(ex.q)}</p>${esRows(ex, true)}</div><div class="npx">${esRows(pr, false)}</div>`; }
+    return `<div class="card npi">${b}<button class="ghost sm" data-nh="${i}">🔍 그림 힌트</button><div class="nph" id="nh${i}" hidden>${bold(pr.hint1)}${pr.steps[0].fig}</div></div>`;
+  };
+  const ans = prs.map((pr, i) => `${circ[i]} ${pr.th ? (pr.inp === 'none' ? '(까닭 쓰기)' : bold(pr.ansT)) : pr.es ? `② ${bold(pr.es.expr)} ④ ${bold(pr.es.ans)}` : bold(pr.ansT)}`).join(' &nbsp; ');
+  app.innerHTML = head('home') + `<h1>🖨️ 프린터 없이 하기</h1><p class="sub">${U(set.u).no}. ${U(set.u).title} · ${set.label}</p>
+  <div class="card hl nphow"><h2>공책 쓰는 법</h2><div class="npl">① 4/5 ○ 3/7 ← 번호와 문제 그대로</div><div class="npl"> 풀이: 통분하면 28/35, 15/35 → 4/5가 커요</div><div class="npl">⑩ 서술형: 「①구하는 것 ②식 ③계산 ④답 ⑤이유」 칸 이름을 공책에 먼저 쓰고 채워요</div></div>
+  <button class="primary npgo" style="width:100%;margin-bottom:12px">✏️ 답 입력하러 가기</button>
+  ${prs.map(one).join('')}
+  <div class="card"><div class="sub"><b>오늘 ${set.label} 정답 (거꾸로)</b></div><div class="npa">${ans}</div></div>
+  <button class="primary npgo" style="width:100%">✏️ 답 입력하러 가기</button>`;
+  wire();
+  app.querySelectorAll('[data-nh]').forEach(b => b.onclick = () => { const h = $('#nh' + b.dataset.nh); h.hidden = !h.hidden; });
+  app.querySelectorAll('.npgo').forEach(b => b.onclick = () => startRun('daily', set.u, set.items, set.label));
+}
 // 보호자 시험 출력: 프로필 없이 1단원 예시 10문제로 프린터·양면 방향 확인 (guide.html에서 연결)
 function vPrintTest() {
   app.innerHTML = head() + `<h1>🖨️ 시험 출력</h1><div class="card hl"><p>프린터 확인용 예시 연습지예요(1단원 10문제). 아이 기록에는 남지 않아요.</p>
@@ -1233,6 +1273,7 @@ function route() {
   if (h === 'draw') return vDraw();
   if (h === 'settings') return vSettings();
   if (h === 'wrap') return vWrap();
+  if (h === 'noprint') return vNoPrint();
   if (h === 'promise') return vPromise();
   if (h === 'tour') return vTour(0);
   vHome();
