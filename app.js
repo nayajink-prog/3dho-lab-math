@@ -533,7 +533,7 @@ function vDadView(code) {
   } catch (e) { app.innerHTML = head() + '<div class="card"><p>연습지 링크가 잘못됐어요. 카톡의 링크를 다시 눌러 주세요.</p></div>'; wire(); return; }
   const prs = st.items.map(it => G.make(it.u, it.lv, it.seed, it.es, it.th));
   app.innerHTML = head() + `<h1>👨‍👩‍👧 보호자용 연습지</h1><p class="sub">${md(st.date)} · 번호 <b>${H(st.label)}</b> · ${U(st.u).no}. ${U(st.u).title} · ${prs.length}문제</p>
-  <div class="card"><h2>🖨️ 엄마가 출력하기</h2><p class="sub" style="margin:0 0 8px">아이 앱과 똑같은 연습지(앞면 문제, 뒷면 그림 힌트·거꾸로 정답)가 나와요. 양면이면 긴 쪽 넘기기.</p><button class="primary" id="bDvPrint" style="width:100%">🖨️ 연습지 출력</button></div>
+  <div class="card"><h2>🖨️ 엄마가 출력하기</h2><p class="sub" style="margin:0 0 8px">아이 앱과 똑같은 연습지가 나와요. 한 면 인쇄로, 그림 힌트·거꾸로 정답은 마지막 장에 모여 있어요.</p><button class="primary" id="bDvPrint" style="width:100%">🖨️ 연습지 출력</button></div>
   <div class="card hl"><h2>통화 때 이렇게</h2><ul style="margin:0;padding-left:20px"><li>"오늘 몇 번이 제일 헷갈렸어?"</li><li>답 대신 "그림으로 그리면 어떻게 돼?"</li><li>아이가 설명하면, 아래 그림 풀이와 맞춰 보기만 해요.</li></ul><p class="sub" style="margin:8px 0 0">🔁 표시는 예전에 틀려서 다시 나온 문제예요.</p></div>
   ${prs.map((pr, i) => `<div class="card dv"><div class="dq"><b>${CIRC[i]}</b> ${st.items[i].wi ? '🔁 ' : ''}${H(pr.q)}</div>${pr.qfig || ''}
   <details><summary>정답</summary><p style="font-size:1.15rem"><b>${H(pr.ansT)}</b></p>${pr.es ? `<p class="sub" style="margin:0">✍️ 서술형 · ${ES_STAGE[pr.es.stage]}<br>① ${H(pr.es.ask)} ② ${H(pr.es.expr)} ③ ${H(pr.es.calc)} ④ ${H(pr.es.ans)} ⑤ ${H(pr.es.why)}</p>` : ''}</details>
@@ -709,7 +709,7 @@ const TOUR = [
     demo: () => `<div class="stat"><div><b>🔥</b>연속 일수</div><div><b>🏅</b>배지</div><div><b>🔁</b>복습 대기</div></div><p class="sub" style="margin-top:10px">홈 화면 맨 위에는 며칠째 하고 있는지, 배지 몇 개 모았는지, 다시 볼 문제가 몇 개인지 나와요.</p>` },
   { t: '1. 매일 할 일은 「오늘의 문제」', say: '앱을 열면 오늘의 문제가 있어. 연습지를 출력해서 종이에 풀고, 다 풀면 답을 앱에 넣으면 돼.',
     demo: () => `<div class="card hl" style="margin:0"><h2>📅 오늘의 문제 · 1-01</h2><p class="sub">문제 위에 있는 <b>오늘의 번호</b>가 연습지와 같아요</p><div class="row"><button class="ghost" disabled>🖨️ 연습지 출력</button><button class="primary" disabled>✏️ 풀기·답 입력</button></div></div>
-    <ol style="margin:12px 0 0;padding-left:20px"><li>🖨️ 연습지를 출력해요</li><li>✏️ 독서실에서 종이에 풀어요</li><li>🔍 막히면 연습지 <b>뒷면 그림 힌트</b>를 봐요</li><li>📱 집에 와서 「풀기·답 입력」에 답을 넣어요</li><li>📷 마지막으로 <b>풀이 사진</b>을 찍어 아빠에게 보내면 오늘 공부 끝!</li></ol>` },
+    <ol style="margin:12px 0 0;padding-left:20px"><li>🖨️ 연습지를 출력해요</li><li>✏️ 독서실에서 종이에 풀어요</li><li>🔍 막히면 연습지 <b>마지막 장 그림 힌트</b>를 봐요</li><li>📱 집에 와서 「풀기·답 입력」에 답을 넣어요</li><li>📷 마지막으로 <b>풀이 사진</b>을 찍어 아빠에게 보내면 오늘 공부 끝!</li></ol>` },
   { t: '2. 분수 답 쓰는 법', say: '분수는 위 칸에 위 숫자, 아래 칸에 아래 숫자를 써. 막대 과자 6조각 중 5조각을 먹었으면? 직접 써 보자!', need: true,
     demo: () => `${G.bars([{ n: 6, f: 'aaaaa' }])}<p style="font-weight:700;text-align:center">6조각 중 5조각을 먹었어요. 분수로 쓰면?</p><div class="ans"><div class="stack"><input name="n" inputmode="numeric" placeholder="위"><hr><input name="d" inputmode="numeric" placeholder="아래"></div></div><button class="primary" data-try style="width:100%">확인</button><div data-fb></div>`,
     check: el => el.querySelector('[name=n]').value.trim() === '5' && el.querySelector('[name=d]').value.trim() === '6', ok: '잘했어! {5/6}처럼 아래는 전체 조각 수, 위는 먹은 조각 수야.', no: '위 칸에 5, 아래 칸에 6을 써 볼까?' },
@@ -1087,13 +1087,15 @@ function vPromise() {
 /* ===== 출력 연습지 ===== */
 function printSet(set) {
   const p = P();
-  $('#print').innerHTML = printPages(set, p, false) + (set.extra ? printPages({ ...set.extra, date: set.date, u: set.u, dv: set.dv }, p, true) : '');
+  const ex = set.extra ? { ...set.extra, date: set.date, u: set.u, dv: set.dv } : null;
+  // 한 면 인쇄 기준: 서술형·생각 문제 → 오늘의 문제 → (추가 연습지) → 힌트·정답 한 장
+  $('#print').innerHTML = printPages(set, p, false) + (ex ? printPages(ex, p, true) : '') + hintPage([{ set, tag: `오늘 ${set.label}` }, ...(ex ? [{ set: ex, tag: `추가 ${ex.label}` }] : [])], set.label);
   // 쪽 번호: 아이폰 사파리는 @page 쪽 번호를 안 찍을 수 있어 각 쪽(.pg = A4 한 장) 아래에 직접 넣는다
   const pgs = [...document.querySelectorAll('#print .pg')]; pgs.forEach((el, i) => el.insertAdjacentHTML('beforeend', `<div class="pno">${i + 1}/${pgs.length}</div>`));
   setTimeout(() => window.print(), 100);
 }
-// 연습지 두 쪽(앞면 문제, 뒷면 그림 힌트·거꾸로 정답). extra면 추가 연습지(지난 단원 + 이번 단원 보통·어려움)
-// 서술형 쪽(첫 장 앞면): 예시 답안 1개 + 오늘 서술형 5칸 / 뒷면: 그림 힌트·정답(거꾸로)
+// 연습지 문제 쪽(한 면 인쇄). 그림 힌트·거꾸로 정답은 hintPage 한 장에 모음. extra면 추가 연습지(지난 단원 + 이번 단원 보통·어려움)
+// 서술형 쪽(첫 장): 예시 답안 1개 + 오늘 서술형 5칸 + 생각 문제. 힌트·정답은 마지막 장
 function essayPage(set, p, pr, no, tk) {
   const ex = G.make(set.u, 'mid', (pr.seed ^ 0x2468ace) >>> 0, 3), e = pr.es, st = e.stage, hx2 = t => H(t).replace(/class="w"/g, 'style="font-weight:800"');
   const row = (k, lab, val) => `<div class="esr"><b>${k}</b><span class="lab">${lab}</span><span class="val">${val || ''}</span></div>`;
@@ -1104,10 +1106,7 @@ function essayPage(set, p, pr, no, tk) {
   <div class="esx"><div class="esh">📖 예시 답안 (이렇게 써요)</div><p>${hx2(ex.q)}</p>${filled(ex)}</div>
   <div class="esq"><div class="esh">${no} 오늘의 서술형 · ${ES_STAGE[st]}</div><p>${hx2(pr.q)}</p><p class="pfmt">(${G.fmtOf(pr)}${e.unit ? ` · 단위 ${hx2(e.unit)}` : ''})${st === 1 ? ' · 위 예시처럼 따라 써요' : ''}</p>${blankRows}</div>
   ${tk ? `<div class="esq thq"><div class="esh">${tk.no} 🧠 생각 문제 · ${U(tk.pr.u).no}단원 ${U(tk.pr.u).title}</div><p>${hx2(tk.pr.q)}</p><p class="pfmt">(${G.fmtOf(tk.pr)})</p>${tk.pr.inp === 'choice' ? `<div class="pch">${tk.pr.choices.map(c => `<span>○ ${hx2(c)}</span>`).join('')}</div>` : tk.pr.inp === 'none' ? '' : '<div class="pfmt">바르게 고친 답: ______________</div>'}<div class="pwhy">까닭:</div><div class="pline"></div><div class="pline"></div><div class="pline"></div></div>` : ''}
-  <p class="pnext">다 쓰면: 앱에 ④ 답${tk ? '·생각 문제 답' : ''} → 쓴 것 옮겨 쓰기 → 모범 답안 보고 ○/△ → 📷 풀이 사진</p></div>
-  <div class="pg"><h3><span>🔍 서술형${tk ? '·생각 문제' : ''} 힌트 · ${set.label}</span><span></span></h3>
-  <div class="ph"><div><b>${no}</b> ${hx2(pr.hint1)}${pr.steps[0].fig}</div>${tk ? `<div><b>${tk.no}</b> ${hx2(tk.pr.hint1)}${tk.pr.steps[0].fig}</div>` : ''}</div>
-  <div class="pans"><b>서술형 답 (거꾸로)</b> · ② ${hx2(e.expr)} · ④ ${hx2(e.ans)}</div></div>`;
+  <p class="pnext">다 쓰면: 앱에 ④ 답${tk ? '·생각 문제 답' : ''} → 쓴 것 옮겨 쓰기 → 모범 답안 보고 ○/△ → 📷 풀이 사진 · 막히면 마지막 장 힌트</p></div>`;
 }
 function printPages(set, p, extra) {
   const prs = set.items.map(it => G.make(it.u, it.lv, it.seed, it.es, it.th));
@@ -1119,20 +1118,28 @@ function printPages(set, p, extra) {
   const side = [ei, ti].filter(i => i >= 0).sort((a, b) => a - b).map(i => circ[i]).join('·');
   return `${ei >= 0 ? essayPage(set, p, prs[ei], circ[ei], tk) : ''}
   <div class="pg"><h3><span>3Dho LAB 수학 · ${extra ? '➕ 추가 연습지' : '오늘의 번호'} <b>${set.label}</b></span><span>${md(set.date)} · ${p ? p.nick : set.dv ? '' : '시험 출력'}</span></h3>
-  <p style="margin:0 0 4mm">${extra ? `시간이 남으면 풀어요(선택). 지난 단원 + ${U(set.u).no}단원 보통·어려움 문제예요. 앱에서 「추가 연습지 답 입력」으로 답을 넣을 수 있어요.` : `${U(set.u).no}. ${U(set.u).title} · 다 풀면 앱에서 <b>${set.label}</b> → 「풀기·답 입력」으로 답을 넣어요.`} 막히면 뒷면을 봐요 🔍</p>
+  <p style="margin:0 0 2.5mm">${extra ? `시간이 남으면 풀어요(선택). 지난 단원 + ${U(set.u).no}단원 보통·어려움 문제예요. 앱에서 「추가 연습지 답 입력」으로 답을 넣을 수 있어요.` : `${U(set.u).no}. ${U(set.u).title} · 다 풀면 앱에서 <b>${set.label}</b> → 「풀기·답 입력」으로 답을 넣어요.`} 막히면 마지막 장 힌트를 봐요 🔍</p>
   <div style="display:flex;gap:4mm;align-items:center;border:1.5px solid #000;border-radius:3mm;padding:2.5mm 4mm;margin:0 0 4mm;font-size:12pt"><b style="white-space:nowrap">엄마 확인 ☐</b><span style="white-space:nowrap">칭찬 한마디:</span><span style="flex:1;border-bottom:1px solid #000;height:6mm"></span></div>
   ${side ? `<p class="pside">${side} ${ti >= 0 ? '🧠 생각 문제와 ' : ''}✍️ 서술형은 <b>맨 앞 장</b>에 있어요</p>` : ''}
   <div class="pq${dense ? ' dense' : ''}${xdense ? ' xdense' : ''}">${prs.map((pr, i) => pr.es || pr.th ? '' : `<div${pr.th ? ' class="pth"' : ''}><span class="n">${circ[i]}</span>${set.items[i].wi ? '🔁 ' : ''}${pr.th ? '🧠 <b>생각 문제</b> · ' : ''}${H(pr.q).replace(/class="w"/g, 'style="font-weight:800"')}<div class="pfmt">(${G.fmtOf(pr)})</div><div class="peasy">💡 쉽게 말하면: ${H(pr.easy).replace(/class="w"/g, 'style="font-weight:700"')}</div>${pr.askQ ? '<div class="pask">✏️ 구하는 것: ______________ <span>(조건에 밑줄 긋기)</span></div>' : ''}${pr.th ? `${pr.inp === 'none' ? '' : blank(pr)}<div class="pwhy">까닭:</div><div class="pline"></div><div class="pline"></div><div class="pline"></div>` : blank(pr)}</div>`).join('')}</div>
-  <p class="pnext">${extra ? '다 풀면: 앱 「➕ 추가 연습지 답 입력」(선택)' : '다 풀면: 앱에 답 입력 → 📷 사진 찍어 아빠에게'}</p></div>
-  <div class="pg"><h3><span>🔍 막히면 보는 그림 힌트 · ${set.label}</span><span></span></h3>
-  <div class="ph${dense ? ' dense' : ''}">${prs.map((pr, i) => pr.es || pr.th ? '' : `<div><b>${circ[i]}</b> ${H(pr.hint1).replace(/class="w"/g, 'style="font-weight:800"')}${pr.steps[0].fig}</div>`).join('')}</div>
-  <div class="pans"><b>정답 (거꾸로)</b> · ${prs.map((pr, i) => `${circ[i]} ${H(pr.ansT)}`).join(' &nbsp; ')}</div></div>`;
+  <p class="pnext">${extra ? '다 풀면: 앱 「➕ 추가 연습지 답 입력」(선택)' : '다 풀면: 앱에 답 입력 → 📷 사진 찍어 아빠에게'}</p></div>`;
+}
+// 힌트·정답 한 장: 집 프린터는 양면이 안 돼서, 모든 그림 힌트(서술형·생각 문제·오늘의 문제·추가 연습지)를 마지막 한 장에 모은다. 정답은 맨 아래 거꾸로
+function hintPage(parts, label) {
+  const hx2 = t => H(t).replace(/class="w"/g, 'style="font-weight:800"'), circ = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬'.split('');
+  const sec = parts.map(pt => { const prs = pt.set.items.map(it => G.make(it.u, it.lv, it.seed, it.es, it.th));
+    return { tag: pt.tag, items: prs.map((pr, i) => `<div><b>${circ[i]}</b> ${hx2(pr.hint1)}${pr.steps[0].fig}</div>`).join(''),
+      ans: prs.map((pr, i) => `${circ[i]} ${pr.th ? (pr.inp === 'none' ? '(까닭 쓰기)' : hx2(pr.ansT)) : pr.es ? `② ${hx2(pr.es.expr)} ④ ${hx2(pr.es.ans)}` : hx2(pr.ansT)}`).join(' &nbsp; ') }; });
+  const many = parts.reduce((a, pt) => a + pt.set.items.length, 0) > 20; // 복습이 섞여 많은 날은 5칸
+  return `<div class="pg"><h3><span>🔍 막히면 보는 그림 힌트 · ${label}</span><span>한 장에 모두</span></h3>
+  ${sec.map(x => `<div class="phs">${x.tag}</div><div class="ph4${many ? ' ph5' : ''}">${x.items}</div>`).join('')}
+  <div class="pans">${sec.map(x => `<div><b>${x.tag} 정답 (거꾸로)</b> · ${x.ans}</div>`).join('')}</div></div>`;
 }
 
 // 보호자 시험 출력: 프로필 없이 1단원 예시 10문제로 프린터·양면 방향 확인 (guide.html에서 연결)
 function vPrintTest() {
   app.innerHTML = head() + `<h1>🖨️ 시험 출력</h1><div class="card hl"><p>프린터 확인용 예시 연습지예요(1단원 10문제). 아이 기록에는 남지 않아요.</p>
-  <ul><li>앞면: 문제와 답 쓰는 칸</li><li>뒷면: 막히면 보는 그림 힌트, 맨 아래 정답은 거꾸로</li></ul>
+  <ul><li>앞 장들: 문제와 답 쓰는 칸 (한 면 인쇄)</li><li>마지막 장: 막히면 보는 그림 힌트를 한 장에 모두, 맨 아래 정답은 거꾸로</li></ul>
   <p class="sub">양면 인쇄가 되면 "긴 쪽으로 넘기기"를 고르세요. 단면이면 2장이 나와요.</p>
   <button class="primary" id="bPT" style="width:100%">시험 출력하기</button></div>`;
   wire();
