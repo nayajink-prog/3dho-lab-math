@@ -1,4 +1,4 @@
-/* errnotes.js v1.0 (2026-12-10) — 오류 판정 코멘트. 관리 앱(admin.html)과 tools/build_summary.mjs가 함께 쓴다.
+/* errnotes.js v1.1 (2026-12-10) — 오류 판정 코멘트. 관리 앱(admin.html)과 tools/build_summary.mjs가 함께 쓴다.
    아이 정보(이름·점수·답)는 넣지 않는다. 오류 문구 유형만.
    level: ok(🟢 조치 불필요) · watch(🟡 지켜보기) · act(🔴 조치 필요). 매칭 없음 = new(🔵 확인 중, 새 오류)
    같은 id(새 오류는 같은 문구)가 같은 날 3번 이상이면 한 단계 올림(ok→watch, watch→act).
@@ -9,7 +9,7 @@
       title: '기록 보내는 순간 인터넷 끊김',
       sit: '기록을 보내는 순간 인터넷이 잠깐 끊겼어요(화면 꺼짐·앱 내림 포함).',
       eff: '기록은 폰에 보관됐다가 자동으로 다시 보내져요. 빠진 기록 없음.',
-      act: '없음. 하루 3번 넘게 반복되면 🟡로 바뀌어요.' },
+      act: '없음. 하루 3번 이상 반복되면 🟡로 바뀌어요.' },
     // app.js flush()의 같은 catch에서 나오는 다른 네트워크 문구(사파리 "The network connection was lost." 등)
     { id: 'net-send-other', match: /^시트 전송 실패:/, level: 'watch',
       title: '기록 보내기 실패(다른 이유)',

@@ -860,7 +860,7 @@ async function sendState(p, when) {
     sendRow({ date: d, nick: p.nick, kind: '상태', unit: when, label: APP_VER, correct: '', half: '', total: '', score: '', hints: '', mins: '', words: '', note: memo });
   } catch (e) { } finally { STATE_BUSY = false; }
 }
-// 오류: 앱 버전 | 기기·브라우저 | 화면 | 메시지 앞 200자. 같은 메시지는 하루 1번
+// 오류: 앱 버전 | 기기·브라우저 | 화면 | 메시지 앞 200자. 같은 메시지는 하루 최대 3번
 function devName() {
   const u = navigator.userAgent || '', ios = /OS (\d+)[_.](\d+)/.exec(u), and = /Android (\d+)/.exec(u);
   const os = /iPhone|iPad|iPod/.test(u) && ios ? `iOS ${ios[1]}.${ios[2]}` : and ? `Android ${and[1]}` : /Mac OS X/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : '기타';
@@ -874,9 +874,9 @@ function reportErr(msg) {
     msg = String(msg || '알 수 없는 오류').replace(/\s+/g, ' ').slice(0, 200);
     const d = today(), k = 'm3dho-err', h = G.hash(msg).toString(36);
     let st = {}; try { st = JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { }
-    if (st.d !== d) st = { d, h: [] };
-    if (st.h.includes(h)) return;
-    st.h.push(h); localStorage.setItem(k, JSON.stringify(st));
+    if (st.d !== d || !st.c) st = { d, c: {} }; // 같은 문구는 기기당 하루 최대 3번(관리 앱 '하루 3번 이상이면 올림' 판정용, 전송량 상한)
+    if ((st.c[h] || 0) >= 3) return;
+    st.c[h] = (st.c[h] || 0) + 1; localStorage.setItem(k, JSON.stringify(st));
     const scr = (location.hash || '#home').slice(0, 30), p = P && S.profiles ? P() : null;
     sendRow({ date: d, nick: p ? p.nick : '', kind: '오류', unit: scr, label: APP_VER, correct: '', half: '', total: '', score: '', hints: '', mins: '', words: '', note: `${APP_VER} | ${devName()} | ${scr} | ${msg}` });
   } catch (e) { }
