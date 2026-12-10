@@ -99,8 +99,10 @@ function showWord(w) {
   $('#wSpk').onclick = () => speak(`${w}. ${g.easy} 예를 들면, ${g.ex}`, true);
   speak(`${w}. ${g.easy}`);
 }
+// 홈이 아닌 화면 오른쪽 위 「✕ 닫기」 → 홈. 문제 푸는 중(run)·처음 시작·이름 짓기·아빠용 연습지 보기는 빼요(◀ 뒤로는 이전 화면, 닫기는 홈)
 function head(back) {
-  return `<header class="top">${back ? `<button class="ghost sm" data-go="${back}">◀</button>` : ''}<div class="logo">3Dho <b>LAB</b> 수학</div><div class="sp"></div><button class="ghost sm" id="ttsBtn" title="읽어주기">${S.set.tts ? '🔊' : '🔇'}</button></header>`;
+  const h = location.hash.slice(1) || 'home', close = !!(S.profiles && S.profiles.length && S.cur) && !['home', 'run', 'start', 'name', 'printtest'].includes(h) && !h.startsWith('dv/');
+  return `<header class="top">${back ? `<button class="ghost sm" data-go="${back}">◀</button>` : ''}<div class="logo">3Dho <b>LAB</b> 수학</div><div class="sp"></div>${close ? '<button class="ghost sm closex" data-go="home" aria-label="닫고 홈으로">✕ 닫기</button>' : ''}<button class="ghost sm" id="ttsBtn" title="읽어주기">${S.set.tts ? '🔊' : '🔇'}</button></header>`;
 }
 function wire() {
   app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
@@ -760,7 +762,7 @@ function vSettings() {
   <div class="card"><h2>공부하는 사람</h2><label class="f">별명</label><input type="text" id="sNick" value="${p.nick}"><label class="f">캐릭터 이름</label><input type="text" id="sChar" value="${p.char || ''}">
   <div class="row" style="margin-top:10px"><button class="ghost" id="sSwitch">다른 사람으로 바꾸기</button></div><p class="sub" style="margin:10px 0 0;text-align:right">앱 버전 ${APP_VER}</p></div>
   <div class="card"><h2>🔄 앱 업데이트</h2><p class="sub" style="margin:0 0 8px">지금 버전 <b>${APP_VER}</b> · 기록과 진도는 그대로 남아요.</p><button class="ghost" id="sUpd" style="width:100%">🔄 최신 버전으로 업데이트</button>
-  <details style="margin-top:10px"><summary style="font-weight:800;cursor:pointer">📋 업데이트 내역</summary>${changelogHtml()}</details></div>
+  <details style="margin-top:10px"><summary style="font-weight:800;cursor:pointer">📋 업데이트 내역</summary>${changelogHtml()}<button class="ghost sm" type="button" onclick="this.closest('details').open=false" style="width:100%;margin-top:6px">접기 ▴</button></details></div>
   <div class="card"><h2>읽어주기</h2><div class="switch"><span>소리 내어 읽기</span><button class="ghost sm" id="sTts">${S.set.tts ? '켜짐 🔊' : '꺼짐 🔇'}</button></div>
   <div class="switch"><span>읽는 속도</span><span class="row" style="flex:none;gap:6px"><button class="ghost sm ${S.set.rate < 0.95 ? 'primary' : ''}" data-r="0.85">천천히</button><button class="ghost sm ${S.set.rate >= 0.95 ? 'primary' : ''}" data-r="1">보통</button></span></div>
   <label class="f">기기 목소리 (문제 읽기용)</label><select id="sVoice">${(('speechSynthesis' in window) ? speechSynthesis.getVoices().filter(v => /^ko/i.test(v.lang)) : []).map(v => `<option ${VOICE && v.name === VOICE.name ? 'selected' : ''}>${v.name}</option>`).join('') || '<option>이 기기에는 한국어 목소리가 없어요</option>'}</select>

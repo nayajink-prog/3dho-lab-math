@@ -13,6 +13,7 @@
 .updc details{margin:0 0 10px}.updc summary{cursor:pointer;font-weight:700;color:#1f4f99;list-style:none}.updc summary::-webkit-details-marker{display:none}
 .updc details[open] summary .ar{display:inline-block;transform:rotate(180deg)}
 .updc ul{margin:6px 0 0;padding-left:18px;max-height:40vh;overflow:auto}.updc li{margin:0 0 6px}.updc li .uv{font-size:12px;color:#4a6390}
+.updc .uf{display:block;width:100%;margin:6px 0 0;background:#fff;border:1.5px solid #9cc0ef;color:#0d2b5c;border-radius:10px;padding:8px;font:inherit;font-weight:700;cursor:pointer;min-height:40px}
 .updc .ub{display:flex;gap:8px}.updc .ub button{flex:1;border-radius:10px;padding:10px 12px;font:inherit;font-weight:800;cursor:pointer;min-height:0}
 .updc .ub .up{background:#1f66d1;border:1.5px solid #1f66d1;color:#fff}.updc .ub .lt{background:#fff;border:1.5px solid #9cc0ef;color:#0d2b5c}`;
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -28,7 +29,7 @@
   function cardHtml(items, fmt) {
     style(); fmt = fmt || esc;
     return `<div class="updc" id="updCard" role="status"><div class="uh"><span>🔄</span><b>새 버전이 준비되었어요</b><button type="button" class="ux" id="updX" aria-label="닫기">✕</button></div>
-<p>업데이트하면 새 기능이 적용돼요.</p>${items.length ? `<details><summary><span class="ar">▾</span> 최근 업데이트 내용 보기</summary><ul>${items.map(c => `<li><span class="uv">${esc(c.d)} · ${esc(c.v)}</span><br>${c.t.map(fmt).join('<br>')}</li>`).join('')}</ul></details>` : ''}
+<p>업데이트하면 새 기능이 적용돼요.</p>${items.length ? `<details><summary><span class="ar">▾</span> 최근 업데이트 내용 보기</summary><ul>${items.map(c => `<li><span class="uv">${esc(c.d)} · ${esc(c.v)}</span><br>${c.t.map(fmt).join('<br>')}</li>`).join('')}</ul><button type="button" class="uf" onclick="this.closest('details').open=false">접기 ▴</button></details>` : ''}
 <div class="ub"><button type="button" class="up" id="updGo">업데이트</button><button type="button" class="lt" id="updLater">나중에</button></div></div>`;
   }
   function bind(root, onUpdate, v) {
