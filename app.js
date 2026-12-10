@@ -423,7 +423,7 @@ function finishRun() {
   save();
   syncProg(p); // 진단·단원 확인·복습·빠른 점검·오늘의 문제가 끝나면 진도 줄
   if (!side) setTimeout(() => sendState(p, r.res.some(x => x && x.wr) ? '서술형 제출' : '공부 끝'), 0); // 관리 앱 「아이 화면 보기」가 최신이 되게
-  app.innerHTML = head('home') + `${r.kind === 'daily' ? `<div class="card hl" style="text-align:center;border-width:3px"><p style="font-size:1.15rem;font-weight:800;margin:0 0 10px">✅ 답 입력 끝! 마지막 1단계 남았어요</p><button class="primary" id="bPaper" style="width:100%;font-size:1.25rem;padding:18px">📷 풀이 사진 찍고 결과 보내기</button><p class="sub" style="margin:8px 0 0">종이에 푼 연습지를 찍어 결과와 함께 가족 단톡방(아빠)에 보내면 오늘 공부 끝이에요.</p></div>` : ''}<div class="card hl" style="text-align:center">${charSvg(badge || full === total ? 'yay' : 'cheer', 110)}<h1>${title}</h1>${badge ? `<div class="badge">🏅</div><p><b>${U(badge).title}</b></p>` : ''}<p>${msg}</p>
+  app.innerHTML = head('home') + `${r.kind === 'daily' ? `<div class="card hl" style="text-align:center;border-width:3px"><p style="font-size:1.15rem;font-weight:800;margin:0 0 10px">✅ 답 입력 끝! 마지막 1단계 남았어요</p><button class="primary" id="bPaper" style="width:100%;font-size:1.25rem;padding:18px">📷 풀이 사진 찍고 결과 보내기</button>${alreadyBtn()}<p class="sub" style="margin:8px 0 0">종이에 푼 연습지를 찍어 결과와 함께 가족 단톡방(아빠)에 보내면 오늘 공부 끝이에요.</p></div>` : ''}<div class="card hl" style="text-align:center">${charSvg(badge || full === total ? 'yay' : 'cheer', 110)}<h1>${title}</h1>${badge ? `<div class="badge">🏅</div><p><b>${U(badge).title}</b></p>` : ''}<p>${msg}</p>
     <div class="stat"><div><b>${full}</b>혼자 맞힘</div><div><b>${half}</b>힌트로 맞힘</div><div><b>${total - full - half}</b>다시 볼 문제</div></div>${extra}</div>
     ${badge ? `<div class="card"><h2>✏️ 내가 선생님</h2><p>${cname()}에게 「${U(badge).title}」을 그림으로 설명해 줄래요?</p><button class="primary" id="bTeach" style="width:100%">그림 그리러 가기</button></div>` : ''}
     <div class="row"><button class="ghost" id="bDad">${r.kind === 'daily' ? '📨 결과 글만 보내기' : '📨 아빠에게 보내기'}</button><button class="${r.kind === 'daily' ? 'ghost' : 'primary'}" data-go="home">홈으로</button></div>
@@ -433,6 +433,7 @@ function finishRun() {
   $('#bDad').onclick = () => shareDad(row);
   $('#bPhoto').onclick = () => pickMedia(row.label || row.kind);
   const bp = $('#bPaper'); if (bp) { bp.onclick = () => paperPhoto(row); nudge(bp); }
+  const ba = $('#bSentAlready'); if (ba) ba.onclick = alreadySent;
   const t = $('#bTeach'); if (t) t.onclick = () => { DRAW_TOPIC = U(badge).title; go('draw'); };
   RUN = null;
 }
@@ -474,22 +475,39 @@ function mediaSheet(file, tag, onSent) {
 }
 function shareFile(file, tag, onSent) {
   const p = P(), text = `[3Dho 수학] ${p ? p.nick + ' ' : ''}${md(today())}${tag ? ' · ' + tag : ''}`;
-  if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], text })
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], text })
     .then(() => { closeSheet(); if (onSent) onSent(); })
     .catch(e => { if (e && e.name === 'AbortError') return; toast('보냈으면 「보냈어요 ✔」를 눌러 주세요.'); }); // 실패해도 확인 버튼은 남겨 둔다
+    photoShareOpened(file, '그림·사진 보내기로 보냄'); }
   else toast('이 기기에서는 바로 못 보내요. 카톡 가족 단톡방에 사진을 직접 올린 뒤 「보냈어요 ✔」를 눌러요.');
 }
+// 오늘의 문제 풀이 사진 완료 기록: 어느 경로(풀이 사진 버튼·그림·영상 보내기·이미 보냈어요)든 처음 한 번만 표시 + 시트 「풀이 사진」 줄
+function photoPending(p) { const set = p && p.sets && p.sets.daily; return set && set.date === today() && set.done && !set.photo ? set : null; }
+function markPhoto(p, via) {
+  const set = photoPending(p); if (!set) return false;
+  set.photo = true; save();
+  sendRow({ date: today(), nick: p.nick, kind: '풀이 사진', unit: U(set.u).title, label: set.label, correct: '', half: '', total: '', score: '', hints: '', mins: '', words: '', note: via || '종이 풀이 사진 보냄' });
+  actLog(p, { k: 'photo', t: nowHM() });
+  return true;
+}
+// 카톡 공유 창을 열었으면(성공·실패·취소 신호와 상관없이) 사진 완료로 인정: 아이폰은 카톡으로 넘어갔다 오면 신호가 안 오거나 AbortError가 오기도 한다
+function photoShareOpened(file, via) { if (file && /^image\//.test(file.type || '') && markPhoto(P(), via)) toast('풀이 사진 보낸 걸로 기록했어요. 홈에서 1분 마무리를 해요 🌙'); }
 // 오늘의 문제 풀이 사진 + 결과 글: 아이폰 카톡은 사진과 글을 한 번에 공유하면 글이 빠질 수 있어 두 번에 나눠 보낸다
 // ① 결과 글 → ② 풀이 사진 → 「보냈어요 ✔」를 누르면 오늘 공부 끝, 아빠 시트에 「풀이 사진」 한 줄(사진 자체는 카톡으로만).
+// 사진 단계 「카톡으로 이미 보냈어요」: 문구 승인 전까지 숨김(on=false). 승인되면 on:true
+const ALREADY_SENT = { on: false, btn: '📨 카톡으로 이미 보냈어요', ask: '풀이 사진을 가족 단톡방에 이미 올렸나요?', yes: '네, 보냈어요', no: '아니요', done: '좋아요! 사진 보낸 걸로 기록했어요. 이제 1분 마무리만 남았어요 🌙' };
+const alreadyBtn = () => ALREADY_SENT.on ? `<button class="ghost" id="bSentAlready" style="width:100%;margin-top:8px">${ALREADY_SENT.btn}</button>` : '';
+function alreadySent() {
+  sheet(`<h2>${H(ALREADY_SENT.ask)}</h2><div class="row"><button class="ghost" id="asNo">${H(ALREADY_SENT.no)}</button><button class="primary" id="asYes">${H(ALREADY_SENT.yes)}</button></div>`);
+  $('#asNo').onclick = closeSheet;
+  $('#asYes').onclick = () => { closeSheet(); markPhoto(P(), '카톡으로 이미 보냄(아이가 확인)'); go('wrap'); toast(ALREADY_SENT.done); };
+}
 function paperPhoto(row) {
   const p = P(), set = p.sets.daily;
   if (!set) return;
   row = row || set.row || null;
   const onSent = () => {
-    if (set.photo) return location.hash === '#home' ? route() : go('home');
-    set.photo = true; save();
-    sendRow({ date: today(), nick: p.nick, kind: '풀이 사진', unit: U(set.u).title, label: set.label, correct: '', half: '', total: '', score: '', hints: '', mins: '', words: '', note: '종이 풀이 사진 보냄' });
-    actLog(p, { k: 'photo', t: nowHM() });
+    if (!markPhoto(p) && !(set.photo && set.date === today())) return location.hash === '#home' ? route() : go('home');
     go('wrap'); toast('풀이 사진 보냈어요! 이제 1분 마무리만 남았어요 🌙');
   };
   pickMedia(`${set.label} 풀이`, onSent, 'image/*', file => photoSheet(file, `${set.label} 풀이 사진`, row, onSent));
@@ -505,7 +523,7 @@ function photoSheet(file, tag, row, onSent) {
   const img = $('#pImg'), box = $('#pDoneBox');
   $('#pTxt').onclick = () => { shareText(resultText(row, true)); img.disabled = false; nudge(img); };
   img.onclick = () => {
-    if (can) navigator.share({ files: [file], text: `[3Dho 수학] ${P().nick} ${md(today())} · ${tag}` }).catch(e => { if (!e || e.name !== 'AbortError') toast('보냈으면 「보냈어요 ✔」를 눌러 주세요.'); });
+    if (can) { navigator.share({ files: [file], text: `[3Dho 수학] ${P().nick} ${md(today())} · ${tag}` }).catch(e => { if (!e || e.name !== 'AbortError') toast('보냈으면 「보냈어요 ✔」를 눌러 주세요.'); }); markPhoto(P()); }
     else $('#pHelp').innerHTML = '<b>이 기기에서는 사진을 바로 못 보내요. 카톡 가족 단톡방에 사진을 직접 올려 주세요.</b>';
     box.hidden = false; nudge($('#pDone'));
   };
@@ -637,7 +655,7 @@ function vHome() {
     if (set && (!(u && p.units[u.id].st === 'open') || set.u !== u.id)) {
       const su = U(set.u);
       main += `<div class="card hl"><h2>📅 오늘의 문제 · ${set.label}</h2><p class="sub">${su.no}. ${su.title}${set.items.some(x => x.wi) ? ` · 🔁 복습 ${set.items.filter(x => x.wi).length}개 포함` : ''}</p>
-      ${set.done && !set.photo ? `<p style="font-weight:800">거의 끝! 풀이 사진을 찍어 결과와 함께 가족 단톡방(아빠)에 보내요.</p><button class="primary" id="bPaper" style="width:100%">📷 풀이 사진 찍고 결과 보내기</button>`
+      ${set.done && !set.photo ? `<p style="font-weight:800">거의 끝! 풀이 사진을 찍어 결과와 함께 가족 단톡방(아빠)에 보내요.</p><button class="primary" id="bPaper" style="width:100%">📷 풀이 사진 찍고 결과 보내기</button>${alreadyBtn()}`
       : set.done ? `<p style="font-weight:800">${wrapOf(p).fed ? '오늘 공부 끝! 내일 또 만나요 🎉' : '답 입력·사진 끝! 위에서 1분 마무리를 해요 🌙'}</p><button class="ghost" id="bAgain" style="width:100%">한 번 더 풀어 보기</button>` : `<p>모두 <b>${set.items.length}문제</b>. <b>종이에 연필로 풀이를 쓰면서</b> 풀고, 다 풀면 답을 입력해요. 끝나면 풀이 사진을 아빠에게 보내요.</p>
       <div class="row"><button class="ghost" id="bPrint">🖨️ 연습지 출력</button><button class="primary" id="bDaily">✏️ 풀기·답 입력</button></div>
       <button class="ghost" id="bMom" style="width:100%;margin-top:8px">👩 엄마에게 출력 부탁하기</button>`}
@@ -678,6 +696,7 @@ function vHome() {
   on('#bPrint', () => { extraSet(p, set); printSet(set); });
   on('#bExtra', () => startRun('extra', set.u, set.extra.items, set.extra.label));
   on('#bPaper', () => paperPhoto());
+  on('#bSentAlready', alreadySent);
   on('#bWrap', () => go('wrap'));
   on('#bMom', () => askMomPrint(set));
   on('#bQuick', () => { const id = G.UNITS.find(x => p.units[x.id].viaDiag && !p.units[x.id].qc).id; startRun('quick', id, uniq(['easy', 'mid', 'mid', 'hard', 'hard'].map((lv, i) => ({ u: id, lv, seed: H32(`${p.id}|q|${id}|${i}`) })))); });
