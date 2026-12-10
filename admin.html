@@ -16,6 +16,7 @@
 <style>
 .phone{width:100%;max-width:420px;height:min(78vh,760px);border:1px solid var(--line);border-radius:18px;background:var(--surface);display:block}
 .errs td{white-space:normal}.errs td.msg{min-width:180px;word-break:break-all}
+.errc{display:grid;gap:4px}.errc h3{margin:0;font-size:16px}.errc .kv2{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:14px}.errc .kv2 b{color:var(--muted);font-weight:600}.errc .meta{font-size:12px;color:var(--muted);word-break:break-all}.errc .up{font-size:13px;font-weight:700;color:var(--warn)}.errc.lv-act{border-left:4px solid var(--bad)}.errc.lv-watch{border-left:4px solid var(--warn)}.errc.lv-new{border-left:4px solid var(--accent)}.errc.lv-ok{border-left:4px solid var(--good)}.errok>summary{cursor:pointer;font-weight:600;padding:6px 0}.errsum{font-size:15px;font-weight:700}
 .cnt{display:inline-block;min-width:28px;text-align:center;font-weight:700;border-radius:999px;padding:0 8px;background:var(--bad-soft);color:var(--bad)}
 .stack{display:grid;gap:12px}
 .rvc{border-top:1px solid var(--line);padding:8px 0;display:grid;gap:4px}.rvh{display:flex;align-items:center;gap:8px}.rvh b{flex:1}.rvh .seg{display:inline-flex;width:auto}.rvh .seg button{min-height:40px;min-width:44px;padding:4px 10px;font-size:16px}.rv summary{cursor:pointer}
@@ -56,6 +57,7 @@
 
 <script src="changelog.js"></script>
 <script src="prog.js"></script>
+<script src="errnotes.js"></script>
 <script src="upd.js"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -130,16 +132,19 @@ function codePanel(msg){
 const hm=d=>`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
 const atTxt=iso=>{const d=new Date(iso);return isNaN(d)?'':`${d.getMonth()+1}월 ${d.getDate()}일 ${hm(d)}`};
 
-/* ---- 오류 묶기: 메모 "버전 | 기기 | 화면 | 메시지" ---- */
-function errGroups(){
-  const rows=(RESP&&Array.isArray(RESP.errors)?RESP.errors.slice(1):[]).filter(r=>Array.isArray(r)&&String(r[3])==='오류');
-  const g={};rows.forEach(r=>{const parts=String(r[13]||'').split(' | '),msg=parts.slice(3).join(' | ')||String(r[13]||''),k=msg;
-    const x=g[k]||(g[k]={msg,n:0,last:'',ver:'',dev:new Set(),scr:new Set()});x.n++;x.last=String(r[0]);x.ver=parts[0]||String(r[5]||'');if(parts[1])x.dev.add(parts[1]);if(parts[2])x.scr.add(parts[2])});
-  return Object.values(g).sort((a,b)=>String(b.last).localeCompare(String(a.last)));
-}
+/* ---- 오류 판정: errnotes.js(🟢 ok · 🟡 watch · 🔴 act · 🔵 new). 같은 오류는 카드 하나로 묶음 ---- */
+const errRows=()=>(RESP&&Array.isArray(RESP.errors)?RESP.errors.slice(1):[]);
+const errGroups=()=>ERRJUDGE.judge(errRows(),PROG.ymd(new Date()));
+const errSum=c=>`🔴 ${c.act} · 🟡 ${c.watch} · 🔵 ${c.new} · 🟢 ${c.ok}`;
+function errCard(x){const n=x.note;
+  return `<div class="panel errc lv-${x.level}"><h3>${x.badge} ${esc(n?n.title:'새 오류')} <span class="muted small">${esc(x.lname)} · ${x.n}번</span></h3>
+  ${x.up?`<div class="up">⬆ ${esc(x.up.text)}</div>`:''}
+  <div class="kv2">${n?`<b>상황</b><span>${esc(n.sit)}</span><b>영향</b><span>${esc(n.eff)}</span><b>조치</b><span>${esc(n.act)}</span>`:`<b>문구</b><span>${esc(x.msg)}</span><b>설명</b><span>아침 점검 때 설명이 추가돼요.</span>`}</div>
+  <div class="meta">처음 ${esc(x.first)} · 마지막 ${esc(x.last)} · ${esc([...x.vers].join(', '))} · ${esc([...x.devs].join(', '))}${x.scrs.size?' · '+esc([...x.scrs].join(', ')):''}${n?`<br>문구: ${esc([...x.msgs].slice(0,3).join(' / '))}`:''}</div></div>`}
 function renderErrors(){
-  const gs=errGroups();
-  $('#errors').innerHTML=`<div class="panel"><h2>오류 목록 <span class="muted small">최근 14일 · 같은 오류는 묶음</span></h2>${gs.length?`<div class="tablewrap"><table class="errs"><thead><tr><th>횟수</th><th>오류</th><th>마지막</th></tr></thead><tbody>${gs.map(x=>`<tr><td><span class="cnt">${x.n}</span></td><td class="msg">${esc(x.msg)}<div class="muted small">${esc(x.ver)} · ${esc([...x.dev].join(', '))} · ${esc([...x.scr].join(', '))}</div></td><td class="num">${esc(x.last)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">오류가 없어요 👍</p>'}</div>`;
+  const gs=errGroups(),c=ERRJUDGE.counts(gs),hot=gs.filter(x=>x.level!=='ok'),ok=gs.filter(x=>x.level==='ok');
+  $('#errors').innerHTML=`<div class="panel"><h2>오류 목록 <span class="muted small">최근 14일 · 같은 오류는 묶음</span></h2><p class="errsum" style="margin:0">${errSum(c)}</p><p class="muted small" style="margin:0">🔴 조치 필요 · 🟡 지켜보기 · 🔵 확인 중(새 오류) · 🟢 조치 불필요. 같은 오류가 하루 3번 이상이면 한 단계 올라가요.</p></div>
+  ${hot.map(errCard).join('')}${ok.length?`<details class="errok"><summary>조치 필요 없는 오류 ${c.ok}건</summary>${ok.map(errCard).join('')}</details>`:''}${gs.length?'':'<div class="panel"><p class="empty">오류가 없어요 👍</p></div>'}`;
 }
 /* ---- 홈 ---- */
 function renderHome(){
@@ -149,7 +154,7 @@ function renderHome(){
   const curTxt=[lrn?no(lrn[0])+' 연습 중':nw?no(nw[0])+' 시작 전':'',firm.length?'다지는 중: '+firm.join(', '):''].filter(Boolean).join(' · ')||'–';
   $('#home').innerHTML=`<div class="cols">
   <div class="panel"><h2>아이 앱 상태</h2>${sp?`<div class="kv"><span>마지막 상태</span><span>${esc(atTxt(sp.at))}${si.st&&si.st.at?` <span class="muted small">(받은 시각 ${esc(si.st.at)})</span>`:''}</span><span>앱 버전</span><span class="num">${esc(sp.ver||'')}</span><span>별명</span><span>${esc(p.nick||'')}</span><span>지금 단원</span><span>${esc(curTxt)}</span></div><div><a class="btn" href="#child">아이 화면 그대로 보기 →</a></div>`:`<p class="muted">아직 받은 상태가 없어요.</p><p class="muted small">아이 폰에서 앱을 새 버전으로 한 번 열면 「상태」 줄이 와요.</p>`}</div>
-  <div class="panel"><h2>오류</h2><div class="stats"><div class="stat"><b>${gs.length}</b><span>종류</span></div><div class="stat"><b>${n}</b><span>14일 동안</span></div></div>${gs[0]?`<p class="small" style="margin:0">최근: ${esc(gs[0].msg.slice(0,80))} <span class="muted">· ${esc(gs[0].last)}</span></p>`:''}<div><a class="btn" href="#errors">오류 목록 →</a></div></div>
+  <div class="panel"><h2>오류</h2><p class="errsum" style="margin:0">${errSum(ERRJUDGE.counts(gs))}</p><p class="muted small" style="margin:0">14일 동안 ${n}건 · ${gs.length}종류</p>${gs[0]?`<p class="small" style="margin:0">${gs[0].badge} ${esc((gs[0].note?gs[0].note.title:gs[0].msg).slice(0,80))} <span class="muted">· ${esc(gs[0].last)}</span></p>`:''}<div><a class="btn" href="#errors">오류 목록 →</a></div></div>
   </div>
   <div class="panel"><h2>서술형 검토</h2><p style="margin:0">${(()=>{const w=writesAll(),n=w.filter(x=>!x.review&&!sentOf(x.rid)).length;return n?`<b>${n}건</b> 아빠 확인을 기다려요`:'기다리는 건이 없어요 👍'})()}</p><div><a class="btn" href="#review">서술형 검토 →</a></div></div>
   <div class="panel"><h2>바로 가기</h2><div class="row"><a class="btn" href="#test">🧪 시험 모드</a><a class="btn" href="#guide">보호자 화면</a><button type="button" id="hRe">새로고침</button></div></div>
