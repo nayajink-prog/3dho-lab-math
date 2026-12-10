@@ -174,7 +174,7 @@ function extraSet(p, set) {
 }
 // 서술형 단계: 푼 날 0~6 → 1(예시 따라 쓰기), 7~13 → 2(②·④ 채워 줌), 14~ → 3(다섯 칸 모두)
 const essayStage = p => { const n = ((p.essay && p.essay.days) || []).length; return n < 7 ? 1 : n < 14 ? 2 : 3; };
-const ES_STAGE = { 1: '1단계 · 예시 보고 따라 쓰기', 2: '2단계 · ②식·④답은 채워 줘요', 3: '3단계 · 다섯 칸 모두 써요' };
+const ES_STAGE = { 1: '1단계 · 예시 보고 따라 쓰기', 2: '2단계 · 식이 적혀 있어요', 3: '3단계 · 다섯 칸 모두 써요' };
 const ES_CHK = ['① 구하는 것을 썼어요', '② 식을 썼어요', '③ 계산 과정을 썼어요', '④ 답에 단위를 붙였어요', '⑤ 이유를 한 줄 썼어요'];
 function todaySet(p) {
   const d = today();
@@ -1018,7 +1018,7 @@ function essayPage(set, p, pr, no) {
   const ex = G.make(set.u, 'mid', (pr.seed ^ 0x2468ace) >>> 0, 3), e = pr.es, st = e.stage, hx2 = t => H(t).replace(/class="w"/g, 'style="font-weight:800"');
   const row = (k, lab, val) => `<div class="esr"><b>${k}</b><span class="lab">${lab}</span><span class="val">${val || ''}</span></div>`;
   const filled = x => [row('①', '구하는 것', hx2(x.es.ask)), row('②', '식', hx2(x.es.expr)), row('③', '계산', hx2(x.es.calc)), row('④', '답(단위)', hx2(x.es.ans)), row('⑤', '이유', hx2(x.es.why))].join('');
-  const blankRows = [row('①', '구하는 것'), row('②', '식', st === 2 ? hx2(e.expr) : ''), row('③', '계산', ''), row('④', '답(단위)', st === 2 ? hx2(e.ans) : ''), row('⑤', '이유', '')].join('');
+  const blankRows = [row('①', '구하는 것'), row('②', '식', st === 2 ? hx2(e.expr) : ''), row('③', '계산', ''), row('④', '답(단위)', st === 2 ? `답: ______${e.unit ? ' ' + hx2(e.unit) : ''}` : ''), row('⑤', '이유', '')].join('');
   return `
   <div class="pg"><h3><span>3Dho LAB 수학 · ✍️ 서술형 <b>${set.label}</b></span><span>${md(set.date)} · ${p ? p.nick : set.dv ? '' : '시험 출력'}</span></h3>
   <div class="esx"><div class="esh">📖 예시 답안 (이렇게 써요)</div><p>${hx2(ex.q)}</p>${filled(ex)}</div>
