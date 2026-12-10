@@ -606,6 +606,7 @@ function vHome() {
   if (!p.intro) return go(p.char ? 'dad1' : 'dad1');
   syncProg(p); // 하루 첫 실행(그리고 진도가 바뀐 뒤)
   setTimeout(fetchReviews, 0);
+  if (!VIEW && p.diag && !newsSeen()) setTimeout(() => { if ((location.hash.slice(1) || 'home') === 'home' && !RUN && !newsSeen()) showNews(0); }, 400);
   if (!p.stateLast || p.stateLast.d !== today()) sendState(p, '첫 실행');
   flush();
   const u = curUnit(p), rv = dueReviews(p), set = todaySet(p);
@@ -801,6 +802,7 @@ function vSettings() {
   app.innerHTML = head('home') + `<h1>⚙️ 설정</h1>
   <div class="card"><h2>공부하는 사람</h2><label class="f">별명</label><input type="text" id="sNick" value="${p.nick}"><label class="f">캐릭터 이름</label><input type="text" id="sChar" value="${p.char || ''}">
   <div class="row" style="margin-top:10px"><button class="ghost" id="sSwitch">다른 사람으로 바꾸기</button></div><p class="sub" style="margin:10px 0 0;text-align:right">앱 버전 ${APP_VER}</p></div>
+  <div class="card"><h2>✨ 새로 바뀐 점</h2><button class="ghost" id="sNews" style="width:100%">새로 바뀐 점 다시 보기</button></div>
   <div class="card"><h2>🔄 앱 업데이트</h2><p class="sub" style="margin:0 0 8px">지금 버전 <b>${APP_VER}</b> · 기록과 진도는 그대로 남아요.</p><button class="ghost" id="sUpd" style="width:100%">🔄 최신 버전으로 업데이트</button>
   <details style="margin-top:10px"><summary style="font-weight:800;cursor:pointer">📋 업데이트 내역</summary>${changelogHtml()}<button class="ghost sm" type="button" onclick="this.closest('details').open=false" style="width:100%;margin-top:6px">접기 ▴</button></details></div>
   <div class="card"><h2>읽어주기</h2><div class="switch"><span>소리 내어 읽기</span><button class="ghost sm" id="sTts">${S.set.tts ? '켜짐 🔊' : '꺼짐 🔇'}</button></div>
@@ -821,6 +823,7 @@ function vSettings() {
   const sv = $('#sVoice'); if (sv) sv.onchange = () => { S.set.voice = sv.value; save(); pickVoice(); tts('이 목소리로 문제를 읽어 줄게요. 2분의 1 더하기 3분의 1은 얼마일까요?', true); };
   $('#sSwitch').onclick = () => { S.cur = null; save(); go('start'); };
   $('#sUpd').onclick = () => doUpdate(true);
+  $('#sNews').onclick = () => showNews(0);
   const keep = () => { p.nick = $('#sNick').value.trim() || p.nick; p.char = $('#sChar').value.trim() || p.char; S.set.url = $('#sUrl').value.trim(); S.set.key = $('#sKey').value.trim(); save(); };
   $('#sSave').onclick = () => { keep(); toast('저장했어요'); go('home'); };
   $('#sSend').onclick = () => { keep(); if (!S.set.url) return toast('주소를 먼저 넣어 주세요'); sendRow({ date: today(), nick: p.nick, kind: '연결 시험', unit: '-', label: '', correct: 0, half: 0, total: 0, score: 0, hints: 0, mins: 0, words: '', note: '시트 연결 확인' }); toast('보냈어요! 아빠 시트에 한 줄이 생겼는지 확인해 주세요'); };
@@ -892,6 +895,19 @@ function syncProg(p) {
   if (p.progLast && p.progLast.d === d && p.progLast.m === m.memo) return;
   p.progLast = { d, m: m.memo }; save();
   sendRow({ date: d, nick: p.nick, kind: '진도', unit: '', label: `${m.done}/${G.UNITS.length}`, correct: m.done, half: '', total: G.UNITS.length, score: m.pct, hints: '', mins: '', words: '', note: m.memo });
+}
+/* ===== 새로 바뀐 점(12월 10일) — 업데이트 뒤 처음 열 때 1회, 설정 「새로 바뀐 점 다시 보기」. 문구는 승인본 그대로 ===== */
+const NEWS_ID = '2026-12-10';
+const NEWS = [{"t": "✍️ 서술형 문제가 생겼어", "b": ["오늘의 문제 마지막 ⑩번은 서술형이야.", "답만 쓰는 게 아니라, 어떻게 풀었는지 종이에 5칸으로 써 보는 거야.", "① 무엇을 구하는지 ② 식 ③ 계산 ④ 답(단위까지) ⑤ 왜 그렇게 했는지", "처음 1주는 연습지 첫 장에 있는 예시를 보고 **똑같이 따라 써도 괜찮아!**"]}, {"t": "✍️ 종이에 쓰고, 앱에 옮겨 써", "b": ["서술형과 생각 문제는 종이에 먼저 풀어. 그다음 앱 칸에 그대로 옮겨 써. 길게 써도 괜찮아.", "다 쓰면 모범 답안을 보고 ○/△로 스스로 체크해. 체크는 솔직하게 해도 돼."]}, {"t": "📝 답 모양이 적혀 있어", "b": ["문제 밑에 「대분수로 답해요」처럼 작은 글씨가 생겼어.", "그 모양으로 쓰면 돼. 혹시 다른 모양으로 써도 값이 맞으면 정답이고,", "내가 바른 모양을 알려 줄게."]}, {"t": "✏️ 문장 문제는 먼저 「구하는 것」", "b": ["긴 문장 문제는 풀기 전에 연습지에 「구하는 것」을 먼저 쓰고, 조건에 밑줄을 그어 봐.", "앱에서 답을 확인하면 구하는 것은 노랑, 조건은 파랑으로 보여 줘."]}, {"t": "🧠 생각 문제가 생겼어", "b": ["이미 끝낸 단원에서 하루 1개, 계산 문제 대신 '생각 문제'가 나와.", "답만 쓰는 게 아니라 왜 그런지 내 말로 써 보는 문제야.", "친구의 틀린 풀이를 고쳐 보기도 하고, 맞는 식을 골라 보기도 해."]}, {"t": "👨 아빠가 확인해 줘", "b": ["다 하고 카톡을 보내면 아빠가 읽고 칸마다 확인해.", "다음에 앱을 열면 아빠 한마디와 결과가 보여.", "오늘 공부 완료와 연속 기록은 제출하는 순간 바로 인정돼."]}, {"t": "🔧 다지는 중 · 🔄 새 버전 카드", "b": ["빠른 점검에서 헷갈린 단원은 「다지는 중」이 돼. 진도는 그대로고, 헷갈린 것만 한 번 더 연습하는 거야.", "앞으로 새 버전이 나오면 홈 위에 파란 카드가 떠. [업데이트]를 눌러 줘!"]}];
+const newsSeen = () => { try { return localStorage.getItem('m3dho-news') === NEWS_ID; } catch (e) { return true; } };
+function showNews(i) {
+  if (!$('#sheetIn')) return;
+  i = i || 0; const c = NEWS[i], last = i === NEWS.length - 1, b = t => hx(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  sheet(`<div class="news"><p class="sub" style="margin:0 0 6px">새로 바뀐 점 ${i + 1}/${NEWS.length}</p><div class="hello">${charSvg(last ? 'yay' : 'smile', 64)}<h2 style="margin:0">${hx(c.t)}</h2></div>${c.b.map(x => `<p>${b(x)}</p>`).join('')}
+  <div class="row" style="margin-top:12px">${i ? '<button class="ghost" id="nPrev">◀ 이전</button>' : ''}<button class="primary" id="nNext">${last ? '알겠어! 시작하기' : '다음 ▶'}</button></div></div>`);
+  $('#shClose').hidden = true;
+  const pv = $('#nPrev'); if (pv) pv.onclick = () => showNews(i - 1);
+  $('#nNext').onclick = () => { if (!last) return showNews(i + 1); try { localStorage.setItem('m3dho-news', NEWS_ID); } catch (e) { } closeSheet(); };
 }
 /* ===== 아빠 검토 결과(서술형·생각 문제) =====
    POST {key, action:'reviews'} → {ok, reviews:[{rid,marks,total,max,note,at}]} (docs/gas_review_contract.md). 못 받으면 조용히 「아빠 검토 중」 */
