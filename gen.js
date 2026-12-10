@@ -23,6 +23,11 @@ const G = (() => {
         return tok + use;
       });
   }
+  // 단어 끝소리에 맞는 조사: josaOf('크기 비교(분모가 같을 때)', '을') → '…때)를'. 괄호·기호는 건너뛰고 마지막 한글/숫자로 판단
+  function josaOf(w, p) { const t = String(w).replace(/[\s)\]」』'"·.,!?]+$/g, ''), ch = t.slice(-1), code = ch.charCodeAt(0);
+    let bat; if (code >= 0xac00 && code <= 0xd7a3) bat = (code - 0xac00) % 28 !== 0; else if (/\d/.test(ch)) bat = BAT.includes(ch); else bat = false;
+    const pair = { '을': ['을', '를'], '이': ['이', '가'], '은': ['은', '는'], '과': ['과', '와'], '으로': ['으로', '로'] }[p] || [p, p];
+    return w + (bat ? pair[0] : pair[1]); }
   function html(t) {
     return josa(t)
       .replace(/\{(\d+) (\d+)\/(\d+)\}/g, (_, w, n, d) => `<span class="mx">${w}${frH(n, d)}</span>`)
@@ -617,7 +622,7 @@ const G = (() => {
     u1(R) { const d = pick(R, [4, 5, 6, 8]), n = ri(R, 1, d - 1);
       return { q: `피자를 똑같이 ${d}조각으로 나누어 ${n}조각을 먹었어요. 먹은 피자는 전체의 얼마인지 [[분수]]로 나타내는 풀이 과정을 쓰고 답을 구하세요.`,
         ask: '먹은 피자는 전체의 얼마', cond: [`똑같이 ${d}조각으로 나누어`, `${n}조각을 먹었어요`],
-        inp: 'frac', ans: { n, d }, rule: 'any', unit: '', expr: `${n} ÷ ${d} (전체 ${d}조각 중 ${n}조각)`, calc: `전체 ${d}조각 중 ${n}조각 → ${fr(n, d)}`, ansTxt: fr(n, d), why: '똑같이 나눈 조각 수를 분모, 먹은 조각 수를 분자에 썼어요.' }; },
+        inp: 'frac', ans: { n, d }, rule: 'any', unit: '', expr: `전체 ${d}조각 중 ${n}조각 → ${fr(n, d)}`, calc: `똑같이 나눈 ${d}조각이 분모, 먹은 ${n}조각이 분자 → ${fr(n, d)}`, ansTxt: fr(n, d), why: '똑같이 나눈 조각 수를 분모, 먹은 조각 수를 분자에 썼어요.' }; },
     u2(R) { const b = pick(R, [6, 8, 10, 12]), g0 = pick(R, [2, 2, 3]), a = g0 * ri(R, 1, Math.max(1, Math.floor((b - 1) / g0))); const A = Math.min(a, b - 1), [x, y] = red(A, b), g = A / x;
       return { q: `초콜릿 ${b}칸 중 ${A}칸을 먹었어요. 먹은 양을 [[기약분수]]로 나타내는 풀이 과정을 쓰고 답을 구하세요.`,
         ask: '먹은 양', cond: [`${b}칸 중 ${A}칸`], inp: 'frac', ans: { n: x, d: y }, rule: 'reduced', unit: '', expr: fr(A, b), calc: g > 1 ? `분자·분모를 ${g}로 나누면 ${fr(A, b)} = ${fr(x, y)}` : `${fr(A, b)}는 더 약분되지 않아요`, ansTxt: fr(x, y), why: '분모와 분자를 최대공약수로 나누어 약분했어요.' }; },
@@ -660,10 +665,48 @@ const G = (() => {
   const flat = t => String(t).replace(/\{(\d+) (\d+)\/(\d+)\}/g, '$1과 $2/$3').replace(/\{(\d+)\/(\d+)\}/g, '$1/$2').replace(/\[\[|\]\]/g, '');
   function essay(unit, seed, stage) {
     const R = rng((seed ^ 0x5e55a7) >>> 0), e = ESSAY[unit] ? ESSAY[unit](R) : ESSAY.u4(R);
+    ['q', 'expr', 'calc', 'why', 'ask'].forEach(k => { e[k] = josa(e[k]); }); e.cond = e.cond.map(josa);
     const ansT = e.ansTxt + (e.unit ? ' ' + e.unit : '');
     return { t: 'essay', q: e.q, easy: `① 무엇을 구하는지 → ② 식 → ③ 계산 → ④ 답과 단위 → ⑤ 왜 그렇게 했는지, 차례로 종이에 써요.`, inp: e.inp, ans: e.ans, rule: e.rule, ansT,
       hint1: `구하는 것: ${e.ask}. 식을 먼저 세워 봐요: ${e.expr}`, steps: [{ fig: board([flat(e.expr), ...flat(e.calc).replace(/^.*(?:하면|→) /, '').split(/, (?=\d)/).slice(0, 2)].map(l => l.length > 26 ? l.slice(0, 25) + '…' : l)), say: `식은 ${e.expr}. ${e.calc}. 답은 ${ansT} 🎉` }],
       es: { stage: stage || 3, ask: e.ask, expr: e.expr, calc: e.calc, ans: ansT, why: e.why, unit: e.unit }, askQ: e.ask, cond: e.cond };
+  }
+
+  /* ---------- 생각 문제(끝낸 단원에서 하루 1개): 자동 채점 부분(고르기·답) + 이유는 종이에 쓰고 앱에 옮겨 쓰기 → 모범 답안 보고 ○/△ ----------
+     auto: 'choice' 고르기 / 'ans' 답 입력 / null 자동 채점 없음 */
+  const shuffle = (R, a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const THINK = {
+    u1(R) { const [a, b] = pick(R, [[3, 4], [2, 5], [3, 5], [4, 6], [2, 3], [5, 8]]);
+      return { q: `동생이 "${b}가 ${a}보다 크니까 ${fr(1, b)}이 ${fr(1, a)}보다 커"라고 했어요. 맞는 말일까요? 틀렸다면 까닭을 써 보세요.`,
+        inp: 'choice', choices: ['맞아요', '틀렸어요'], ans: { c: 1 }, ansT: '틀렸어요', model: `틀렸어요. 많이 나눌수록 한 조각은 작아져요. 그래서 ${fr(1, a)}이 더 커요.`, fig: bars([{ n: a, f: fill(a, 1), lab: [1, a] }, { n: b, f: fill(b, 1, 'b'), lab: [1, b] }]) }; },
+    u2(R) { const [x, y] = pick(R, [[2, 3], [3, 4], [1, 2], [2, 5], [3, 5]]), g = pick(R, [2, 3, 4, 6]), a = x * g, b = y * g;
+      return { q: `${fr(a, b)}을 약분하면 ${fr(x, y)}이 돼요. 두 분수의 크기가 같은 까닭은? ① 분자와 분모를 같은 수로 나눠서 ② 분자만 작아져서 ③ 분모만 작아져서. 고른 뒤 내 말(또는 그림)로 한 번 더 써 보세요.`,
+        inp: 'choice', choices: ['① 분자와 분모를 같은 수로 나눠서', '② 분자만 작아져서', '③ 분모만 작아져서'], ans: { c: 0 }, ansT: '① 분자와 분모를 같은 수로 나눠서', model: `${b}조각 중 ${a}조각을 ${g}조각씩 묶으면 ${y}묶음 중 ${x}묶음이에요. 묶기만 했으니 양은 그대로예요.`, fig: bars([{ n: b, f: fill(b, a), lab: [a, b] }, { n: y, f: fill(y, x), lab: [x, y] }]) }; },
+    u3(R) { let a, b, c, d; do { b = pick(R, [2, 3, 4, 5]); d = pick(R, [3, 4, 5, 6].filter(v => v !== b)); a = ri(R, 1, b - 1); c = ri(R, 1, d - 1); } while (a * d === c * b);
+      const L = lcm(b, d), A = a * L / b, C = c * L / d, milk = A > C;
+      return { q: `우유 ${fr(a, b)} L와 주스 ${fr(c, d)} L 중 어느 쪽이 많은지 알려고 해요. 바로 비교하기 어려운 까닭과, 어떻게 하면 비교할 수 있는지 써 보세요.`,
+        inp: 'choice', choices: ['우유가 많아요', '주스가 많아요'], ans: { c: milk ? 0 : 1 }, ansT: milk ? '우유가 많아요' : '주스가 많아요', model: `조각 크기(분모)가 달라서 조각 수만으로는 비교할 수 없어요. 분모를 ${L}로 맞추면 ${fr(A, L)}와 ${fr(C, L)}라서 ${milk ? '우유' : '주스'}가 더 많아요.`, fig: bars([{ n: L, f: fill(L, A), lab: [A, L] }, { n: L, f: fill(L, C, 'b'), lab: [C, L] }]) }; },
+    u4(R) { const [a, b, c, d] = pick(R, [[1, 2, 1, 3], [1, 2, 1, 4], [1, 3, 1, 4], [2, 3, 1, 4], [1, 2, 2, 5], [1, 4, 1, 6]]), L = lcm(b, d), A = a * L / b, C = c * L / d, N = A + C;
+      return { q: `민지는 ${fr(a, b)} + ${fr(c, d)} = ${fr(a + c, b + d)}라고 풀었어요. 어디가 틀렸는지 쓰고 바르게 고쳐 보세요.`,
+        inp: 'mixed', ans: { n: N, d: L }, rule: 'any', ansT: fracAns(N, L), model: `분모끼리 더하면 안 돼요. ${L}로 통분하면 ${fr(A, L)} + ${fr(C, L)} = ${fr(N, L)}이에요.`, fig: bars([{ n: L, f: 'a'.repeat(A) + 'b'.repeat(C), lab: [N, L] }]) }; },
+    u5(R) { const w = ri(R, 1, 3), d = pick(R, [3, 4, 5]), n = ri(R, 1, d - 1), N = w * d + n;
+      return { q: `${fr(N, d)}과 {${w} ${n}/${d}}은 같은 수예요. 왜 같은지 막대 그림이나 말로 설명해 보세요.`, inp: 'none', ansT: '', model: `${d}조각이 모이면 막대 1개예요. ${N}조각은 막대 ${w}개를 채우고 ${n}조각이 남아요.`,
+        fig: bars([...Array(w)].map(() => ({ n: d, f: 'a'.repeat(d) })).concat([{ n: d, f: fill(d, n, 'b'), lab: [n, d] }])) }; },
+    u8(R) { const b = pick(R, [3, 4, 5]), a = ri(R, 1, b - 1), big = R() < 0.35, [c, d] = big ? pick(R, [[5, 4], [3, 2], [4, 3]]) : pick(R, [[4, 5], [2, 3], [3, 4], [1, 2]]);
+      return { q: `계산하지 말고 답해요. ${fr(a, b)} × ${fr(c, d)}는 ${fr(a, b)}보다 클까요, 작을까요? 그 까닭은?`, inp: 'choice', choices: ['커요', '작아요'], ans: { c: big ? 0 : 1 }, ansT: big ? '커요' : '작아요',
+        model: big ? `커요. 1보다 큰 수를 곱하면 ${fr(a, b)}보다 더 많이 가지는 거니까요.` : `작아요. 1보다 작은 수를 곱하면 ${fr(a, b)}의 일부만 가지는 거니까요.`, fig: board([`${a}/${b} × ${c}/${d}`, big ? `${c}/${d} > 1` : `${c}/${d} < 1`]) }; },
+    u9(R) { if (R() < 0.5) { const b = pick(R, [3, 4, 5]), a = ri(R, 1, b - 1), k = ri(R, 2, 4), opts = [`${fr(a, b)} × ${k}`, `${fr(a, b)} ÷ ${k}`, `${k} ÷ ${fr(a, b)}`], sh = shuffle(R, [0, 1, 2]), circ = ['①', '②', '③'];
+        const choices = sh.map((o, i) => `${circ[i]} ${opts[o]}`), c = sh.indexOf(1);
+        return { q: `밀가루 ${fr(a, b)} kg을 ${k}봉지에 똑같이 나눠 담아요. 한 봉지의 양을 구하는 식은? ${choices.join(' ')}`, inp: 'choice', choices, ans: { c }, ansT: choices[c], model: `${choices[c]} — 똑같이 나눠 담으니까 ${k}로 나눠요.`, fig: board([`${a}/${b} ÷ ${k}`]) }; }
+      const k = ri(R, 2, 5), m = pick(R, [2, 3, 4]);
+      return { q: `${k} ÷ ${fr(1, m)} = ${k * m}이에요. 나눴는데 왜 더 커졌을까요? ${fr(1, m)} L 컵으로 물 ${k} L를 퍼 담는 이야기로 설명해 보세요.`, inp: 'none', ansT: '', model: `÷${fr(1, m)}은 '${fr(1, m)}이 몇 번 들어가나'를 묻는 거예요. 1 L에 ${m}컵이니 ${k} L에는 ${k * m}컵이에요.`, fig: board([`1 L = ${m}컵`, `${k} L = ${k} × ${m} = ${k * m}컵`]) }; }
+  };
+  const THINK_UNITS = Object.keys(THINK);
+  function think(unit, seed) {
+    const R = rng((seed ^ 0x7a1c3) >>> 0), e = THINK[unit](R);
+    e.q = josa(e.q); e.model = josa(e.model); // 숫자 뒤 조사(6이/4가)를 글 자체에서 바로잡음(기록·보호자 화면도 같은 글)
+    return { t: 'think', q: e.q, easy: '답만 쓰는 게 아니라, 왜 그런지 내 말로 써 보는 문제예요. 종이에 먼저 쓰고 앱 칸에 옮겨 써요.', inp: e.inp, choices: e.choices, ans: e.ans, rule: e.rule || 'any', ansT: e.ansT,
+      hint1: '그림으로 그려 보거나, 쉬운 숫자로 바꿔서 생각해 봐요.', steps: [{ fig: e.fig, say: e.model }], th: { model: e.model, auto: e.inp === 'choice' ? 'choice' : e.inp === 'none' ? null : 'ans' } };
   }
   /* ---------- 문장제: 구하는 것(askQ)·조건(cond) 구간. 앱은 정답 확인 뒤에 색으로 표시, 연습지는 "구하는 것" 칸 ---------- */
   const WORD = { 'u1.meaning': 1, 'u7.bus': 1, 'u9.nDivN': 1, 'u11.tri': 1, 'u11.quad': 1, 'u11.line': 1, 'u11.iso': 1, 'u12.rect': 1, 'u12.par': 1, 'u12.tri': 1, 'u12.circle': 1, 'u12.trap': 1, 'u13.vol': 1, 'u13.cubeV': 1, 'u13.cubeS': 1, 'u13.surf': 1, 'u14.ratio': 1, 'u14.pct': 1, 'u15.share': 1, 'u16.max': 1, 'u16.count': 1, 'u16.len': 1 };
@@ -687,6 +730,7 @@ const G = (() => {
   }
   // 답 형식 안내(문제 아래 작은 글씨)
   function fmtOf(p) {
+    if (p.th) return p.inp === 'choice' ? '고른 뒤 까닭을 써요' : p.inp === 'none' ? '말이나 그림으로 설명해요' : '바르게 고친 답을 쓰고 까닭을 써요';
     if (p.inp === 'choice') return '알맞은 것을 골라요';
     if (p.rule === 'reduced') return '기약분수로 답해요';
     if (p.rule === 'improper') return '가분수로 답해요';
@@ -695,7 +739,8 @@ const G = (() => {
     if (p.inp === 'int') return '자연수로 답해요';
     return p.inp === 'mixed' ? '분수로 답해요 · 대분수도 돼요' : '분수로 답해요';
   }
-  function make(unit, lv, seed, es) {
+  function make(unit, lv, seed, es, th) {
+    if (th && THINK[unit]) { const e = think(unit, seed); e.u = unit; e.lv = lv; e.seed = seed; return e; }
     if (es) { const e = essay(unit, seed, es); e.u = unit; e.lv = lv; e.seed = seed; return e; }
     const R = rng(seed);
     const p = GEN[unit](R, lv);
@@ -738,5 +783,5 @@ const G = (() => {
     return { ok: true, note, fixed };
   }
 
-  return { rng, hash, gcd, lcm, html, speech, bars, pizzas, grid, multiples, UNITS, LATER, GLOSS, make, check, fmtOf, marked };
+  return { rng, hash, gcd, lcm, html, speech, bars, pizzas, grid, multiples, UNITS, LATER, GLOSS, make, check, fmtOf, marked, josaOf, THINK_UNITS };
 })();

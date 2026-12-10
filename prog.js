@@ -83,7 +83,7 @@
     return pl.blocks.length ? pl : null;
   }
   // 최근 기록에서 빼는 종류
-  const SKIP = ['연결 시험', '연습지', '개선요청', '풀이 사진', '계획', '약속체크', '🤔', '진도', '상태', '오류'];
+  const SKIP = ['연결 시험', '연습지', '개선요청', '풀이 사진', '계획', '약속체크', '🤔', '진도', '상태', '오류', '검토'];
   const kindOf = r => String(r[3] || '').trim(), dateOf = r => dKey(r[1]) || dKey(r[0]);
   // 중복 줄 하나로: 받은 시각이 같거나, 같은 날·종류·단원·번호·점수(연습지는 같은 날·번호)
   function dedupe(rows) {
@@ -108,6 +108,16 @@
   // 빠른 점검 줄 메모의 "다지는 중 · 유형, 유형"
   const firmOfNote = note => { const m = String(note || '').match(/다지는 중 · (.+)$/); return m ? m[1].split(/,\s*/).filter(Boolean) : []; };
 
+  /* ---- 서술형·생각 문제 줄: 메모 끝 ⟦JSON⟧ = {rid,k,u,q,cols,m,a,s,auto} / 아빠 검토 reviews[{rid,marks,total,max,note,at}] ---- */
+  const WRITE_KINDS = ['서술형', '생각 문제'];
+  function parseWrite(note) { const m = String(note || '').match(/⟦(\{.*\})⟧\s*$/); if (!m) return null; try { return JSON.parse(m[1]); } catch (e) { return null; } }
+  function writesOf(rows, reviews) {
+    const rv = {}; (Array.isArray(reviews) ? reviews : []).forEach(r => { if (r && r.rid) rv[r.rid] = r; });
+    const seen = new Set(), out = [];
+    rows.filter(r => WRITE_KINDS.includes(kindOf(r))).forEach(r => { const w = parseWrite(r[13]); if (!w || !w.rid || seen.has(w.rid)) return; seen.add(w.rid);
+      out.push({ rid: w.rid, kind: kindOf(r), date: dateOf(r), label: String(r[5] || ''), u: w.u, q: w.q, cols: w.cols || [], m: w.m || [], a: w.a || {}, s: w.s || [], auto: w.auto, review: rv[w.rid] || null, at: String(r[0] || '') }); });
+    return out;
+  }
   /* ---- 요약 만들기: 응답 {rec, glance, req} → 보호자 화면·아침 요약 공통 ---- */
   function buildSummary(j, now) {
     now = now || new Date();
@@ -163,9 +173,10 @@
     const tod = recent.filter(r => r.date === today), daily = tod.find(r => r.kind === '오늘의 문제');
     const hint = !tod.length ? '오늘은 아직 공부 기록이 없어요.' : daily && !daily.photo ? '오늘 공부했어요. 풀이 사진이 아직이에요 — 저녁에 한 번만 챙겨 주세요.' : daily ? '오늘 공부와 풀이 사진 모두 끝났어요.' : '오늘 공부했어요. 오늘의 문제는 아직이에요.';
     // 이번 주 서술형: 날짜·답·5칸 체크·풀이 사진(같은 날) — 일요일 작전 회의 때 같이 봄
+    const writes = writesOf(rec, j.reviews), reviewPending = writes.filter(w => !w.review).length;
     const essays = rec.filter(r => kind(r) === '서술형' && date(r) >= from).map(r => ({ date: date(r), label: String(r[5] || ''), ok: /답 맞음/.test(String(r[13] || '')), chk: Number(r[9]) || 0, stage: (String(r[13] || '').match(/(\d단계[^·]*)/) || [])[1] || '', photo: photos.some(p => date(p) === date(r)) })).reverse();
     const nr = study[study.length - 1];
-    return { live: true, essays, today2: todayOf(study, rec, now), updated: '', nick: nr ? String(nr[2] || '') : '', progress, unit, firms, streak, recent, weakTypes, requests, hint, units: outUnits, plan: PLAN };
+    return { live: true, essays, writes: writes.filter(w => w.date >= from).reverse(), reviewPending, today2: todayOf(study, rec, now), updated: '', nick: nr ? String(nr[2] || '') : '', progress, unit, firms, streak, recent, weakTypes, requests, hint, units: outUnits, plan: PLAN };
   }
   // 다지는 중 한 줄: "1단원 · 크기 비교(분모가 같을 때), 분수로 나타내기"
   const firmLine = f => `${f.no}단원${f.firm.types && f.firm.types.length ? ' · ' + f.firm.types.join(', ') : ''}`;
@@ -181,9 +192,10 @@
     const rec = (Array.isArray(j.rec) ? j.rec.slice(1) : []).filter(r => Array.isArray(r));
     const st = j.state || null;
     const opened = rec.some(r => dateOf(r) === yd && (kindOf(r) === '상태' || !SKIP.includes(kindOf(r)))) || (st && (dKey(st.date) === yd || dKey(st.at) === yd));
-    return { errors24h: recent.length, errTop: Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m]) => m.slice(0, 60)), openedYesterday: !!opened, lastStateAt: st ? String(st.at || '') : '', lastVer: st ? String(st.ver || '') : '' };
+    const reviewPending = writesOf(rec, j.reviews).filter(w => !w.review).length;
+    return { reviewPending, errors24h: recent.length, errTop: Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m]) => m.slice(0, 60)), openedYesterday: !!opened, lastStateAt: st ? String(st.at || '') : '', lastVer: st ? String(st.ver || '') : '' };
   }
 
-  const PROG = { CHECK_DAYS, PLAN, UNIT_TITLES, TNAME, typeName, unitState, unitPct, progMemo, PROG_LABEL, parseProg, ymd, dKey, numOr, pctOf, tmn, mtn, hmOf, parsePlan, PTG, SKIP, dedupe, todayOf, buildSummary, firmLine, morningCheck };
+  const PROG = { WRITE_KINDS, parseWrite, writesOf, CHECK_DAYS, PLAN, UNIT_TITLES, TNAME, typeName, unitState, unitPct, progMemo, PROG_LABEL, parseProg, ymd, dKey, numOr, pctOf, tmn, mtn, hmOf, parsePlan, PTG, SKIP, dedupe, todayOf, buildSummary, firmLine, morningCheck };
   if (typeof module !== 'undefined' && module.exports) module.exports = PROG; else root.PROG = PROG;
 })(typeof window !== 'undefined' ? window : globalThis);

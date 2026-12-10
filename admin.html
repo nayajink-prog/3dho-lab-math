@@ -18,6 +18,7 @@
 .errs td{white-space:normal}.errs td.msg{min-width:180px;word-break:break-all}
 .cnt{display:inline-block;min-width:28px;text-align:center;font-weight:700;border-radius:999px;padding:0 8px;background:var(--bad-soft);color:var(--bad)}
 .stack{display:grid;gap:12px}
+.rvc{border-top:1px solid var(--line);padding:8px 0;display:grid;gap:4px}.rvh{display:flex;align-items:center;gap:8px}.rvh b{flex:1}.rvh .seg{display:inline-flex;width:auto}.rvh .seg button{min-height:40px;min-width:44px;padding:4px 10px;font-size:16px}.rv summary{cursor:pointer}
 </style></head><body>
 <header class="top"><div class="wrap">
   <div class="brand"><button type="button" class="menubtn" id="menuBtn" aria-label="메뉴 열기" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h1><span class="logo"><span class="wm"><i>3D</i>ho</span><b class="kr">관리</b></span></h1><span class="where" id="where"></span></div>
@@ -27,7 +28,7 @@
     <div class="row"><span class="logo"><span class="wm"><i>3D</i>ho</span><b class="kr">관리</b></span><button type="button" class="ghost" id="menuClose" aria-label="메뉴 닫기" style="margin-left:auto;min-height:36px">닫기</button></div>
     <div class="seg" role="group" aria-label="화면 테마"><button type="button" data-th="system">시스템</button><button type="button" data-th="light">라이트</button><button type="button" data-th="dark">다크</button></div>
     <nav id="tabs">
-      <a href="#home">홈</a><a href="#child">아이 화면 보기</a><a href="#errors">오류 목록</a><a href="#test">시험 모드</a>
+      <a href="#home">홈</a><a href="#review">서술형 검토</a><a href="#child">아이 화면 보기</a><a href="#errors">오류 목록</a><a href="#test">시험 모드</a>
       <hr><span class="grp">같이 보기</span>
       <a href="#guide">보호자 화면</a><a href="#settings">설정</a>
     </nav>
@@ -39,6 +40,7 @@
 <section data-r="home" id="home"><div class="ld" role="status"><span class="spin"></span>로딩중…</div></section>
 <section data-r="child"><div class="stack"><div class="panel"><h2>아이 화면 그대로 보기</h2><p class="muted small" id="childInfo">불러오는 중…</p></div><iframe class="phone" id="childFrame" title="아이 화면(보기 전용)"></iframe></div></section>
 <section data-r="errors" id="errors"></section>
+<section data-r="review" id="review"></section>
 <section data-r="test"><div class="stack"><div class="panel"><h2>시험 모드</h2>
 <p class="small" style="margin:0">아이 앱을 마음대로 눌러 봐요. 기록은 이 기기의 시험용 칸에만 남고 시트로 가지 않아요. 아이 폰 데이터와 섞이지 않아요.</p>
 <div class="row"><button type="button" id="tCopy">지금 아이 상태로 시작</button><button type="button" id="tNew">처음부터(새 아이)</button><button type="button" id="tReload">다시 그리기</button></div></div>
@@ -72,14 +74,14 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
 $('#tabs').addEventListener('click',e=>{if(e.target.closest('a'))menu(false)});
 
 /* ---- 라우팅 ---- */
-const ROUTES={home:'홈',child:'아이 화면 보기',errors:'오류 목록',test:'시험 모드',guide:'보호자 화면',settings:'설정'};
+const ROUTES={home:'홈',review:'서술형 검토',child:'아이 화면 보기',errors:'오류 목록',test:'시험 모드',guide:'보호자 화면',settings:'설정'};
 function route(){
   const r=ROUTES[location.hash.slice(1)]?location.hash.slice(1):'home';
   $$('section[data-r]').forEach(s=>s.classList.toggle('on',s.dataset.r===r));
   $$('#tabs a').forEach(a=>{if(a.getAttribute('href')==='#'+r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   $('#where').textContent=r==='home'?'':ROUTES[r];window.scrollTo(0,0);
   if(!RESP&&r!=='settings'&&r!=='home')return;
-  if(r==='child')showChild();if(r==='test'&&!$('#testFrame').src)loadTest();if(r==='guide')showGuide();if(r==='settings')renderSettings();
+  if(r==='review')renderReview();if(r==='child')showChild();if(r==='test'&&!$('#testFrame').src)loadTest();if(r==='guide')showGuide();if(r==='settings')renderSettings();
 }
 addEventListener('hashchange',route);
 if(!location.hash)history.replaceState(null,'','#home');
@@ -114,7 +116,7 @@ async function load(first){
   window.ADMIN_STATE=null;window.ADMIN_AT=null;let snap=null;
   if(j.state&&j.state.memo){try{snap=await unpack(j.state.memo);window.ADMIN_STATE=toS(snap);window.ADMIN_AT=snap.at||null}catch(e){snap=null}}
   STATE_INFO={snap,st:j.state};
-  renderHome();renderErrors();route();
+  renderHome();renderErrors();renderReview();route();
 }
 let STATE_INFO=null;
 function codePanel(msg){
@@ -147,9 +149,46 @@ function renderHome(){
   <div class="panel"><h2>아이 앱 상태</h2>${sp?`<div class="kv"><span>마지막 상태</span><span>${esc(atTxt(sp.at))}${si.st&&si.st.at?` <span class="muted small">(받은 시각 ${esc(si.st.at)})</span>`:''}</span><span>앱 버전</span><span class="num">${esc(sp.ver||'')}</span><span>별명</span><span>${esc(p.nick||'')}</span><span>지금 단원</span><span>${esc(curTxt)}</span></div><div><a class="btn" href="#child">아이 화면 그대로 보기 →</a></div>`:`<p class="muted">아직 받은 상태가 없어요.</p><p class="muted small">아이 폰에서 앱을 새 버전으로 한 번 열면 「상태」 줄이 와요.</p>`}</div>
   <div class="panel"><h2>오류</h2><div class="stats"><div class="stat"><b>${gs.length}</b><span>종류</span></div><div class="stat"><b>${n}</b><span>14일 동안</span></div></div>${gs[0]?`<p class="small" style="margin:0">최근: ${esc(gs[0].msg.slice(0,80))} <span class="muted">· ${esc(gs[0].last)}</span></p>`:''}<div><a class="btn" href="#errors">오류 목록 →</a></div></div>
   </div>
+  <div class="panel"><h2>서술형 검토</h2><p style="margin:0">${(()=>{const w=writesAll(),n=w.filter(x=>!x.review&&!sentOf(x.rid)).length;return n?`<b>${n}건</b> 아빠 확인을 기다려요`:'기다리는 건이 없어요 👍'})()}</p><div><a class="btn" href="#review">서술형 검토 →</a></div></div>
   <div class="panel"><h2>바로 가기</h2><div class="row"><a class="btn" href="#test">🧪 시험 모드</a><a class="btn" href="#guide">보호자 화면</a><button type="button" id="hRe">새로고침</button></div></div>
   <p class="muted small">실시간 · ${hm(CHECKED)} 확인 · 관리 ${ADMIN_VER}</p>`;
   $('#hRe').onclick=()=>load(true);
+}
+
+/* ---- 서술형·생각 문제 검토: 기록의 ⟦JSON⟧ + 응답 reviews. 확정 = POST {admin, action:'review', review} (docs/gas_review_contract.md) ---- */
+const plain=t=>String(t==null?'':t).replace(/\{(\d+) (\d+)\/(\d+)\}/g,'$1과 $2/$3').replace(/\{(\d+)\/(\d+)\}/g,'$1/$2').replace(/\[\[|\]\]/g,'');
+const SENT_KEY='adm-sent';
+const sentAll=()=>{try{return JSON.parse(sessionStorage.getItem(SENT_KEY))||{}}catch(e){return{}}};
+const sentOf=rid=>sentAll()[rid]||null;
+function writesAll(){if(!RESP)return[];const rows=(Array.isArray(RESP.rec)?RESP.rec.slice(1):[]).filter(r=>Array.isArray(r));const rv=(RESP.reviews||[]).map(r=>({...r,marks:typeof r.marks==='string'?(()=>{try{return JSON.parse(r.marks)}catch(e){return[]}})():r.marks}));return PROG.writesOf(rows,rv).reverse()}
+const MK={1:'○',0.5:'△',0:'✕'};
+function childAns(w,k){const c=w.cols[k]||'';if(w.kind==='서술형'){if(/^①/.test(c))return w.a['1'];if(/^②/.test(c))return w.a['2'];if(/^③/.test(c))return '(종이에 씀)';if(/^④/.test(c))return w.auto==null?'':w.auto===1?'자동 채점 맞음':w.auto===0.5?'힌트 보고 맞음':'자동 채점 틀림';if(/^⑤/.test(c))return w.a['5']}
+  if(c==='답')return w.auto===1?'자동 채점 맞음':w.auto===0.5?'힌트 보고 맞음':'자동 채점 틀림';return w.a.r||''}
+function geminiPrompt(w){
+  const rows=w.cols.map((c,k)=>`- ${c}\n  모범 답안: ${plain(w.m[k])}\n  아이 답: ${plain(childAns(w,k))}\n  아이 자기체크: ${MK[w.s[k]]||'-'}`).join('\n');
+  return `초등 6학년 아이의 수학 ${w.kind} 답을 확인해 주세요.\n칸마다 ○(맞음)·△(조금 부족)·✕(틀림)으로 판정하고, 아이 눈높이로 칭찬을 먼저 한 줄 쓴 뒤 고칠 점을 짧게 알려 주세요.\n계산 실수와 개념 오해는 나눠서 말해 주세요.\n\n문제: ${plain(w.q)}\n\n${rows}\n\n마지막에 "칸별 판정: ○△…"과 "아빠 한마디(2문장 이내)"를 써 주세요.`;
+}
+function renderReview(){
+  const el=$('#review');if(!el)return;if(!RESP){el.innerHTML='<div class="panel"><p class="muted">홈에서 관리자 코드를 넣으면 보여요.</p></div>';return}
+  const ws=writesAll(),pend=ws.filter(w=>!w.review),done=ws.filter(w=>w.review);
+  const card=w=>{const sent=sentOf(w.rid),rv=w.review;
+    return `<details class="panel rv" data-rid="${esc(w.rid)}"${!rv&&!sent&&w===pend[0]?' open':''}><summary><b>${esc(w.kind)}</b> · ${esc(w.date.slice(5))} · ${esc(w.label)} <span class="muted small">${rv?`확정 ${rv.total}/${rv.max}`:sent?'보냄 · 시트 반영 확인 중':'검토 대기'}</span></summary>
+    <p class="small" style="margin:6px 0">${esc(plain(w.q))}</p>
+    ${w.cols.map((c,k)=>`<div class="rvc"><div class="rvh"><b>${esc(c)}</b><span class="muted small">아이 체크 ${MK[w.s[k]]||'–'}</span><div class="seg mk" data-k="${k}">${[1,0.5,0].map(v=>`<button type="button" data-v="${v}" aria-pressed="${rv&&rv.marks&&rv.marks[k]===v?'true':'false'}">${MK[v]}</button>`).join('')}</div></div>
+    <div class="small"><span class="muted">모범</span> ${esc(plain(w.m[k]))}</div><div><span class="muted small">아이</span> <b>${esc(plain(childAns(w,k)))}</b></div></div>`).join('')}
+    <label class="small">아빠 한마디<textarea class="rvn" rows="2" style="width:100%">${esc(rv?rv.note:'')}</textarea></label>
+    <div class="row"><button type="button" class="rvg">젬미나이로 검토</button><button type="button" class="primary rvok">확정</button></div><p class="muted small rvm" style="margin:0"></p></details>`};
+  el.innerHTML=`<div class="panel"><h2>서술형 검토 <span class="muted small">대기 ${pend.length} · 확정 ${done.length}</span></h2><p class="muted small" style="margin:0">아이가 옮겨 쓴 글과 자기체크를 보고 칸마다 ○·△·✕를 골라 확정해요. 아이 앱에는 다음에 열 때 한마디와 결과가 떠요.</p></div>${pend.map(card).join('')||'<div class="panel"><p class="empty">기다리는 건이 없어요 👍</p></div>'}${done.length?`<h3 class="muted small" style="margin:8px 0 0">확정한 건</h3>${done.slice(0,10).map(card).join('')}`:''}`;
+  el.querySelectorAll('details.rv').forEach(d=>{const w=ws.find(x=>x.rid===d.dataset.rid),marks=w.cols.map((c,k)=>w.review&&w.review.marks?w.review.marks[k]:null);
+    d.querySelectorAll('.mk button').forEach(b=>b.onclick=()=>{const k=+b.closest('.mk').dataset.k;marks[k]=+b.dataset.v;b.closest('.mk').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'))});
+    d.querySelector('.rvg').onclick=async()=>{const t=geminiPrompt(w);try{await navigator.clipboard.writeText(t);d.querySelector('.rvm').textContent='검토 요청 글을 복사했어요. 젬미나이 창에 붙여 넣으세요.'}catch(e){d.querySelector('.rvm').textContent='복사가 안 됐어요. 아래 글을 길게 눌러 복사하세요.';d.querySelector('.rvm').insertAdjacentHTML('afterend',`<pre class="small" style="white-space:pre-wrap">${esc(t)}</pre>`)}window.open('https://gemini.google.com/app','_blank','noopener')};
+    d.querySelector('.rvok').onclick=async()=>{if(marks.some(v=>v==null))return d.querySelector('.rvm').textContent='칸마다 ○·△·✕를 골라 주세요.';
+      const total=marks.reduce((a,v)=>a+v,0),review={rid:w.rid,kind:w.kind,marks,total,max:marks.length,note:d.querySelector('.rvn').value.trim(),at:new Date().toISOString()};
+      d.querySelector('.rvok').disabled=true;
+      try{await fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({admin:LS('g3-admin'),action:'review',review})});
+        const a=sentAll();a[w.rid]=review;try{sessionStorage.setItem(SENT_KEY,JSON.stringify(a))}catch(e){}
+        d.querySelector('.rvm').textContent=`보냈어요 · ${total}/${marks.length}. 시트에 반영되면 「확정」으로 바뀌어요.`;}catch(e){d.querySelector('.rvok').disabled=false;d.querySelector('.rvm').textContent='보내지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'}};
+  });
 }
 /* ---- ① 아이 화면(보기 전용) ---- */
 function showChild(){

@@ -81,7 +81,7 @@
 <p>앱은 받는 방을 정할 수 없어요. 아이가 두 번 모두 같은 가족 단톡방을 골라야 해요. 글만 오면 끝줄에 "풀이 사진: 아직"이 붙어요.</p></div>
 </div></section>
 
-<section data-r="check"><div class="panel"><h2>12월 10일 업데이트 확인</h2>
+<section data-r="check"><div id="todayWrites"></div><div class="panel"><h2>12월 10일 업데이트 확인</h2>
 <p class="muted small">□ 보호자 홈 진도에 「🔧 다지는 중 · 1단원」이 보이고, 진행률은 그대로인지</p>
 <p class="muted small">□ 연습지 첫 장에 ✍️ 서술형(예시 답안 + 5칸)이 나오는지</p>
 <p class="muted small">□ 문제마다 답 모양(기약분수로·대분수로 등)이 작게 적혀 있는지</p>
@@ -207,6 +207,7 @@ function renderAll(state,msg){
   $('#records').innerHTML=SUM?recordsHtml(SUM):need;
   $('#units').innerHTML=SUM?unitsHtml(SUM):need;
   $('#reqList').innerHTML=SUM?reqHtml(SUM.requests||[]):'<p class="muted small">홈에서 보호자 코드를 넣으면 보여요.</p>';
+  const tw=$('#todayWrites');if(tw)tw.innerHTML=SUM?todayWritesHtml(SUM):'';
   ensureClose();
 }
 // 목표일 대비: 12/8(1부 3단원 진단 통과)부터 2027-02-26까지 16단원. 자료에 plan이 있으면 그 값을 쓴다
@@ -233,10 +234,18 @@ function homeHtml(j){
   ${j.hint?`<div class="panel"><h2>보호자 할 일</h2><p>${esc(j.hint)}</p></div>`:''}
   <p class="muted small">${j.live?`실시간 · ${esc(LIVE_AT)} 확인 · `:j.updated?esc(j.updated)+' 기준 · ':''}<a class="link" href="#records">기록 자세히 →</a></p>`;
 }
+const plainQ=t=>String(t==null?'':t).replace(/\{(\d+) (\d+)\/(\d+)\}/g,'$1과 $2/$3').replace(/\{(\d+)\/(\d+)\}/g,'$1/$2').replace(/\[\[|\]\]/g,'');
+const writeText=w=>w.kind==='서술형'?[['①',w.a['1']],['②',w.a['2']],['⑤',w.a['5']]].filter(x=>x[1]).map(x=>x[0]+' '+x[1]).join(' / '):(w.a.r||'');
+function todayWritesHtml(j){
+  const ws=(j.writes||[]);if(!ws.length)return'';const last=ws[0].date,list=ws.filter(w=>w.date===last),mk=v=>v===1?'○':v===0.5?'△':v===0?'✕':'–';
+  return `<div class="panel"><h2>${last===ymd(new Date())?'오늘':esc(last.slice(5).replace('-','/'))} 아이가 쓴 문장 <span class="muted small">보기만 해요</span></h2>${list.map(w=>`<div class="wbox"><p class="small" style="margin:0"><b>${esc(w.kind)}</b> · ${esc(plainQ(w.q))}</p>
+  <p style="margin:6px 0">✏️ ${esc(writeText(w))}</p><p class="muted small" style="margin:0">자기체크 ${w.cols.map((c,k)=>`${esc(c.replace(/^[①②③④⑤] /,''))} ${mk(w.s[k])}`).join(' · ')}</p>
+  ${w.review?`<p style="margin:6px 0 0"><b>아빠 확인 ${esc(w.review.total)}/${esc(w.review.max)}</b>${w.review.note?` · 💬 ${esc(w.review.note)}`:''}</p>`:'<p class="muted small" style="margin:6px 0 0">아빠가 확인하면 결과와 한마디가 여기에 보여요.</p>'}</div>`).join('')}</div>`;
+}
 function recordsHtml(j){
   const weak=(j.weakTypes||[]).map(w=>typeof w==='string'?esc(w):`${esc(w.unit||w.type||'')}${w.hints!=null?` <span class="num">${w.hints}</span>개`:''}`);
   return `<div class="panel"><h2>최근 기록</h2><div class="tablewrap"><table><thead><tr><th>날짜</th><th>종류</th><th>점수</th><th>힌트</th><th>풀이 사진</th></tr></thead><tbody>${(j.recent||[]).map(r=>`<tr><td class="num">${esc(String(r.date||'').replace(/^\d{4}-/,''))}</td><td>${esc(r.kind)}</td><td class="num">${r.total!=null&&r.total!==''?esc(r.score)+'/'+esc(r.total):'–'}</td><td class="num">${r.hints==null||r.hints===''?'–':esc(r.hints)}</td><td>${photoTxt(r.photo)}</td></tr>`).join('')||'<tr><td colspan="5" class="muted">최근 7일 기록이 없어요</td></tr>'}</tbody></table></div></div>
-  <div class="panel"><h2>이번 주 서술형 <span class="muted small">일요일 작전 회의 때 같이 봐요</span></h2>${(j.essays||[]).length?`<div class="tablewrap"><table><thead><tr><th>날짜</th><th>④ 답</th><th>5칸 체크</th><th>풀이 사진</th></tr></thead><tbody>${j.essays.map(e=>`<tr><td class="num">${esc(e.date.slice(5))}</td><td>${e.ok?'<span class="good">맞음</span>':'다시'}</td><td class="num">${e.chk}/5</td><td>${photoTxt(e.photo)}</td></tr>`).join('')}</tbody></table></div><p class="muted small" style="margin:0">사진은 가족 단톡방에 있어요. ${esc(j.essays[0].stage||'')}</p>`:'<p class="empty">이번 주 서술형 기록이 아직 없어요.</p>'}</div>
+  <div class="panel"><h2>이번 주 서술형·생각 문제 <span class="muted small">일요일 작전 회의 때 같이 봐요</span></h2>${(j.writes||[]).length?`<div class="tablewrap"><table><thead><tr><th>날짜</th><th>종류</th><th>자기체크</th><th>아빠 확인</th><th>쓴 문장</th></tr></thead><tbody>${j.writes.map(w=>`<tr><td class="num">${esc(w.date.slice(5))}</td><td>${esc(w.kind)}</td><td class="num">${w.s.map(v=>v===1?'○':'△').join('')}</td><td>${w.review?`<b>${esc(w.review.total)}/${esc(w.review.max)}</b>`:'<span class="muted">검토 중</span>'}</td><td class="tw small">${esc(writeText(w))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">이번 주 기록이 아직 없어요.</p>'}</div>
   <div class="panel"><h2>힌트를 많이 쓴 유형</h2>${weak.length?`<p>${weak.join(' · ')}</p>`:'<p class="empty">아직 없어요.</p>'}</div>`;
 }
 function unitsHtml(j){

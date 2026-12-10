@@ -21,7 +21,7 @@ if (check) { process.stdout.write(JSON.stringify(PROG.morningCheck(j, now), null
 const s = PROG.buildSummary(j, now);
 const out = {
   updated: `${now.getMonth() + 1}월 ${now.getDate()}일 ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
-  nick: s.nick, progress: s.progress, unit: s.unit, firms: s.firms, streak: s.streak,
+  nick: s.nick, reviewPending: s.reviewPending, progress: s.progress, unit: s.unit, firms: s.firms, streak: s.streak,
   recent: s.recent.map(({ t, ...r }) => r), weakTypes: s.weakTypes, requests: s.requests, hint: s.hint, units: s.units,
   plan: { start: PROG.PLAN.start, startDone: PROG.PLAN.startDone, goal: PROG.PLAN.goal, total: PROG.PLAN.total }
 };
