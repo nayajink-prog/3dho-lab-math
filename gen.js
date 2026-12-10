@@ -662,7 +662,7 @@ const G = (() => {
     const R = rng((seed ^ 0x5e55a7) >>> 0), e = ESSAY[unit] ? ESSAY[unit](R) : ESSAY.u4(R);
     const ansT = e.ansTxt + (e.unit ? ' ' + e.unit : '');
     return { t: 'essay', q: e.q, easy: `① 무엇을 구하는지 → ② 식 → ③ 계산 → ④ 답과 단위 → ⑤ 왜 그렇게 했는지, 차례로 종이에 써요.`, inp: e.inp, ans: e.ans, rule: e.rule, ansT,
-      hint1: `구하는 것: ${e.ask}. 식을 먼저 세워 봐요: ${e.expr}`, steps: [{ fig: board([flat(e.expr), ...flat(e.calc).split(/, (?=\d)/).slice(0, 2)]), say: `식은 ${e.expr}. ${e.calc}. 답은 ${ansT} 🎉` }],
+      hint1: `구하는 것: ${e.ask}. 식을 먼저 세워 봐요: ${e.expr}`, steps: [{ fig: board([flat(e.expr), ...flat(e.calc).replace(/^.*(?:하면|→) /, '').split(/, (?=\d)/).slice(0, 2)].map(l => l.length > 26 ? l.slice(0, 25) + '…' : l)), say: `식은 ${e.expr}. ${e.calc}. 답은 ${ansT} 🎉` }],
       es: { stage: stage || 3, ask: e.ask, expr: e.expr, calc: e.calc, ans: ansT, why: e.why, unit: e.unit }, askQ: e.ask, cond: e.cond };
   }
   /* ---------- 문장제: 구하는 것(askQ)·조건(cond) 구간. 앱은 정답 확인 뒤에 색으로 표시, 연습지는 "구하는 것" 칸 ---------- */
