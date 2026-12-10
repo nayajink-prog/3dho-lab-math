@@ -19,7 +19,7 @@
 .cnt{display:inline-block;min-width:28px;text-align:center;font-weight:700;border-radius:999px;padding:0 8px;background:var(--bad-soft);color:var(--bad)}
 .stack{display:grid;gap:12px}
 .rvc{border-top:1px solid var(--line);padding:8px 0;display:grid;gap:4px}.rvh{display:flex;align-items:center;gap:8px}.rvh b{flex:1}.rvh .seg{display:inline-flex;width:auto}.rvh .seg button{min-height:40px;min-width:44px;padding:4px 10px;font-size:16px}.rv summary{cursor:pointer}
-.rvbig{font-weight:700;font-size:15px;background:var(--accent-soft);color:var(--ink);border-radius:8px;padding:8px 10px}.rvp summary{cursor:pointer;margin-top:6px}
+.rvbig{font-weight:700;font-size:15px;background:var(--accent-soft);color:var(--ink);border-radius:8px;padding:8px 10px}.rvp summary{cursor:pointer;margin-top:6px}.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:15px;border-radius:10px;padding:10px 16px;box-shadow:0 4px 16px rgba(0,0,0,.3);max-width:90vw;text-align:center}.rvend{background:var(--good-soft)}.rvend h2{margin:0 0 6px}
 </style></head><body>
 <header class="top"><div class="wrap">
   <div class="brand"><button type="button" class="menubtn" id="menuBtn" aria-label="메뉴 열기" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h1><span class="logo"><span class="wm"><i>3D</i>ho</span><b class="kr">관리</b></span></h1><span class="where" id="where"></span></div>
@@ -179,13 +179,14 @@ function reviewBusy(){const el=$('#review');if(!el||location.hash!=='#review')re
 // 글 복사: 클립보드 → 안 되면 숨긴 칸 선택 + execCommand('copy')
 async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(e){}
   try{const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;top:0;left:0;opacity:0;font-size:16px';document.body.appendChild(ta);ta.focus();ta.select();ta.setSelectionRange(0,t.length);const ok=document.execCommand('copy');ta.remove();return ok}catch(e){return false}}
+let toastT;function toast(t){let e=$('#toast');if(!e){e=document.createElement('div');e.id='toast';e.className='toast';e.setAttribute('role','status');document.body.appendChild(e)}e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{e.hidden=true},2600)}
 function renderReview(){
   const el=$('#review');if(!el)return;if(!RESP){el.innerHTML='<div class="panel"><p class="muted">홈에서 관리자 코드를 넣으면 보여요.</p></div>';return}
-  const ws=writesAll(),pend=ws.filter(w=>!w.review),done=ws.filter(w=>w.review);
+  const ws=writesAll(),done=ws.filter(w=>w.review),sentL=ws.filter(w=>!w.review&&sentOf(w.rid)),pend=ws.filter(w=>!w.review&&!sentOf(w.rid));
   ws.forEach(w=>{if(w.review&&DRAFT[w.rid]){delete DRAFT[w.rid];saveDraft()}}); // 시트에 확정 반영 → 초안 정리
   if(!OPEN_INIT){OPEN_INIT=true;const f=pend.find(w=>!sentOf(w.rid));if(f)OPEN.add(f.rid);Object.keys(DRAFT).forEach(r=>OPEN.add(r))}
   const card=w=>{const sent=sentOf(w.rid),rv=w.review,dr=DRAFT[w.rid]||{},mk=k=>dr.marks&&dr.marks[k]!=null?dr.marks[k]:rv&&rv.marks?rv.marks[k]:null,t=geminiPrompt(w);
-    return `<details class="panel rv" data-rid="${esc(w.rid)}"${OPEN.has(w.rid)?' open':''}><summary><b>${esc(w.kind)}</b> · ${esc(w.date.slice(5))} · ${esc(w.label)} <span class="muted small">${rv?`확정 ${rv.total}/${rv.max}`:sent?'보냄 · 시트 반영 확인 중':DRAFT[w.rid]?'검토 중(초안 저장됨)':'검토 대기'}</span></summary>
+    return `<details class="panel rv" data-rid="${esc(w.rid)}"${OPEN.has(w.rid)?' open':''}><summary><b>${esc(w.kind)}</b> · ${esc(w.date.slice(5))} · ${esc(w.label)} <span class="muted small">${rv?`확정 ✓ ${rv.total}/${rv.max}`:sent?`보냄 ✓ ${sent.total}/${sent.max} (시트 반영 대기)`:DRAFT[w.rid]?'검토 중(초안 저장됨)':'검토 대기'}</span></summary>
     <p class="small" style="margin:6px 0">${esc(plain(w.q))}</p>
     ${w.cols.map((c,k)=>`<div class="rvc"><div class="rvh"><b>${esc(c)}</b><span class="muted small">아이 체크 ${MK[w.s[k]]||'–'}</span><div class="seg mk" data-k="${k}">${[1,0.5,0].map(v=>`<button type="button" data-v="${v}" aria-pressed="${mk(k)===v?'true':'false'}">${MK[v]}</button>`).join('')}</div></div>
     <div class="small"><span class="muted">모범</span> ${esc(plain(w.m[k]))}</div><div><span class="muted small">아이</span> <b>${esc(plain(childAns(w,k)))}</b></div></div>`).join('')}
@@ -193,7 +194,7 @@ function renderReview(){
     <div class="row"><button type="button" class="rvg">젬미나이로 검토</button><button type="button" class="primary rvok">확정</button></div>
     <p class="rvm" style="margin:0"></p>
     <details class="rvp"><summary class="small">검토 글 보기 · 다시 복사</summary><textarea class="rvt" readonly rows="6" style="width:100%;font-size:13px">${esc(t)}</textarea><button type="button" class="rvc2">글 복사</button> <span class="muted small rvcs"></span></details></details>`};
-  el.innerHTML=`<div class="panel"><h2>서술형 검토 <span class="muted small">대기 ${pend.length} · 확정 ${done.length}</span></h2><p class="muted small" style="margin:0">아이가 옮겨 쓴 글과 자기체크를 보고 칸마다 ○·△·✕를 골라 확정해요. 고른 것과 한마디는 바로 저장돼요.</p></div>${pend.map(card).join('')||'<div class="panel"><p class="empty">기다리는 건이 없어요 👍</p></div>'}${done.length?`<h3 class="muted small" style="margin:8px 0 0">확정한 건</h3>${done.slice(0,10).map(card).join('')}`:''}`;
+  el.innerHTML=`<div class="panel"><h2>서술형 검토 <span class="muted small" id="rvCnt">대기 ${pend.length} · 확정 ${done.length+sentL.length}${sentL.length?` (보냄 ${sentL.length})`:''}</span></h2><p class="muted small" style="margin:0">아이가 옮겨 쓴 글과 자기체크를 보고 칸마다 ○·△·✕를 골라 확정해요. 고른 것과 한마디는 바로 저장돼요.</p></div>${pend.length?pend.map(card).join(''):ws.length?'<div class="panel rvend"><h2>오늘 검토 끝! 🎉</h2><p class="small" style="margin:0 0 8px">기다리는 건이 없어요. 확정한 건은 아래에서 다시 열어 고칠 수 있어요.</p><a class="btn primary" href="#home">홈으로</a></div>':'<div class="panel"><p class="empty">기다리는 건이 없어요 👍</p></div>'}${done.length+sentL.length?`<h3 class="muted small" style="margin:8px 0 0">확정한 건</h3>${sentL.concat(done.slice(0,10)).map(card).join('')}`:''}<div class="row" style="margin-top:8px"><a class="btn" href="#home">홈으로</a></div>`;
   el.querySelectorAll('details.rv').forEach(d=>{const w=ws.find(x=>x.rid===d.dataset.rid),msg=d.querySelector('.rvm'),say=(t,big)=>{msg.className='rvm'+(big?' rvbig':'');msg.textContent=t};
     const dr=()=>DRAFT[w.rid]||(DRAFT[w.rid]={marks:w.cols.map((c,k)=>w.review&&w.review.marks?w.review.marks[k]:null),note:w.review?w.review.note:''});
     d.addEventListener('toggle',()=>{if(d.open)OPEN.add(w.rid);else OPEN.delete(w.rid)});
@@ -212,7 +213,9 @@ function renderReview(){
       d.querySelector('.rvok').disabled=true;
       try{await fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({admin:LS('g3-admin'),action:'review',review})});
         const a=sentAll();a[w.rid]=review;try{sessionStorage.setItem(SENT_KEY,JSON.stringify(a))}catch(e){}
-        say(`보냈어요 · ${total}/${m.length}. 시트에 반영되면 「확정」으로 바뀌어요.`);}catch(e){d.querySelector('.rvok').disabled=false;say('보내지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.')}};
+        // 확정 → 이 카드는 접고(제목에 '보냄 ✓'), 맨 위로 올라가 다음 「검토 대기」를 펼침
+        OPEN.delete(w.rid);const next=writesAll().find(x=>!x.review&&!sentOf(x.rid));if(next)OPEN.add(next.rid);
+        renderReview();renderHome();window.scrollTo({top:0,behavior:'smooth'});toast(next?'확정했어요. 다음 검토로 넘어가요':'오늘 검토 끝! 🎉');}catch(e){d.querySelector('.rvok').disabled=false;say('보내지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.')}};
   });
 }
 /* ---- ① 아이 화면(보기 전용) ---- */
