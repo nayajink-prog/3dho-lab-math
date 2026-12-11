@@ -31,7 +31,7 @@
     <div class="row"><span class="logo"><span class="wm"><i>3D</i>ho</span><b class="kr">관리</b></span><button type="button" class="ghost" id="menuClose" aria-label="메뉴 닫기" style="margin-left:auto;min-height:36px">닫기</button></div>
     <div class="seg" role="group" aria-label="화면 테마"><button type="button" data-th="system">시스템</button><button type="button" data-th="light">라이트</button><button type="button" data-th="dark">다크</button></div>
     <nav id="tabs">
-      <a href="#home">홈</a><a href="#review">서술형 검토</a><a href="#child">아이 화면 보기</a><a href="#errors">오류 목록</a><a href="#test">시험 모드</a>
+      <a href="#home">홈</a><a href="#review">서술형 검토</a><a href="#ask">🙋 질문함</a><a href="#child">아이 화면 보기</a><a href="#errors">오류 목록</a><a href="#test">시험 모드</a>
       <hr><span class="grp">같이 보기</span>
       <a href="#guide">보호자 화면</a><a href="#report" id="navRpt" hidden>📘 학습 계획 보고서 <span class="rptRev"></span></a><a href="#settings">설정</a>
     </nav>
@@ -44,6 +44,7 @@
 <section data-r="child"><div class="stack"><div class="panel"><h2>아이 화면 그대로 보기</h2><p class="muted small" id="childInfo">불러오는 중…</p></div><iframe class="phone" id="childFrame" title="아이 화면(보기 전용)"></iframe></div></section>
 <section data-r="errors" id="errors"></section>
 <section data-r="review" id="review"></section>
+<section data-r="ask" id="ask"></section>
 <section data-r="test"><div class="stack"><div class="panel"><h2>시험 모드</h2>
 <p class="small" style="margin:0">아이 앱을 마음대로 눌러 봐요. 기록은 이 기기의 시험용 칸에만 남고 시트로 가지 않아요. 아이 폰 데이터와 섞이지 않아요.</p>
 <div class="row"><button type="button" id="tCopy">지금 아이 상태로 시작</button><button type="button" id="tNew">처음부터(새 아이)</button><button type="button" id="tReload">다시 그리기</button></div></div>
@@ -69,7 +70,7 @@ const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){return null}};
 const normCode=c=>String(c||'').toUpperCase().replace(/[^0-9A-Z]/g,'');
 const SHEET_URL='https://script.google.com/macros/s/AKfycbwRlINQhM3iQJ7LNaBxaE5-kQNvwWnZOuUxF4GslGtlgZ86mlL4i3nY2K2wp0yyLIs6/exec';
-const ADMIN_VER='v1.2';
+const ADMIN_VER='v1.3';
 // 오류 자동 기록(errlog.js): 출처 "관리 앱". 이 기기에 앱 비밀 코드(아이 앱 설정·보호자 앱 g3-key)가 있으면 기존 기록 경로 {key,rows},
 // 없으면 관리자 코드로 {admin, action:'log', rows} (Apps Script에 같은 분기가 있어야 기록됨)
 const appKey=()=>{try{return (JSON.parse(localStorage.getItem('m3dho-v1')||'{}').set||{}).key||''}catch(e){return''}};
@@ -88,7 +89,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
 $('#tabs').addEventListener('click',e=>{if(e.target.closest('a'))menu(false)});
 
 /* ---- 라우팅 ---- */
-const ROUTES={home:'홈',review:'서술형 검토',child:'아이 화면 보기',errors:'오류 목록',test:'시험 모드',guide:'보호자 화면',report:'학습 계획 보고서',settings:'설정'};
+const ROUTES={home:'홈',review:'서술형 검토',ask:'🙋 질문함',child:'아이 화면 보기',errors:'오류 목록',test:'시험 모드',guide:'보호자 화면',report:'학습 계획 보고서',settings:'설정'};
 function route(){
   const r=ROUTES[location.hash.slice(1)]?location.hash.slice(1):'home';
   $$('section[data-r]').forEach(s=>s.classList.toggle('on',s.dataset.r===r));
@@ -97,7 +98,7 @@ function route(){
   $('#hdrClose').hidden=r!=='report'; // 보고서 보기는 화면을 꽉 채우므로 헤더에 닫기(보호자 화면과 같은 자리)
   if(r==='report'){if(RPTD)RPT.show($('#rptFrame'),RPTD);else loadReport();return}
   if(!RESP&&r!=='settings'&&r!=='home')return;
-  if(r==='review')renderReview();if(r==='child')showChild();if(r==='test'&&!$('#testFrame').src)loadTest();if(r==='guide')showGuide();if(r==='settings')renderSettings();
+  if(r==='review')renderReview();if(r==='ask')renderAsk();if(r==='child')showChild();if(r==='test'&&!$('#testFrame').src)loadTest();if(r==='guide')showGuide();if(r==='settings')renderSettings();
 }
 addEventListener('hashchange',route);
 $('#hdrClose').onclick=()=>{location.hash='#home'};
@@ -143,7 +144,7 @@ async function load(first){
   window.ADMIN_STATE=ns;window.ADMIN_AT=snap?snap.at||null:null;
   STATE_INFO={snap,st:j.state,fail};
   // 자동 새로고침(1분마다) 때 검토 중이면 검토 화면은 다시 그리지 않음(고른 것·한마디·펼침 유지)
-  renderHome();renderErrors();if(first||!reviewBusy()){renderReview();route()}
+  renderHome();renderErrors();if(first||!reviewBusy()){renderReview();if(!askBusy())renderAsk();route()}
 }
 let STATE_INFO=null;
 window.STATE_INFO_TXT=()=>{const si=STATE_INFO||{},st=si.st||{},sp=si.snap||{};return [st.at||(sp.at?atTxt(sp.at):''),st.ver||sp.ver||''].filter(Boolean).join(' 상태 · ')}; // 아이 화면 프레임이 복원 실패 안내에 씀
@@ -180,6 +181,7 @@ function renderHome(){
   <div class="panel"><h2>아이 앱 상태</h2>${sp?`<div class="kv"><span>마지막 상태</span><span>${esc(atTxt(sp.at))}${si.st&&si.st.at?` <span class="muted small">(받은 시각 ${esc(si.st.at)})</span>`:''}</span><span>앱 버전</span><span class="num">${esc(sp.ver||'')}</span><span>별명</span><span>${esc(p.nick||'')}</span><span>지금 단원</span><span>${esc(curTxt)}</span></div><div><a class="btn" href="#child">아이 화면 그대로 보기 →</a></div>`:`<p class="muted">아직 받은 상태가 없어요.</p><p class="muted small">아이 폰에서 앱을 새 버전으로 한 번 열면 「상태」 줄이 와요.</p>`}</div>
   <div class="panel"><h2>오류</h2><p class="errsum" style="margin:0">${errSum(ERRJUDGE.counts(gs))}</p><p class="muted small" style="margin:0">14일 동안 ${n}건 · ${gs.length}종류</p>${gs[0]?`<p class="small" style="margin:0">${gs[0].badge} ${esc((gs[0].note?gs[0].note.title:gs[0].msg).slice(0,80))} <span class="muted">· ${esc(gs[0].last)}</span></p>`:''}<div><a class="btn" href="#errors">오류 목록 →</a></div></div>
   </div>
+  <div class="panel"><h2>🙋 질문함</h2><p style="margin:0">${(()=>{const a=asksAll(),w=a.filter(x=>x.stage==='dad'&&!x.reply&&!sentOf(x.qid+'#qa')).length;return w?`<b>${w}건</b> 아빠 답장을 기다려요`:a.length?`최근 질문 ${a.length}건 · 기다리는 건 없어요 👍`:'아직 질문이 없어요'})()}</p><div><a class="btn" href="#ask">질문함 →</a></div></div>
   <div class="panel"><h2>서술형 검토</h2><p style="margin:0">${(()=>{const w=writesAll(),n=w.filter(x=>!x.review&&!sentOf(x.rid)).length;return n?`<b>${n}건</b> 아빠 확인을 기다려요`:'기다리는 건이 없어요 👍'})()}</p><div><a class="btn" href="#review">서술형 검토 →</a></div></div>
   <div class="panel"><h2>바로 가기</h2><div class="row"><span id="rptBox" style="display:contents">${rptBtn()}</span><a class="btn" href="#test">🧪 시험 모드</a><a class="btn" href="#guide">보호자 화면</a><button type="button" id="hRe">새로고침</button></div></div>
   <p class="muted small">실시간 · ${hm(CHECKED)} 확인 · 관리 ${ADMIN_VER}</p>`;
@@ -246,6 +248,29 @@ function renderReview(){
         OPEN.delete(w.rid);const next=writesAll().find(x=>!x.review&&!sentOf(x.rid));if(next)OPEN.add(next.rid);
         renderReview();renderHome();window.scrollTo({top:0,behavior:'smooth'});toast(next?'확정했어요. 다음 검토로 넘어가요':'오늘 검토 끝! 🎉');}catch(e){d.querySelector('.rvok').disabled=false;say('보내지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.')}};
   });
+}
+/* ---- 🙋 질문함: 아이 앱 '질문' 줄(PROG.asksOf) + 답장 = POST {admin, action:'review', review:{rid: qid#qa, kind:'질문', marks:[], total:0, max:0, note: 답장, at}} ---- */
+const asksAll=()=>RESP?PROG.asksOf((Array.isArray(RESP.rec)?RESP.rec.slice(1):[]).filter(r=>Array.isArray(r)),RESP.reviews):[];
+let ADRAFT=(()=>{try{return JSON.parse(LS('g3-askdraft'))||{}}catch(e){return{}}})();const saveADraft=()=>LS('g3-askdraft',JSON.stringify(ADRAFT));
+function askBusy(){const el=$('#ask');return !!(el&&location.hash==='#ask'&&el.contains(document.activeElement)&&/TEXTAREA|BUTTON/.test(document.activeElement.tagName))}
+function renderAsk(){
+  const el=$('#ask');if(!el)return;if(!RESP){el.innerHTML='<div class="panel"><p class="muted">홈에서 관리자 코드를 넣으면 보여요.</p></div>';return}
+  const as=asksAll(),wait=as.filter(a=>a.stage==='dad'&&!a.reply&&!sentOf(a.qid+'#qa'));
+  as.forEach(a=>{if(a.reply&&ADRAFT[a.qid]!=null){delete ADRAFT[a.qid];saveADraft()}});
+  const card=a=>{const rid=a.qid+'#qa',sent=sentOf(rid),st=a.reply?`답장 ✓ ${esc(atTxt(a.reply.at)||'')}`:sent?'보냄 ✓ (시트 반영 대기)':a.stage==='dad'?'<b>아빠에게 물어봄 · 답장 대기</b>':'Gemini에게만 물어봄';
+    return `<div class="panel askc" data-qid="${esc(a.qid)}"><p class="small" style="margin:0">${esc(a.date.slice(5).replace('-','/'))} · ${esc(a.label||a.unit)} · 막힌 곳 <b>${esc(a.stuck)}</b> · ${st}</p>
+    <p style="margin:4px 0;font-size:16px">${esc(plain(a.q))}</p>${a.tried?`<p class="small" style="margin:0"><span class="muted">아이가 쓴 것</span> ${esc(a.tried)}</p>`:''}
+    ${a.reply?`<p style="margin:4px 0 0"><span class="muted small">보낸 답장</span> ${esc(a.reply.note||'')}</p>`:''}
+    <label class="small">답장${a.reply?' (고쳐 보내기)':''}<textarea class="aqt" rows="3" style="width:100%">${esc(ADRAFT[a.qid]!=null?ADRAFT[a.qid]:sent?sent.note:'')}</textarea></label>
+    <div class="row"><button type="button" class="primary aqs">답장 보내기</button><span class="small aqm"></span></div></div>`};
+  el.innerHTML=`<div class="panel"><h2>🙋 질문함 <span class="muted small">답장 대기 ${wait.length} · 최근 ${as.length}</span></h2><p class="muted small" style="margin:0">아이가 막혀서 물어본 문제예요. 답은 바로 알려 주기보다 첫걸음 힌트로 짧게 써 주세요. 보낸 답장은 아이 앱 홈에 떠요.</p></div>${as.length?[...wait,...as.filter(x=>!wait.includes(x))].slice(0,40).map(card).join(''):'<div class="panel"><p class="empty">아직 질문이 없어요</p></div>'}`;
+  el.querySelectorAll('.askc').forEach(c=>{const a=as.find(x=>x.qid===c.dataset.qid),ta=c.querySelector('.aqt'),m=c.querySelector('.aqm');
+    ta.oninput=()=>{ADRAFT[a.qid]=ta.value;saveADraft()};
+    c.querySelector('.aqs').onclick=async()=>{const note=ta.value.trim();if(!note)return m.textContent='답장을 써 주세요.';
+      const review={rid:a.qid+'#qa',kind:'질문',marks:[],total:0,max:0,note,at:new Date().toISOString()};c.querySelector('.aqs').disabled=true;
+      try{await fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({admin:LS('g3-admin'),action:'review',review})});
+        const s2=sentAll();s2[review.rid]=review;try{sessionStorage.setItem(SENT_KEY,JSON.stringify(s2))}catch(e){}delete ADRAFT[a.qid];saveADraft();renderAsk();renderHome();toast('답장을 보냈어요. 아이 앱 홈에 떠요')}
+      catch(e){c.querySelector('.aqs').disabled=false;m.textContent='보내지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'}};});
 }
 /* ---- ① 아이 화면(보기 전용) ---- */
 function showChild(){

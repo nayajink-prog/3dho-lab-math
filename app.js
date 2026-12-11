@@ -237,7 +237,7 @@ function routeRun() {
     ${pr.es ? `<div class="esb">✍️ 서술형 · ${ES_STAGE[pr.es.stage]}<br><span>종이에 ① 구하는 것 ② 식 ③ 계산 ④ 답(단위) ⑤ 이유를 써요. 여기에는 ④ 답을 넣고, 이어서 ①·②·⑤를 옮겨 써요.</span></div>` : ''}${pr.th ? `<div class="esb thb">🧠 생각 문제 · ${U(it.u).no}단원 ${U(it.u).title}<br><span>답만이 아니라 왜 그런지 내 말로 써요. 종이에 먼저 쓰고 앱 칸에 옮겨 써요.</span></div>` : ''}
     <div class="qbox" id="q">${H(pr.q)}</div>${pr.qfig ? `<div class="qfig">${pr.qfig}</div>` : ''}
     <p class="fmt">📝 ${G.fmtOf(pr)}${pr.es && pr.es.unit ? ` · 단위 ${H(pr.es.unit)}` : ''}</p>
-    <div class="helpers">${noHelp ? `<span class="sub">${RUN.kind === 'quick' ? '빠른 점검은' : '진단은'} 힌트 없이 풀어요. 몰라도 괜찮아요!</span>` : `<button id="bEasy">🗣️ 무슨 말이야?</button><button id="bPic">🖼️ 그림으로 보여줘</button>`}<button id="bSpk">🔊</button></div>
+    <div class="helpers">${noHelp ? `<span class="sub">${RUN.kind === 'quick' ? '빠른 점검은' : '진단은'} 힌트 없이 풀어요. 몰라도 괜찮아요!</span>` : `${askBtnHtml()}<button id="bEasy">🗣️ 무슨 말이야?</button><button id="bPic">🖼️ 그림으로 보여줘</button>`}<button id="bSpk">🔊</button></div>
     <div class="easy" id="easy" hidden>${H(pr.easy)}</div>
     <div id="pl"></div>
     <div id="inp">${inputHtml(pr)}</div>
@@ -251,6 +251,7 @@ function routeRun() {
   if (!noHelp) {
     $('#bEasy').onclick = () => { const e = $('#easy'); e.hidden = !e.hidden; bindWords(e); if (!e.hidden) speak(pr.easy, true); };
     $('#bPic').onclick = () => { st.hint = true; showPlayer(); };
+    const ab = $('#bAsk'); if (ab) ab.onclick = () => askOpen({ u: it.u, label: RUN.label, kind: RUN.kind, q: pr.q, lv: it.lv, seed: it.seed, es: it.es || 0, th: it.th || 0, tried: (() => { const v = [...app.querySelectorAll('#inp input')].map(x => x.value.trim()).filter(Boolean).join(' '); return v ? '내가 쓴 답: ' + v : ''; })() });
   }
   if (pr.inp === 'choice') app.querySelectorAll('.choices button').forEach(b => b.onclick = () => { st.sel = +b.dataset.c; app.querySelectorAll('.choices button').forEach(x => x.classList.toggle('sel', x === b)); });
   const firstInput = app.querySelector('#inp input'); if (firstInput) setTimeout(() => firstInput.focus({ preventScroll: true }), 50);
@@ -587,7 +588,7 @@ function sendRow(row) {
   if (!S.set.url) return;
   // 같은 종류·단원·번호·점수는 10초 안에 다시 보내지 않는다(두 번 눌림·다시 그려짐으로 생긴 중복 줄 막기)
   const k = [row.kind, row.unit, row.label, row.score].join('|'), now = Date.now();
-  if (!['오류', '상태', '진도'].includes(row.kind) && S.lastSent && S.lastSent.k === k && now - S.lastSent.t < 10000) return;
+  if (!['오류', '상태', '진도', '질문'].includes(row.kind) && S.lastSent && S.lastSent.k === k && now - S.lastSent.t < 10000) return;
   S.lastSent = { k, t: now };
   S.queue.push(row); save(); flush();
 }
@@ -663,6 +664,7 @@ function vHome() {
     rv.forEach(x => { if (set && set.rv === x.id) { if (!set.done) main += `<div class="card hl"><h2>🔁 오늘은 ${x.no}단원 복습 날!</h2><p>복습 5문제를 먼저 풀고 오늘의 문제를 풀어요. 4개 맞히면 🏅 배지!</p></div>`; return; }
       main += `<div class="card hl"><h2>🔁 3일 뒤 복습 · ${x.title}</h2><p>5문제 중 4개 맞히면 🏅 배지!</p><button class="primary" data-rv="${x.id}" style="width:100%">복습 도전</button></div>`; });
     G.UNITS.forEach(x => { const t = rvDLine(x, p.units[x.id]); if (t) main += `<p class="sub rvd" style="text-align:center;margin:0 0 10px">${t}</p>`; });
+    main += askHomeHtml(p);
     G.UNITS.filter(x => PROG.unitState(p.units[x.id]) === '다지기').forEach(x => { const f = p.units[x.id].firm || {}, ts = (f.types || []).map(t => PROG.typeName(x.id, t)), o = p.units[x.id];
       main += `<div class="card firm"><h2>🔧 다지는 중 · ${x.no}. ${x.title}</h2><p style="margin:0 0 4px">${ts.length ? `「${ts.join('」, 「')}」${G.josaOf(ts[ts.length - 1], '을').slice(ts[ts.length - 1].length)} 한 번 더 단단하게 해요.` : '빠른 점검에서 헷갈린 곳을 한 번 더 단단하게 해요.'}</p><p class="sub" style="margin:0">${o.st === 'open' ? '그림 설명 보고 다지기 문제 5개' : `오늘의 문제로 다지기 ${o.days || 0}/${CHECK_DAYS}일 → 단원 확인`} · 진도는 그대로예요</p>${o.st === 'open' ? `<button class="primary" data-firm="${x.id}" style="width:100%;margin-top:10px">그림 설명 보고 다지기</button>` : ''}</div>`; });
     if (u && p.units[u.id].st === 'open' && PROG.unitState(p.units[u.id]) !== '다지기') main += `<div class="card hl"><h2>${u.icon} 새 단원 · ${u.no}. ${u.title}</h2><p>${H(u.intro)}</p><p class="sub">그림 설명 + 미리보기 5문제(10분 안팎)를 끝내면 오늘의 문제와 🖨️ 연습지 출력이 열려요. 독서실 가기 전에 집에서 먼저 해요.</p><button class="primary" id="bLesson" style="width:100%">그림 설명 보고 시작하기</button></div>`;
@@ -720,6 +722,7 @@ function vHome() {
   on('#bWrong', () => startRun('similar', null, p.wrong.filter(w => w.due <= today()).slice(0, 5).map((w, i) => ({ u: w.u, lv: w.lv, seed: H32(p.id + 'x' + Date.now() + i), wi: w.id }))));
   on('#bShare', () => shareDad(null));
   on('#bPhoto', () => pickMedia(set && !set.done ? set.label : ''));
+  app.querySelectorAll('[data-askseen]').forEach(b => b.onclick = () => { const L = askLog(p); L.seen = (L.seen || []).concat(b.dataset.askseen).slice(-80); save(); vHome(); });
   app.querySelectorAll('[data-rvseen]').forEach(b => b.onclick = () => { p.reviewSeen = (p.reviewSeen || []).concat(b.dataset.rvseen).slice(-60); save(); vHome(); });
   app.querySelectorAll('[data-firm]').forEach(b => b.onclick = () => go('lesson/' + b.dataset.firm));
   app.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => startRun('review', b.dataset.rv, itemsFor(p, 'review', b.dataset.rv)));
@@ -727,12 +730,13 @@ function vHome() {
 function vLesson(uid) {
   const u = U(uid), p = P();
   const ex = G.make(uid, 'easy', 777 + u.no);
-  app.innerHTML = head('home') + `<h1>${u.icon} ${u.no}. ${u.title}</h1><div class="card"><p style="font-size:1.1rem;font-weight:700">${H(u.intro)}</p><p class="sub">예시: ${H(ex.q)}</p><div id="pl" class="player"></div></div>
+  app.innerHTML = head('home') + `<h1>${u.icon} ${u.no}. ${u.title}</h1><div class="card"><p style="font-size:1.1rem;font-weight:700">${H(u.intro)}</p><p class="sub">예시: ${H(ex.q)}</p><div id="pl" class="player"></div>${askBtnHtml()}</div>
   <div class="card" id="after" hidden><h2>미리보기 5문제</h2><p>다 맞히면 이 단원은 바로 통과! 틀려도 괜찮아요. 내일부터 같이 연습해요.</p><button class="primary" id="bPrev" style="width:100%">미리보기 시작</button></div>`;
   wire();
   player($('#pl'), ex.steps, { endLabel: '이해했어요 ✓', onEnd: () => { $('#after').hidden = false; $('#after').scrollIntoView({ behavior: 'smooth' }); } });
   setTimeout(() => speak(u.intro + ' ' + ex.steps[0].say), 50);
   $('#bPrev').onclick = () => startRun('preview', uid, itemsFor(p, 'preview', uid));
+  const ab = $('#bAsk'); if (ab) ab.onclick = () => askOpen({ u: uid, label: `${u.no}단원 설명`, kind: 'lesson', q: `${u.title}: ${u.intro} (예시: ${ex.q})`, lv: 'easy', seed: 777 + u.no, es: 0, th: 0, tried: '' });
 }
 function vMap() {
   const p = P();
@@ -984,7 +988,7 @@ function fetchReviews() {
   fetch(S.set.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key: S.set.key, action: 'reviews' }) })
     .then(r => r.json()).then(j => {
       if (!j || j.ok !== true || !Array.isArray(j.reviews)) return;
-      const mine = new Set(); S.profiles.forEach(q => Object.keys(q.reviewLog || {}).forEach(k => mine.add(k)));
+      const mine = new Set(); S.profiles.forEach(q => { Object.keys(q.reviewLog || {}).forEach(k => mine.add(k)); Object.keys((q.asks && q.asks.log) || {}).forEach(k => mine.add(k + '#qa')); });
       S.reviews = S.reviews || {}; let add = false;
       j.reviews.forEach(r => { if (!r || !mine.has(r.rid)) return; const m = typeof r.marks === 'string' ? (() => { try { return JSON.parse(r.marks); } catch (e) { return []; } })() : r.marks;
         if (!S.reviews[r.rid] || S.reviews[r.rid].at !== r.at) add = true; S.reviews[r.rid] = { marks: m || [], total: r.total, max: r.max, note: r.note || '', at: r.at }; });
@@ -1214,6 +1218,91 @@ function rvPassCard(due) {
 }
 // 홈·단원 지도: 통과 다음 날부터 복습 날 전날까지 "🔁 ○단원 복습까지 D-n (M/D)"
 const rvDLine = (u, s) => { const n = s && s.st === 'review' && s.due ? daysTo(s.due) : 0; return n >= 1 && n <= 2 ? `🔁 ${u.no}단원 복습까지 D-${n} (${mdS(s.due)})` : ''; };
+/* ===== 🙋 물어보기 =====
+   막히면 → 막힌 곳 고르기(문제 뜻·첫걸음·답 확인·개념) + 어디까지 해 봤는지 → 「Gemini에게 묻기」(공유 창, 안 되면 복사 + 젬미나이 열기. API 호출 없음)
+   → 돌아오면 이해됐어요 / 아직 → 더 쉽게·그림으로·다른 예로(횟수 제한 없음) → 그래도 모르면 「아빠에게 물어보기」
+   시트: kind '질문' 줄(메모 끝 ⟦{qid,stage,stuck,u,q,tried,…}⟧). 아빠 답장 = 관리 앱 action 'review'(rid = qid#qa, 한마디 = 답장) → 아이 앱 reviews로 받음
+   질문 1개마다 ⭐, 물어본 날 기록. 아이 화면 문구(ASK_T)는 승인 전까지 ASK.on=false로 숨김 */
+const ASK = { on: false };
+const ASK_T = {
+  btn: '🙋 물어보기', title: '🙋 물어보기', stuckQ: '어디가 막혔어요?', triedL: '어디까지 해 봤는지 (안 써도 돼요)',
+  gemini: 'Gemini에게 묻기', dad: '아빠에게 물어보기',
+  back: 'Gemini 설명을 봤나요?', ok: '이해됐어요 👍', not: '아직 모르겠어요',
+  more: '이렇게 다시 물어봐요', easier: '더 쉽게', picture: '그림으로', example: '다른 예로',
+  okToast: '잘했어요! 물어본 것도 실력이에요 ⭐', copied: '질문을 복사했어요. Gemini 입력창을 길게 눌러 [붙여넣기] 하세요.',
+  dadSent: '아빠에게 보냈어요. 답장이 오면 홈에 알려 줄게요.', star: '물어봐서 ⭐ 하나!',
+  homeLine: (days, stars) => `🙋 물어본 날 ${days}일 · ⭐ ${stars}`, replyT: '📩 아빠 답장이 왔어요', replyOk: '확인했어요'
+};
+const STUCK = [['meaning', '문제 뜻', '문제가 무슨 뜻인지 모르겠어요'], ['first', '첫걸음', '어디서부터 시작해야 할지 모르겠어요'], ['check', '답 확인', '제 답이 맞는지, 어디가 틀렸는지 모르겠어요'], ['concept', '개념', '이 단원의 개념 자체가 헷갈려요']];
+const FOLLOW = { easier: '아직 잘 모르겠어요. 더 쉬운 말로, 더 작은 단계로 다시 설명해 주세요.', picture: '아직 잘 모르겠어요. 막대나 원 같은 그림을 글자로 그려서 보여 주세요.', example: '아직 잘 모르겠어요. 비슷하지만 더 쉬운 다른 예로 먼저 보여 주세요.' };
+const askPlain = t => String(t == null ? '' : t).replace(/\{(\d+) (\d+)\/(\d+)\}/g, '$1과 $2/$3').replace(/\{(\d+)\/(\d+)\}/g, '$1/$2').replace(/\[\[|\]\]/g, '').replace(/<[^>]+>/g, '');
+const askBtnHtml = () => ASK.on && !VIEW ? `<button id="bAsk" class="askb">${ASK_T.btn}</button>` : '';
+const askLog = p => { p.asks = p.asks || { log: {}, days: [], stars: 0, seen: [] }; return p.asks; };
+function askPrompt(a, follow) {
+  const st = STUCK.find(x => x[0] === a.stuck) || STUCK[1];
+  let t = `저는 초등학교 6학년이에요. 아래 수학 문제를 공부하다가 막혔어요.\n\n[문제] ${askPlain(a.q)}\n[막힌 곳] ${st[2]}\n[내가 해 본 것] ${a.tried ? a.tried : '(아직 못 써 봤어요)'}\n\n부탁해요:\n- 초등학교 6학년이 이해할 수 있는 쉬운 말로 설명해 주세요.\n- 답을 바로 알려 주지 말고, 첫 단계 힌트부터 알려 주세요.\n- 한 번에 한 단계씩만 말해 주세요. 제가 해 보고 다시 물어볼게요.\n- 몇 번을 다시 물어봐도 괜찮다고 말해 주세요.`;
+  if (follow && FOLLOW[follow]) t += `\n\n${FOLLOW[follow]}`;
+  return t;
+}
+function askRow(p, a, stage) {
+  const st = STUCK.find(x => x[0] === a.stuck) || STUCK[1], j = { qid: a.qid, stage, stuck: a.stuck, u: a.u, label: a.label || '', kind: a.kind || '', q: askPlain(a.q), tried: a.tried || '', lv: a.lv, seed: a.seed, es: a.es || 0, th: a.th || 0, follows: a.follows || 0 };
+  sendRow({ date: today(), nick: p.nick, kind: '질문', unit: U(a.u).title, label: a.label || '', correct: '', half: '', total: '', score: '', hints: '', mins: '', words: '', note: `${stage === 'dad' ? '아빠에게' : 'Gemini'} · ${st[1]} ⟦${JSON.stringify(j)}⟧` });
+}
+// 질문 1개 = ⭐ 1개 + 물어본 날
+function askStar(p, a) { const L = askLog(p); if (a.star) return; a.star = true; L.stars = (L.stars || 0) + 1; if (!L.days.includes(today())) L.days.push(today()); while (L.days.length > 120) L.days.shift(); save(); toast(ASK_T.star); }
+async function askShare(text) {
+  if (navigator.share) { try { await navigator.share({ text }); return 'share'; } catch (e) { if (e && e.name === 'AbortError') return 'abort'; } }
+  let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { }
+  if (!ok) try { const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px'; document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length); ok = document.execCommand('copy'); ta.remove(); } catch (e) { }
+  try { window.open('https://gemini.google.com/app', '_blank', 'noopener'); } catch (e) { }
+  return ok ? 'copy' : 'fail';
+}
+function askOpen(ref) {
+  const p = P(); if (!p || VIEW) return; const L = askLog(p);
+  const n = Object.keys(L.log).filter(k => k.startsWith(today() + '#')).length + 1, qid = `${today()}#Q${n}`;
+  const a = { qid, d: today(), u: ref.u, label: ref.label, kind: ref.kind, q: ref.q, lv: ref.lv, seed: ref.seed, es: ref.es, th: ref.th, tried: ref.tried || '', stuck: '', stage: '', follows: 0 };
+  askStep1(p, a);
+}
+function askKeep(p, a) { const L = askLog(p); L.log[a.qid] = a; const ks = Object.keys(L.log).sort(); while (ks.length > 60) delete L.log[ks.shift()]; save(); }
+function askStep1(p, a) {
+  sheet(`<div class="ask"><h2>${ASK_T.title}</h2><p class="askq">${H(a.q)}</p><p style="font-weight:800;margin:10px 0 6px">${ASK_T.stuckQ}</p>
+  <div class="askst">${STUCK.map(([k, l]) => `<button data-st="${k}" class="${a.stuck === k ? 'sel' : ''}">${l}</button>`).join('')}</div>
+  <label class="sub" style="display:block;margin-top:10px">${ASK_T.triedL}<textarea id="askTr" rows="3" style="width:100%;font-size:16px">${hx(a.tried)}</textarea></label>
+  <button class="primary" id="askG" style="width:100%;margin-top:10px" ${a.stuck ? '' : 'disabled'}>${ASK_T.gemini}</button>
+  <button class="ghost" id="askD" style="width:100%;margin-top:8px" ${a.stuck ? '' : 'disabled'}>${ASK_T.dad}</button><p class="sub" id="askM" style="margin:6px 0 0"></p></div>`);
+  document.querySelectorAll('.askst button').forEach(b => b.onclick = () => { a.stuck = b.dataset.st; document.querySelectorAll('.askst button').forEach(x => x.classList.toggle('sel', x === b)); $('#askG').disabled = $('#askD').disabled = false; });
+  $('#askTr').oninput = e => { a.tried = e.target.value; };
+  $('#askG').onclick = () => askGemini(p, a, '');
+  $('#askD').onclick = () => askDad(p, a);
+}
+async function askGemini(p, a, follow) {
+  if (!a.stage) { a.stage = 'gemini'; askKeep(p, a); askRow(p, a, 'gemini'); askStar(p, a); }
+  if (follow) { a.follows = (a.follows || 0) + 1; askKeep(p, a); }
+  const r = await askShare(askPrompt(a, follow));
+  askStep2(p, a, r === 'copy' ? ASK_T.copied : '');
+}
+function askStep2(p, a, msg) {
+  sheet(`<div class="ask"><h2>${ASK_T.back}</h2>${msg ? `<p class="askbig">${msg}</p>` : ''}<div class="row"><button class="primary" id="askOk">${ASK_T.ok}</button><button class="ghost" id="askNo">${ASK_T.not}</button></div>
+  <div id="askMore" hidden><p style="font-weight:800;margin:12px 0 6px">${ASK_T.more}</p><div class="askst">${['easier', 'picture', 'example'].map(k => `<button data-f="${k}">${ASK_T[k]}</button>`).join('')}</div>
+  <button class="ghost" id="askD2" style="width:100%;margin-top:10px">${ASK_T.dad}</button></div></div>`);
+  $('#askOk').onclick = () => { a.ok = true; askKeep(p, a); closeSheet(); toast(ASK_T.okToast); };
+  $('#askNo').onclick = () => { $('#askMore').hidden = false; };
+  document.querySelectorAll('#askMore [data-f]').forEach(b => b.onclick = () => askGemini(p, a, b.dataset.f));
+  $('#askD2').onclick = () => askDad(p, a);
+}
+function askDad(p, a) {
+  if (a.stage === 'dad') return toast(ASK_T.dadSent);
+  if (!a.stage) askStar(p, a);
+  a.stage = 'dad'; askKeep(p, a); askRow(p, a, 'dad');
+  sheet(`<div class="ask"><h2>${ASK_T.dad}</h2><p class="askbig">${ASK_T.dadSent}</p></div>`);
+}
+// 홈: 아빠 답장 카드 + 물어본 날·⭐ 줄
+function askHomeHtml(p) {
+  const L = p.asks; if (!L) return '';
+  const rv = S.reviews || {}, news = Object.values(L.log).filter(a => rv[a.qid + '#qa'] && !L.seen.includes(a.qid));
+  return news.map(a => `<div class="card hl askr"><h2>${ASK_T.replyT}</h2><p class="sub">${H(a.q)}</p><p style="font-weight:700">${hx(rv[a.qid + '#qa'].note || '')}</p><button class="primary" data-askseen="${hx(a.qid)}" style="width:100%">${ASK_T.replyOk}</button></div>`).join('')
+    + (ASK.on && L.stars ? `<p class="sub" style="text-align:center;margin:0 0 10px">${ASK_T.homeLine(L.days.length, L.stars)}</p>` : '');
+}
 /* ===== 🖨️ 프린터 없이 하기(집 프린터가 쉬는 동안) =====
    오늘의 문제·생각 문제·서술형을 한 화면에 큰 글씨로 → 공책에 번호·문제·풀이를 쓰고 → 답 입력·사진(공책 사진도 markPhoto로 인정)은 그대로.
    문제마다 [그림 힌트](연습지 마지막 장과 같은 내용), 정답은 맨 아래 거꾸로. 시트에는 그날 '연습지' 줄 메모에 "프린터 없이(공책)". 설정에서 끄면 홈 버튼 숨김 */

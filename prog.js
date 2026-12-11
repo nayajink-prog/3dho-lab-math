@@ -83,14 +83,14 @@
     return pl.blocks.length ? pl : null;
   }
   // 최근 기록에서 빼는 종류
-  const SKIP = ['연결 시험', '연습지', '개선요청', '풀이 사진', '계획', '약속체크', '🤔', '진도', '상태', '오류', '검토', '복습 날'];
+  const SKIP = ['연결 시험', '연습지', '개선요청', '풀이 사진', '계획', '약속체크', '🤔', '진도', '상태', '오류', '검토', '복습 날', '질문'];
   const kindOf = r => String(r[3] || '').trim(), dateOf = r => dKey(r[1]) || dKey(r[0]);
   // 중복 줄 하나로: 받은 시각이 같거나, 같은 날·종류·단원·번호·점수(연습지는 같은 날·번호)
   function dedupe(rows) {
     const seen = new Set(), out = [];
     rows.forEach(r => {
       const k = kindOf(r), t = String(r[0] || ''), d = dateOf(r);
-      const key = k === '연습지' ? `${d}|${k}|${r[5]}` : ['진도', '상태', '오류', '계획', '약속체크', '🤔', '개선요청', '복습 날'].includes(k) ? `t|${t}` : `${d}|${k}|${r[4]}|${r[5]}|${r[9]}`;
+      const key = k === '연습지' ? `${d}|${k}|${r[5]}` : ['진도', '상태', '오류', '계획', '약속체크', '🤔', '개선요청', '복습 날', '질문'].includes(k) ? `t|${t}` : `${d}|${k}|${r[4]}|${r[5]}|${r[9]}`;
       if ((t && seen.has('t|' + t)) || seen.has(key)) return;
       if (t) seen.add('t|' + t); seen.add(key); out.push(r);
     });
@@ -117,6 +117,15 @@
     rows.filter(r => WRITE_KINDS.includes(kindOf(r))).forEach(r => { const w = parseWrite(r[13]); if (!w || !w.rid || seen.has(w.rid)) return; seen.add(w.rid);
       out.push({ rid: w.rid, kind: kindOf(r), date: dateOf(r), label: String(r[5] || ''), u: w.u, q: w.q, cols: w.cols || [], m: w.m || [], a: w.a || {}, s: w.s || [], auto: w.auto, review: rv[w.rid] || null, at: String(r[0] || '') }); });
     return out;
+  }
+  /* ---- 🙋 물어보기 줄: 종류 '질문', 메모 끝 ⟦{qid,stage,stuck,u,label,q,tried,…}⟧. 같은 qid는 마지막 줄(아빠에게 > Gemini)로 합침. 아빠 답장 = reviews[qid#qa].note ---- */
+  const STUCK_NAME = { meaning: '문제 뜻', first: '첫걸음', check: '답 확인', concept: '개념' };
+  function asksOf(rows, reviews) {
+    const rv = {}; (Array.isArray(reviews) ? reviews : []).forEach(r => { if (r && r.rid) rv[r.rid] = r; });
+    const by = {};
+    rows.filter(r => kindOf(r) === '질문').forEach(r => { const a = parseWrite(r[13]); if (!a || !a.qid) return; const o = by[a.qid] || (by[a.qid] = { qid: a.qid, date: dateOf(r), at: String(r[0] || ''), unit: String(r[4] || ''), label: a.label || String(r[5] || ''), q: a.q || '', stuck: STUCK_NAME[a.stuck] || a.stuck || '', tried: a.tried || '', stage: 'gemini', ref: a });
+      if (a.stage === 'dad') { o.stage = 'dad'; o.dadAt = String(r[0] || ''); } if (a.tried) o.tried = a.tried; });
+    return Object.values(by).map(o => ({ ...o, reply: rv[o.qid + '#qa'] || null })).sort((x, y) => String(y.qid).localeCompare(String(x.qid)));
   }
   /* ---- 요약 만들기: 응답 {rec, glance, req} → 보호자 화면·아침 요약 공통 ---- */
   function buildSummary(j, now) {
@@ -176,7 +185,7 @@
     const writes = writesOf(rec, j.reviews), reviewPending = writes.filter(w => !w.review).length;
     const essays = rec.filter(r => kind(r) === '서술형' && date(r) >= from).map(r => ({ date: date(r), label: String(r[5] || ''), ok: /답 맞음/.test(String(r[13] || '')), chk: Number(r[9]) || 0, stage: (String(r[13] || '').match(/(\d단계[^·]*)/) || [])[1] || '', photo: photos.some(p => date(p) === date(r)) })).reverse();
     const nr = study[study.length - 1];
-    return { live: true, essays, writes: writes.filter(w => w.date >= from).reverse(), reviewPending, today2: todayOf(study, rec, now), updated: '', nick: nr ? String(nr[2] || '') : '', progress, unit, firms, streak, recent, weakTypes, requests, hint, units: outUnits, plan: PLAN };
+    return { live: true, essays, asks: asksOf(rec, j.reviews).filter(a => a.date >= from), writes: writes.filter(w => w.date >= from).reverse(), reviewPending, today2: todayOf(study, rec, now), updated: '', nick: nr ? String(nr[2] || '') : '', progress, unit, firms, streak, recent, weakTypes, requests, hint, units: outUnits, plan: PLAN };
   }
   // 다지는 중 한 줄: "1단원 · 크기 비교(분모가 같을 때), 분수로 나타내기"
   const firmLine = f => `${f.no}단원${f.firm.types && f.firm.types.length ? ' · ' + f.firm.types.join(', ') : ''}`;
@@ -196,6 +205,6 @@
     return { reviewPending, errors24h: recent.length, errTop: Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m]) => m.slice(0, 60)), openedYesterday: !!opened, lastStateAt: st ? String(st.at || '') : '', lastVer: st ? String(st.ver || '') : '' };
   }
 
-  const PROG = { WRITE_KINDS, parseWrite, writesOf, CHECK_DAYS, PLAN, UNIT_TITLES, TNAME, typeName, unitState, unitPct, progMemo, PROG_LABEL, parseProg, ymd, dKey, numOr, pctOf, tmn, mtn, hmOf, parsePlan, PTG, SKIP, dedupe, todayOf, buildSummary, firmLine, morningCheck };
+  const PROG = { WRITE_KINDS, parseWrite, writesOf, asksOf, STUCK_NAME, CHECK_DAYS, PLAN, UNIT_TITLES, TNAME, typeName, unitState, unitPct, progMemo, PROG_LABEL, parseProg, ymd, dKey, numOr, pctOf, tmn, mtn, hmOf, parsePlan, PTG, SKIP, dedupe, todayOf, buildSummary, firmLine, morningCheck };
   if (typeof module !== 'undefined' && module.exports) module.exports = PROG; else root.PROG = PROG;
 })(typeof window !== 'undefined' ? window : globalThis);
