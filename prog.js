@@ -83,14 +83,14 @@
     return pl.blocks.length ? pl : null;
   }
   // 최근 기록에서 빼는 종류
-  const SKIP = ['연결 시험', '연습지', '개선요청', '풀이 사진', '계획', '약속체크', '🤔', '진도', '상태', '오류', '검토'];
+  const SKIP = ['연결 시험', '연습지', '개선요청', '풀이 사진', '계획', '약속체크', '🤔', '진도', '상태', '오류', '검토', '복습 날'];
   const kindOf = r => String(r[3] || '').trim(), dateOf = r => dKey(r[1]) || dKey(r[0]);
   // 중복 줄 하나로: 받은 시각이 같거나, 같은 날·종류·단원·번호·점수(연습지는 같은 날·번호)
   function dedupe(rows) {
     const seen = new Set(), out = [];
     rows.forEach(r => {
       const k = kindOf(r), t = String(r[0] || ''), d = dateOf(r);
-      const key = k === '연습지' ? `${d}|${k}|${r[5]}` : ['진도', '상태', '오류', '계획', '약속체크', '🤔', '개선요청'].includes(k) ? `t|${t}` : `${d}|${k}|${r[4]}|${r[5]}|${r[9]}`;
+      const key = k === '연습지' ? `${d}|${k}|${r[5]}` : ['진도', '상태', '오류', '계획', '약속체크', '🤔', '개선요청', '복습 날'].includes(k) ? `t|${t}` : `${d}|${k}|${r[4]}|${r[5]}|${r[9]}`;
       if ((t && seen.has('t|' + t)) || seen.has(key)) return;
       if (t) seen.add('t|' + t); seen.add(key); out.push(r);
     });
@@ -103,7 +103,7 @@
     const ck = last('약속체크'), hasSheet = !!last('연습지'), daily = last('오늘의 문제'), photo = last('풀이 사진');
     const key = hasSheet || daily ? !!(daily && photo) : study.some(r => dateOf(r) === today);
     const segs = study.filter(r => dateOf(r) === today).map(r => { const e = hmOf(r[0]); if (!e) return null; const mins = Math.max(5, Math.round(Number(r[11]) || 10)); return { c: 'ps', a: mtn(Math.max(0, tmn(e) - mins)), b: e }; }).filter(Boolean);
-    return { chk: ck ? { kept: Number(ck[6]) || 0, total: Number(ck[8]) || 0, note: String(ck[13] || '') } : null, plan: planOf(today), plan2: planOf(tmw), key, segs, fin: photo ? hmOf(photo[0]) : null, hmm: !!last('🤔') };
+    return { chk: ck ? { kept: Number(ck[6]) || 0, total: Number(ck[8]) || 0, note: String(ck[13] || '') } : null, plan: planOf(today), plan2: planOf(tmw), key, segs, fin: photo ? hmOf(photo[0]) : null, hmm: !!last('🤔'), rvDay: last('복습 날') ? String(last('복습 날')[5] || '').replace(/단원$/, '') : '' };
   }
   // 빠른 점검 줄 메모의 "다지는 중 · 유형, 유형"
   const firmOfNote = note => { const m = String(note || '').match(/다지는 중 · (.+)$/); return m ? m[1].split(/,\s*/).filter(Boolean) : []; };

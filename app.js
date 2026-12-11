@@ -201,7 +201,14 @@ function todaySet(p) {
   { const done = G.THINK_UNITS.filter(id => ['완료', '진단'].includes(PROG.unitState(p.units[id])));
     const k = items.map((x, i) => x.u === u.id && !x.wi && !x.past && !x.es ? i : -1).filter(i => i >= 0).pop();
     if (done.length && k != null) { const sd = H32(`${p.id}|th|${d}`); items.splice(k, 1); items.splice(items.length - 1, 0, { u: done[sd % done.length], lv: 'mid', seed: sd, th: 1 }); } }
-  p.sets.daily = { date: d, kind: 'daily', u: u.id, label: `${u.no}-${String(day).padStart(2, '0')}`, items: uniq(items), done: false };
+  // 🔁 복습 날(단원 확인 통과 3일 뒤): 「3일 뒤 복습」 5문제를 세트 맨 앞에 → 끝내야 오늘의 문제로. 오늘의 문제는 계산 문제에서 5개 줄임(서술형·생각 문제·다시 볼 문제는 그대로)
+  const rvU = dueReviews(p)[0];
+  if (rvU) {
+    for (let k = 0; k < 5; k++) { const pick = ['past', 'easy', 'mid', 'hard'].map(t => items.map((x, i) => !x.es && !x.th && !x.wi && (t === 'past' ? x.past : !x.past && x.lv === t) ? i : -1).filter(i => i >= 0).pop()).find(i => i != null); if (pick == null) break; items.splice(pick, 1); }
+    items.unshift(...itemsFor(p, 'review', rvU.id).map(x => ({ ...x, rv: rvU.id })));
+  }
+  p.sets.daily = { date: d, kind: 'daily', u: u.id, label: `${u.no}-${String(day).padStart(2, '0')}`, items: uniq(items), done: false, ...(rvU ? { rv: rvU.id } : {}) };
+  if (rvU) sendRow({ date: d, nick: p.nick, kind: '복습 날', unit: rvU.title, label: `${rvU.no}단원`, correct: '', half: '', total: 5, score: '', hints: '', mins: '', words: '', note: `${rvU.no}단원 3일 뒤 복습 5문제 + 오늘의 문제` });
   extraSet(p, p.sets.daily);
   save();
   sendRow({ date: d, nick: p.nick, kind: '연습지', unit: u.title, label: p.sets.daily.label, correct: '', half: '', total: p.sets.daily.items.length, score: '', hints: '', mins: '', words: '', note: dadLink(p.sets.daily) });
@@ -225,7 +232,7 @@ function routeRun() {
   const noHelp = RUN.kind === 'diag' || RUN.kind === 'quick';
   app.innerHTML = head('home') + `
   <div class="prog">${RUN.items.map((x, i) => `<i class="${i < RUN.i ? (RUN.res[i] ? (RUN.res[i].sc === 1 ? 'ok' : RUN.res[i].sc > 0 ? 'half' : 'no') : '') : i === RUN.i ? 'cur' : ''}"></i>`).join('')}</div>
-  <p class="sub">${KIND[RUN.kind]}${RUN.label ? ' · ' + RUN.label : ''} · ${it.extra ? '연습' : `문제 ${RUN.items.slice(0, RUN.i + 1).filter(x => !x.extra).length} (전체 ${scored.length}개)`}${it.wi ? ' · 🔁 복습' : ''} · ${U(it.u).title}</p>
+  <p class="sub">${KIND[RUN.kind]}${RUN.label ? ' · ' + RUN.label : ''} · ${it.extra ? '연습' : `문제 ${RUN.items.slice(0, RUN.i + 1).filter(x => !x.extra).length} (전체 ${scored.length}개)`}${it.wi ? ' · 🔁 복습' : ''}${it.rv ? ` · ${KIND.review}` : ''} · ${U(it.u).title}</p>${it.wi && !P().wiIntro ? (() => { const q = P(); if (!VIEW) { q.wiIntro = true; save(); } return '<p class="sub wiintro" style="font-weight:700">🔁는 전에 틀린 문제가 새 숫자로 돌아온 거야. 3번 맞히면 졸업!</p>'; })() : ''}
   <div class="card">
     ${pr.es ? `<div class="esb">✍️ 서술형 · ${ES_STAGE[pr.es.stage]}<br><span>종이에 ① 구하는 것 ② 식 ③ 계산 ④ 답(단위) ⑤ 이유를 써요. 여기에는 ④ 답을 넣고, 이어서 ①·②·⑤를 옮겨 써요.</span></div>` : ''}${pr.th ? `<div class="esb thb">🧠 생각 문제 · ${U(it.u).no}단원 ${U(it.u).title}<br><span>답만이 아니라 왜 그런지 내 말로 써요. 종이에 먼저 쓰고 앱 칸에 옮겨 써요.</span></div>` : ''}
     <div class="qbox" id="q">${H(pr.q)}</div>${pr.qfig ? `<div class="qfig">${pr.qfig}</div>` : ''}
@@ -366,7 +373,7 @@ function finishRun() {
     if (x.wi) { const w = p.wrong.find(w => w.id === x.wi); if (!w) return; if (x.sc === 1) { w.stage++; if (w.stage >= 3) p.wrong = p.wrong.filter(z => z !== w); else w.due = addDays(d, [1, 3, 7][w.stage]); } else { w.stage = 0; w.due = addDays(d, 1); } }
     else if (x.sc < 1 && !['diag', 'extra', 'quick'].includes(r.kind)) p.wrong.push({ id: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), u: x.u, lv: x.lv, stage: 0, due: addDays(d, 1) });
   });
-  let title = '', msg = '', extra = '', badge = null;
+  let title = '', msg = '', extra = '', badge = null, rvMsg = '', passCard = null;
   if (r.kind === 'diag') {
     const by = {}; sc.forEach(x => { by[x.u] = (by[x.u] || 0) + (x.sc === 1 ? 1 : 0); });
     p.diag = { date: d, score: full, total, by };
@@ -381,6 +388,10 @@ function finishRun() {
     else { U0.st = 'learn'; title = '좋아요, 이 단원을 같이 해 봐요'; msg = '내일부터 「오늘의 문제」에서 차근차근 연습해요.'; }
   } else if (r.kind === 'daily') {
     const U0 = p.units[r.u]; U0.days++; p.sets.daily.done = true;
+    const rvI = r.items.map((x, i) => x.rv ? i : -1).filter(i => i >= 0);
+    if (rvI.length) { const rid = r.items[rvI[0]].rv, R0 = p.units[rid], rs = rvI.map(i => r.res[i]).filter(Boolean), rsc = rs.reduce((a, x) => a + x.sc, 0);
+      sendRow({ date: d, nick: p.nick, kind: KIND.review, unit: U(rid).title, label: r.label, correct: rs.filter(x => x.sc === 1).length, half: rs.filter(x => x.sc === 0.5).length, total: rs.length, score: rsc, hints: rs.filter(x => x.hint).length, mins: '', words: '', note: '복습 날(오늘의 문제 앞 5문제)' });
+      if (R0 && R0.st === 'review') { if (rsc >= 4) { R0.st = 'done'; R0.badge = true; badge = rid; rvMsg = '<p><b>🏅 배지 획득!</b> 3일이 지나도 기억하고 있어요. 진짜 내 것이 됐어요!</p>'; } else { R0.due = addDays(d, 1); rvMsg = '<p class="sub">🔁 3일 뒤 복습: 내일 다시 도전해요. 틀린 유형은 복습 목록에 남겨 둘게요.</p>'; } } }
     const rate = total ? score / total : 0;
     p.lvAdj = Math.max(-2, Math.min(3, (p.lvAdj || 0) + (rate >= 0.9 ? 1 : rate <= 0.6 ? -1 : 0)));
     title = '거의 끝! 📷 풀이 사진만 보내면 돼요'; msg = `종이에 푼 연습지를 찍어서 아빠에게 보내면 오늘 공부 끝이에요. ${streak(p)}일째 이어서 하고 있어요.`;
@@ -388,7 +399,7 @@ function finishRun() {
     else if (U0.st === 'learn') extra = `<p class="sub">「단원 확인 도전」까지 오늘의 문제 ${CHECK_DAYS - U0.days}일 더 (${U0.days}/${CHECK_DAYS}일)</p>`;
   } else if (r.kind === 'check') {
     const U0 = p.units[r.u]; U0.tries++;
-    if (score >= 8) { U0.st = 'review'; U0.due = addDays(d, 3); openNext(p, r.u); title = '단원 확인 통과! ✨'; msg = `${md(U0.due)}에 「3일 뒤 복습」 5문제를 풀면 🏅 배지를 받아요. 다음 단원도 열렸어요!`; }
+    if (score >= 8) { U0.st = 'review'; U0.due = addDays(d, 3); openNext(p, r.u); passCard = U0.due; title = '단원 확인 통과! ✨'; msg = `${md(U0.due)}에 「3일 뒤 복습」 5문제를 풀면 🏅 배지를 받아요. 다음 단원도 열렸어요!`; }
     else { title = '조금만 더 연습해요'; msg = `점수 ${score}점 (8점이면 통과). 틀린 유형은 복습으로 다시 나와요. 내일 또 도전해요!`; }
   } else if (r.kind === 'review') {
     const U0 = p.units[r.u];
@@ -424,13 +435,14 @@ function finishRun() {
   save();
   syncProg(p); // 진단·단원 확인·복습·빠른 점검·오늘의 문제가 끝나면 진도 줄
   if (!side) setTimeout(() => sendState(p, r.res.some(x => x && x.wr) ? '서술형 제출' : '공부 끝'), 0); // 관리 앱 「아이 화면 보기」가 최신이 되게
-  app.innerHTML = head('home') + `${r.kind === 'daily' ? `<div class="card hl" style="text-align:center;border-width:3px"><p style="font-size:1.15rem;font-weight:800;margin:0 0 10px">✅ 답 입력 끝! 마지막 1단계 남았어요</p><button class="primary" id="bPaper" style="width:100%;font-size:1.25rem;padding:18px">📷 풀이 사진 찍고 결과 보내기</button>${alreadyBtn()}<p class="sub" style="margin:8px 0 0">종이에 푼 연습지를 찍어 결과와 함께 가족 단톡방(아빠)에 보내면 오늘 공부 끝이에요.</p></div>` : ''}<div class="card hl" style="text-align:center">${charSvg(badge || full === total ? 'yay' : 'cheer', 110)}<h1>${title}</h1>${badge ? `<div class="badge">🏅</div><p><b>${U(badge).title}</b></p>` : ''}<p>${msg}</p>
+  app.innerHTML = head('home') + `${r.kind === 'daily' ? `<div class="card hl" style="text-align:center;border-width:3px"><p style="font-size:1.15rem;font-weight:800;margin:0 0 10px">✅ 답 입력 끝! 마지막 1단계 남았어요</p><button class="primary" id="bPaper" style="width:100%;font-size:1.25rem;padding:18px">📷 풀이 사진 찍고 결과 보내기</button>${alreadyBtn()}<p class="sub" style="margin:8px 0 0">종이에 푼 연습지를 찍어 결과와 함께 가족 단톡방(아빠)에 보내면 오늘 공부 끝이에요.</p></div>` : ''}<div class="card hl" style="text-align:center">${charSvg(badge || full === total ? 'yay' : 'cheer', 110)}<h1>${title}</h1>${badge ? `<div class="badge">🏅</div><p><b>${U(badge).title}</b></p>` : ''}<p>${msg}</p>${rvMsg}
     <div class="stat"><div><b>${full}</b>혼자 맞힘</div><div><b>${half}</b>힌트로 맞힘</div><div><b>${total - full - half}</b>다시 볼 문제</div></div>${extra}</div>
     ${badge ? `<div class="card"><h2>✏️ 내가 선생님</h2><p>${cname()}에게 「${U(badge).title}」을 그림으로 설명해 줄래요?</p><button class="primary" id="bTeach" style="width:100%">그림 그리러 가기</button></div>` : ''}
     <div class="row"><button class="ghost" id="bDad">${r.kind === 'daily' ? '📨 결과 글만 보내기' : '📨 아빠에게 보내기'}</button><button class="${r.kind === 'daily' ? 'ghost' : 'primary'}" data-go="home">홈으로</button></div>
     <button class="ghost" id="bPhoto" style="width:100%;margin-top:8px">📷 그림·영상 찍어서 아빠에게</button>`;
   wire();
   speak(title + '. ' + msg);
+  if (passCard) setTimeout(() => rvPassCard(passCard), 900); // 단원 확인 통과 순간: 왜 3일 뒤에 또 풀까?
   $('#bDad').onclick = () => shareDad(row);
   $('#bPhoto').onclick = () => pickMedia(row.label || row.kind);
   const bp = $('#bPaper'); if (bp) { bp.onclick = () => paperPhoto(row); nudge(bp); }
@@ -648,7 +660,9 @@ function vHome() {
   if (stage < 2) main += `<div class="card"><h2>📅 「오늘의 문제」는 여기서 열려요</h2><ol class="road">${['🔍 10분 진단으로 출발점 찾기', '🖼️ 첫 단원 그림 설명 보고 미리보기 5문제', '📅 다음부터 매일 「오늘의 문제」 + 연습지 출력'].map((t, i) => `<li class="${i < stage ? 'done' : i === stage ? 'now' : ''}">${i < stage ? '✅ ' : ''}${t}${i === stage ? ' <b>← 지금 여기</b>' : ''}</li>`).join('')}</ol></div>`;
   if (!p.diag) main = `<div class="card hl"><h2>🔍 10분 진단</h2><p>어디부터 시작하면 좋을지 찾아볼게요. 시험이 아니라 출발점 찾기예요. 힌트 없이 12문제!</p><button class="primary" id="bDiag" style="width:100%">진단 시작</button></div>` + main;
   else {
-    rv.forEach(x => { main += `<div class="card hl"><h2>🔁 3일 뒤 복습 · ${x.title}</h2><p>5문제 중 4개 맞히면 🏅 배지!</p><button class="primary" data-rv="${x.id}" style="width:100%">복습 도전</button></div>`; });
+    rv.forEach(x => { if (set && set.rv === x.id) { if (!set.done) main += `<div class="card hl"><h2>🔁 오늘은 ${x.no}단원 복습 날!</h2><p>복습 5문제를 먼저 풀고 오늘의 문제를 풀어요. 4개 맞히면 🏅 배지!</p></div>`; return; }
+      main += `<div class="card hl"><h2>🔁 3일 뒤 복습 · ${x.title}</h2><p>5문제 중 4개 맞히면 🏅 배지!</p><button class="primary" data-rv="${x.id}" style="width:100%">복습 도전</button></div>`; });
+    G.UNITS.forEach(x => { const t = rvDLine(x, p.units[x.id]); if (t) main += `<p class="sub rvd" style="text-align:center;margin:0 0 10px">${t}</p>`; });
     G.UNITS.filter(x => PROG.unitState(p.units[x.id]) === '다지기').forEach(x => { const f = p.units[x.id].firm || {}, ts = (f.types || []).map(t => PROG.typeName(x.id, t)), o = p.units[x.id];
       main += `<div class="card firm"><h2>🔧 다지는 중 · ${x.no}. ${x.title}</h2><p style="margin:0 0 4px">${ts.length ? `「${ts.join('」, 「')}」${G.josaOf(ts[ts.length - 1], '을').slice(ts[ts.length - 1].length)} 한 번 더 단단하게 해요.` : '빠른 점검에서 헷갈린 곳을 한 번 더 단단하게 해요.'}</p><p class="sub" style="margin:0">${o.st === 'open' ? '그림 설명 보고 다지기 문제 5개' : `오늘의 문제로 다지기 ${o.days || 0}/${CHECK_DAYS}일 → 단원 확인`} · 진도는 그대로예요</p>${o.st === 'open' ? `<button class="primary" data-firm="${x.id}" style="width:100%;margin-top:10px">그림 설명 보고 다지기</button>` : ''}</div>`; });
     if (u && p.units[u.id].st === 'open' && PROG.unitState(p.units[u.id]) !== '다지기') main += `<div class="card hl"><h2>${u.icon} 새 단원 · ${u.no}. ${u.title}</h2><p>${H(u.intro)}</p><p class="sub">그림 설명 + 미리보기 5문제(10분 안팎)를 끝내면 오늘의 문제와 🖨️ 연습지 출력이 열려요. 독서실 가기 전에 집에서 먼저 해요.</p><button class="primary" id="bLesson" style="width:100%">그림 설명 보고 시작하기</button></div>`;
@@ -725,7 +739,7 @@ function vMap() {
   const ic = { locked: '🔒', open: '🔓', learn: '✏️', review: '🔁', done: '🏅' };
   const tx = { locked: '아직 잠겨 있어요', open: '그림 설명부터 시작해요', learn: '연습 중', review: '3일 뒤 복습 기다리는 중', done: '배지 획득!' };
   app.innerHTML = head('home') + `<h1>🗺️ 단원 지도</h1><p class="sub">4~6학년 수학을 한 칸씩 열어 가요.</p>
-  ${[['1부 · 분수', G.UNITS.filter(u => !u.part)], ['2부 · 4~6학년 핵심', G.UNITS.filter(u => u.part)]].map(([h, us], k) => `<h2${k ? ' style="margin-top:16px"' : ''}>${h}</h2>` + us.map(u => { const s = p.units[u.id]; return `<div class="unit ${s.st === 'locked' ? 'locked' : ''}"><span class="st">${ic[s.st]}</span><span class="t"><b>${u.no}. ${u.title}</b><span class="sub">${s.st === 'review' ? `${md(s.due)}에 복습` : tx[s.st]}${s.fast ? ' · 빠른 통과' : ''}${s.viaDiag ? ' · 진단 통과' : ''}${PROG.unitState(s) === '다지기' ? ' · 🔧 다지는 중' : ''}${s.days ? ` · ${s.days}일 연습` : ''}</span></span>${s.st !== 'locked' ? `<button class="ghost sm" data-l="${u.id}">그림 설명</button>` : ''}</div>`; }).join('')).join('')}`;
+  ${[['1부 · 분수', G.UNITS.filter(u => !u.part)], ['2부 · 4~6학년 핵심', G.UNITS.filter(u => u.part)]].map(([h, us], k) => `<h2${k ? ' style="margin-top:16px"' : ''}>${h}</h2>` + us.map(u => { const s = p.units[u.id]; return `<div class="unit ${s.st === 'locked' ? 'locked' : ''}"><span class="st">${ic[s.st]}</span><span class="t"><b>${u.no}. ${u.title}</b><span class="sub">${s.st === 'review' ? (rvDLine(u, s) || `${md(s.due)}에 복습`) : tx[s.st]}${s.fast ? ' · 빠른 통과' : ''}${s.viaDiag ? ' · 진단 통과' : ''}${PROG.unitState(s) === '다지기' ? ' · 🔧 다지는 중' : ''}${s.days ? ` · ${s.days}일 연습` : ''}</span></span>${s.st !== 'locked' ? `<button class="ghost sm" data-l="${u.id}">그림 설명</button>` : ''}</div>`; }).join('')).join('')}`;
   wire();
   app.querySelectorAll('[data-l]').forEach(b => b.onclick = () => go('lesson/' + b.dataset.l));
 }
@@ -939,22 +953,28 @@ const NEWS_ID = '2026-12-10';
 const NEWS = [{"t": "✍️ 서술형 문제가 생겼어", "b": ["오늘의 문제 마지막 ⑩번은 서술형이야.", "답만 쓰는 게 아니라, 어떻게 풀었는지 종이에 5칸으로 써 보는 거야.", "① 무엇을 구하는지 ② 식 ③ 계산 ④ 답(단위까지) ⑤ 왜 그렇게 했는지", "처음 1주는 연습지 첫 장에 있는 예시를 보고 **똑같이 따라 써도 괜찮아!**"]}, {"t": "✍️ 종이에 쓰고, 앱에 옮겨 써", "b": ["서술형과 생각 문제는 종이에 먼저 풀어. 그다음 앱 칸에 그대로 옮겨 써. 길게 써도 괜찮아.", "다 쓰면 모범 답안을 보고 ○/△로 스스로 체크해. 체크는 솔직하게 해도 돼."]}, {"t": "📝 답 모양이 적혀 있어", "b": ["문제 밑에 「대분수로 답해요」처럼 작은 글씨가 생겼어.", "그 모양으로 쓰면 돼. 혹시 다른 모양으로 써도 값이 맞으면 정답이고,", "내가 바른 모양을 알려 줄게."]}, {"t": "✏️ 문장 문제는 먼저 「구하는 것」", "b": ["긴 문장 문제는 풀기 전에 연습지에 「구하는 것」을 먼저 쓰고, 조건에 밑줄을 그어 봐.", "앱에서 답을 확인하면 구하는 것은 노랑, 조건은 파랑으로 보여 줘."]}, {"t": "🧠 생각 문제가 생겼어", "b": ["이미 끝낸 단원에서 하루 1개, 계산 문제 대신 '생각 문제'가 나와.", "답만 쓰는 게 아니라 왜 그런지 내 말로 써 보는 문제야.", "친구의 틀린 풀이를 고쳐 보기도 하고, 맞는 식을 골라 보기도 해."]}, {"t": "👨 아빠가 확인해 줘", "b": ["다 하고 카톡을 보내면 아빠가 읽고 칸마다 확인해.", "다음에 앱을 열면 아빠 한마디와 결과가 보여.", "오늘 공부 완료와 연속 기록은 제출하는 순간 바로 인정돼."]}, {"t": "🔧 다지는 중 · 🔄 새 버전 카드", "b": ["빠른 점검에서 헷갈린 단원은 「다지는 중」이 돼. 진도는 그대로고, 헷갈린 것만 한 번 더 연습하는 거야.", "앞으로 새 버전이 나오면 홈 위에 파란 카드가 떠. [업데이트]를 눌러 줘!"]}];
 const NEWS_NP = { t: '🖨️ 프린터가 쉬는 동안엔 공책에 풀어', b: ['프린터가 고장 나서 당분간 연습지를 못 뽑아. 홈의 「🖨️ 프린터 없이 하기」를 누르면 문제가 크게 나와. 공책에 번호랑 문제를 쓰고 풀면 돼. 막히면 같은 화면에서 그림 힌트를 볼 수 있어. 다 풀면 공책을 찍어서 보내 줘!'] };
 NEWS.unshift(NEWS_NP);
+const NEWS_RV = { t: '🔁 복습 날이 생겼어', b: ['단원 확인을 통과하면 3일 뒤가 「복습 날」이야. 그날은 복습 5문제를 먼저 풀고, 오늘의 문제는 그만큼 줄어. 4개 맞히면 🏅 배지! 홈에 복습까지 며칠 남았는지 보여 줄게.'] };
+NEWS.unshift(NEWS_RV);
+const NEWS_RV_ID = '2026-12-11-rv';
+const rvNewsSeen = () => { try { return localStorage.getItem('m3dho-news-rv') === NEWS_RV_ID; } catch (e) { return true; } };
 const NEWS_NP_ID = '2026-12-11-np';
 const npNewsSeen = () => { try { return localStorage.getItem('m3dho-news-np') === NEWS_NP_ID; } catch (e) { return true; } };
-const newsSeen = () => { try { return localStorage.getItem('m3dho-news') === NEWS_ID && npNewsSeen(); } catch (e) { return true; } };
+const newsSeen = () => { try { return localStorage.getItem('m3dho-news') === NEWS_ID && npNewsSeen() && rvNewsSeen(); } catch (e) { return true; } };
 function showNews(i) {
   if (!$('#sheetIn')) return;
   // 12월 10일 카드를 이미 본 아이에게는 새 프린터 카드 1장만
-  const only = !i && !npNewsSeen() && (() => { try { return localStorage.getItem('m3dho-news') === NEWS_ID; } catch (e) { return false; } })();
-  if (only) { const c = NEWS[0], b = t => hx(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
-    sheet(`<div class="news"><div class="hello">${charSvg('yay', 64)}<h2 style="margin:0">${hx(c.t)}</h2></div>${c.b.map(x => `<p>${b(x)}</p>`).join('')}<div class="row" style="margin-top:12px"><button class="primary" id="nNext">알겠어! 시작하기</button></div></div>`);
-    $('#shClose').hidden = true; $('#nNext').onclick = () => { try { localStorage.setItem('m3dho-news-np', NEWS_NP_ID); } catch (e) { } closeSheet(); }; return; }
+  // 12월 10일 카드를 이미 본 아이에게는 아직 안 본 새 카드(복습 날·프린터)만 한 장씩
+  const oldSeen = (() => { try { return localStorage.getItem('m3dho-news') === NEWS_ID; } catch (e) { return false; } })();
+  const extras = [[NEWS_RV, 'm3dho-news-rv', NEWS_RV_ID, rvNewsSeen], [NEWS_NP, 'm3dho-news-np', NEWS_NP_ID, npNewsSeen]].filter(x => !x[3]());
+  if (!i && oldSeen && extras.length) { const [c, key, id] = extras[0], b = t => hx(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'), more = extras.length > 1;
+    sheet(`<div class="news"><div class="hello">${charSvg('yay', 64)}<h2 style="margin:0">${hx(c.t)}</h2></div>${c.b.map(x => `<p>${b(x)}</p>`).join('')}<div class="row" style="margin-top:12px"><button class="primary" id="nNext">${more ? '다음 ▶' : '알겠어! 시작하기'}</button></div></div>`);
+    $('#shClose').hidden = true; $('#nNext').onclick = () => { try { localStorage.setItem(key, id); } catch (e) { } if (more) showNews(0); else closeSheet(); }; return; }
   i = i || 0; const c = NEWS[i], last = i === NEWS.length - 1, b = t => hx(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
   sheet(`<div class="news"><p class="sub" style="margin:0 0 6px">새로 바뀐 점 ${i + 1}/${NEWS.length}</p><div class="hello">${charSvg(last ? 'yay' : 'smile', 64)}<h2 style="margin:0">${hx(c.t)}</h2></div>${c.b.map(x => `<p>${b(x)}</p>`).join('')}
   <div class="row" style="margin-top:12px">${i ? '<button class="ghost" id="nPrev">◀ 이전</button>' : ''}<button class="primary" id="nNext">${last ? '알겠어! 시작하기' : '다음 ▶'}</button></div></div>`);
   $('#shClose').hidden = true;
   const pv = $('#nPrev'); if (pv) pv.onclick = () => showNews(i - 1);
-  $('#nNext').onclick = () => { if (!last) return showNews(i + 1); try { localStorage.setItem('m3dho-news', NEWS_ID); localStorage.setItem('m3dho-news-np', NEWS_NP_ID); } catch (e) { } closeSheet(); };
+  $('#nNext').onclick = () => { if (!last) return showNews(i + 1); try { localStorage.setItem('m3dho-news', NEWS_ID); localStorage.setItem('m3dho-news-np', NEWS_NP_ID); localStorage.setItem('m3dho-news-rv', NEWS_RV_ID); } catch (e) { } closeSheet(); };
 }
 /* ===== 아빠 검토 결과(서술형·생각 문제) =====
    POST {key, action:'reviews'} → {ok, reviews:[{rid,marks,total,max,note,at}]} (docs/gas_review_contract.md). 못 받으면 조용히 「아빠 검토 중」 */
@@ -1061,7 +1081,8 @@ function planNotes(pl) {
 function vPlanEdit(p) {
   const d = addDays(today(), 1), pl = basePlan(p, d);
   const draw = () => { $('#pPrev').innerHTML = planBar(pl) + planLegend(pl) + planNotes(pl); };
-  app.innerHTML = head('home') + `<p class="sub">오늘 마무리 1/3</p><h1>📅 내일 계획 (${md(d)})</h1><p class="sub" style="margin:-4px 0 10px">시각만 골라요. 칸 이름은 바꿔도 돼요. 어제 계획이 미리 들어가 있어요.</p>
+  const rvTom = G.UNITS.find(x => p.units[x.id].st === 'review' && p.units[x.id].due === d);
+  app.innerHTML = head('home') + `<p class="sub">오늘 마무리 1/3</p><h1>📅 내일 계획 (${md(d)})</h1>${rvTom ? `<div class="card hl rvtom" style="padding:10px 14px"><b>📌 내일은 ${rvTom.no}단원 복습 날이야!</b></div>` : ''}<p class="sub" style="margin:-4px 0 10px">시각만 골라요. 칸 이름은 바꿔도 돼요. 어제 계획이 미리 들어가 있어요.</p>
   <div class="card"><div id="pPrev"></div></div>
   <div class="card ped"><div class="prow"><span>🏫 하교</span><select data-f="from">${timeOpts(pl.from)}</select><span>🛏️ 잘 때</span><select data-f="to">${timeOpts(pl.to)}</select></div>
   ${pl.blocks.map((b, i) => `<div class="prow"><span>${PT[b.k].e}</span><input type="text" maxlength="8" data-n="${i}" value="${hx(b.n || PT[b.k].n)}"><select data-a="${i}">${timeOpts(b.a)}</select><span>~</span><select data-b="${i}" ${b.k === 'game' && pl.gmax != null ? 'data-lock="1"' : ''}>${timeOpts(b.b)}</select></div>`).join('')}
@@ -1183,6 +1204,16 @@ function hintPage(parts, label) {
   <div class="pans">${sec.map(x => `<div><b>${x.tag} 정답 (거꾸로)</b> · ${x.ans}</div>`).join('')}</div></div>`;
 }
 
+/* ===== 🔁 3일 뒤 복습(복습 날) 안내 — 승인 문구 그대로, ○ 자리만 실제 단원·날짜 ===== */
+const mdS = s => { const [, m, d] = s.split('-'); return `${+m}/${+d}`; };
+const daysTo = s => Math.round((new Date(s + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 864e5);
+function rvPassCard(due) {
+  if (VIEW === 'admin') return;
+  const [, m, d] = due.split('-');
+  sheet(`<div class="news"><div class="hello">${charSvg('yay', 64)}<h2 style="margin:0">🔁 왜 3일 뒤에 또 풀까?</h2></div><p>사람은 배운 걸 3일쯤 지나면 반쯤 잊어버려. 그때 다시 꺼내 보면 머릿속에 꽉 박혀서 오래가! 그래서 ${+m}월 ${+d}일에 5문제 중 4개를 맞히면 🏅 배지를 줄게. 그날은 복습부터 하고 오늘의 문제는 조금 줄여 줄게.</p></div>`);
+}
+// 홈·단원 지도: 통과 다음 날부터 복습 날 전날까지 "🔁 ○단원 복습까지 D-n (M/D)"
+const rvDLine = (u, s) => { const n = s && s.st === 'review' && s.due ? daysTo(s.due) : 0; return n >= 1 && n <= 2 ? `🔁 ${u.no}단원 복습까지 D-${n} (${mdS(s.due)})` : ''; };
 /* ===== 🖨️ 프린터 없이 하기(집 프린터가 쉬는 동안) =====
    오늘의 문제·생각 문제·서술형을 한 화면에 큰 글씨로 → 공책에 번호·문제·풀이를 쓰고 → 답 입력·사진(공책 사진도 markPhoto로 인정)은 그대로.
    문제마다 [그림 힌트](연습지 마지막 장과 같은 내용), 정답은 맨 아래 거꾸로. 시트에는 그날 '연습지' 줄 메모에 "프린터 없이(공책)". 설정에서 끄면 홈 버튼 숨김 */
