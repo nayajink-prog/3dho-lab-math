@@ -24,7 +24,7 @@
 .rvbig{font-weight:700;font-size:15px;background:var(--accent-soft);color:var(--ink);border-radius:8px;padding:8px 10px}.rvp summary{cursor:pointer;margin-top:6px}.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:15px;border-radius:10px;padding:10px 16px;box-shadow:0 4px 16px rgba(0,0,0,.3);max-width:90vw;text-align:center}.rvend{background:var(--good-soft)}.rvend h2{margin:0 0 6px}
 </style></head><body>
 <header class="top"><div class="wrap">
-  <div class="brand"><button type="button" class="menubtn" id="menuBtn" aria-label="메뉴 열기" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h1><span class="logo"><span class="wm"><i>3D</i>ho</span><b class="kr">관리</b></span></h1><span class="where" id="where"></span></div>
+  <div class="brand"><button type="button" class="menubtn" id="menuBtn" aria-label="메뉴 열기" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h1><span class="logo"><span class="wm"><i>3D</i>ho</span><b class="kr">관리</b></span></h1><span class="where" id="where"></span><button type="button" class="closex" id="hdrClose" aria-label="닫고 홈으로" hidden>✕ 닫기</button></div>
 </div></header>
 <div class="drawer" id="drawer" hidden>
   <div class="pane">
@@ -33,7 +33,7 @@
     <nav id="tabs">
       <a href="#home">홈</a><a href="#review">서술형 검토</a><a href="#child">아이 화면 보기</a><a href="#errors">오류 목록</a><a href="#test">시험 모드</a>
       <hr><span class="grp">같이 보기</span>
-      <a href="#guide">보호자 화면</a><a href="#settings">설정</a>
+      <a href="#guide">보호자 화면</a><a href="#report" id="navRpt" hidden>📘 학습 계획 보고서 <span class="rptRev"></span></a><a href="#settings">설정</a>
     </nav>
   </div>
   <div class="scrim" id="scrim"></div>
@@ -49,6 +49,7 @@
 <div class="row"><button type="button" id="tCopy">지금 아이 상태로 시작</button><button type="button" id="tNew">처음부터(새 아이)</button><button type="button" id="tReload">다시 그리기</button></div></div>
 <iframe class="phone" id="testFrame" title="시험 모드"></iframe></div></section>
 <section data-r="guide"><iframe class="phone" id="guideFrame" title="보호자 화면" style="max-width:100%;height:min(82vh,900px)"></iframe></section>
+<section data-r="report"><div id="rptFrame"></div></section>
 <section data-r="settings"><div class="panel"><h2>설정</h2>
 <div class="kv"><span>관리자 코드</span><span class="row"><span id="setCode"></span><button type="button" id="delCode">지우기</button></span>
 <span>자료</span><span id="setData"></span>
@@ -60,6 +61,7 @@
 <script src="prog.js"></script>
 <script src="errnotes.js"></script>
 <script src="errlog.js"></script>
+<script src="report.js"></script>
 <script src="upd.js"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -67,7 +69,7 @@ const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){return null}};
 const normCode=c=>String(c||'').toUpperCase().replace(/[^0-9A-Z]/g,'');
 const SHEET_URL='https://script.google.com/macros/s/AKfycbwRlINQhM3iQJ7LNaBxaE5-kQNvwWnZOuUxF4GslGtlgZ86mlL4i3nY2K2wp0yyLIs6/exec';
-const ADMIN_VER='v1.1';
+const ADMIN_VER='v1.2';
 // 오류 자동 기록(errlog.js): 출처 "관리 앱". 이 기기에 앱 비밀 코드(아이 앱 설정·보호자 앱 g3-key)가 있으면 기존 기록 경로 {key,rows},
 // 없으면 관리자 코드로 {admin, action:'log', rows} (Apps Script에 같은 분기가 있어야 기록됨)
 const appKey=()=>{try{return (JSON.parse(localStorage.getItem('m3dho-v1')||'{}').set||{}).key||''}catch(e){return''}};
@@ -86,16 +88,25 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
 $('#tabs').addEventListener('click',e=>{if(e.target.closest('a'))menu(false)});
 
 /* ---- 라우팅 ---- */
-const ROUTES={home:'홈',review:'서술형 검토',child:'아이 화면 보기',errors:'오류 목록',test:'시험 모드',guide:'보호자 화면',settings:'설정'};
+const ROUTES={home:'홈',review:'서술형 검토',child:'아이 화면 보기',errors:'오류 목록',test:'시험 모드',guide:'보호자 화면',report:'학습 계획 보고서',settings:'설정'};
 function route(){
   const r=ROUTES[location.hash.slice(1)]?location.hash.slice(1):'home';
   $$('section[data-r]').forEach(s=>s.classList.toggle('on',s.dataset.r===r));
   $$('#tabs a').forEach(a=>{if(a.getAttribute('href')==='#'+r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   $('#where').textContent=r==='home'?'':ROUTES[r];window.scrollTo(0,0);
+  $('#hdrClose').hidden=r!=='report'; // 보고서 보기는 화면을 꽉 채우므로 헤더에 닫기(보호자 화면과 같은 자리)
+  if(r==='report'){if(RPTD)RPT.show($('#rptFrame'),RPTD);else loadReport();return}
   if(!RESP&&r!=='settings'&&r!=='home')return;
   if(r==='review')renderReview();if(r==='child')showChild();if(r==='test'&&!$('#testFrame').src)loadTest();if(r==='guide')showGuide();if(r==='settings')renderSettings();
 }
 addEventListener('hashchange',route);
+$('#hdrClose').onclick=()=>{location.hash='#home'};
+/* ---- 학습 계획 보고서(report.js): report.enc.json의 a를 관리자 코드(g3-admin)로 풂. 실패하면 버튼 숨김 + 오류 기록 ---- */
+let RPTD=null,RPTP=null,RPTC='';
+const rptBtn=()=>RPTD?`<a class="btn" href="#report">📘 학습 계획 보고서 (${esc(RPTD.rev)})</a>`:'';
+function rptSync(){const n=$('#navRpt');if(n){n.hidden=!RPTD;n.querySelector('.rptRev').textContent=RPTD?'('+RPTD.rev+')':''}const b=$('#rptBox');if(b)b.innerHTML=rptBtn()}
+function loadReport(){if(typeof RPT==='undefined')return Promise.resolve();const c=LS('g3-admin')||'';if(RPTP&&RPTC===c)return RPTP;RPTC=c;
+  RPTP=(c?RPT.open('a',c,gErr):Promise.resolve(null)).then(d=>{RPTD=d;rptSync();if(location.hash==='#report'){if(d)RPT.show($('#rptFrame'),d);else location.hash='#home'}});return RPTP}
 if(!location.hash)history.replaceState(null,'','#home');
 
 /* ---- 자료: GET ?admin=코드 → {ok, now, state:{at,date,ver,memo}, errors, rec, glance, req} ---- */
@@ -125,7 +136,7 @@ async function load(first){
   let j;try{j=await fetchAdmin(code)}catch(e){j=null}
   if(j==='CODE'){LS('g3-admin',null);RESP=null;return codePanel('코드가 맞지 않아요.')}
   if(!j){if(!RESP)$('#home').innerHTML='<div class="panel"><p class="bad">자료를 받지 못했어요.</p><p class="muted small">관리자용 시트 연결(doGet)이 아직 준비 전이거나 인터넷이 끊겼어요.</p><div><button type="button" onclick="load(true)">다시 시도</button></div></div>';return}
-  RESP=j;window.ADMIN_RESP=j;CHECKED=new Date();
+  RESP=j;window.ADMIN_RESP=j;CHECKED=new Date();loadReport();
   let snap=null,ns=null,fail='';
   if(j.state&&j.state.memo){try{snap=await unpack(j.state.memo);ns=toS(snap)}catch(e){fail=e&&e.message?e.message:String(e);snap=null;ns=null}}
   if(fail){gErr('아이 화면 복원 실패: '+fail.slice(0,80)+(j.state&&j.state.at?' (상태 '+j.state.at+')':''));if(STATE_INFO&&STATE_INFO.snap){snap=STATE_INFO.snap;ns=window.ADMIN_STATE}}
@@ -170,7 +181,7 @@ function renderHome(){
   <div class="panel"><h2>오류</h2><p class="errsum" style="margin:0">${errSum(ERRJUDGE.counts(gs))}</p><p class="muted small" style="margin:0">14일 동안 ${n}건 · ${gs.length}종류</p>${gs[0]?`<p class="small" style="margin:0">${gs[0].badge} ${esc((gs[0].note?gs[0].note.title:gs[0].msg).slice(0,80))} <span class="muted">· ${esc(gs[0].last)}</span></p>`:''}<div><a class="btn" href="#errors">오류 목록 →</a></div></div>
   </div>
   <div class="panel"><h2>서술형 검토</h2><p style="margin:0">${(()=>{const w=writesAll(),n=w.filter(x=>!x.review&&!sentOf(x.rid)).length;return n?`<b>${n}건</b> 아빠 확인을 기다려요`:'기다리는 건이 없어요 👍'})()}</p><div><a class="btn" href="#review">서술형 검토 →</a></div></div>
-  <div class="panel"><h2>바로 가기</h2><div class="row"><a class="btn" href="#test">🧪 시험 모드</a><a class="btn" href="#guide">보호자 화면</a><button type="button" id="hRe">새로고침</button></div></div>
+  <div class="panel"><h2>바로 가기</h2><div class="row"><span id="rptBox" style="display:contents">${rptBtn()}</span><a class="btn" href="#test">🧪 시험 모드</a><a class="btn" href="#guide">보호자 화면</a><button type="button" id="hRe">새로고침</button></div></div>
   <p class="muted small">실시간 · ${hm(CHECKED)} 확인 · 관리 ${ADMIN_VER}</p>`;
   $('#hRe').onclick=()=>load(true);
 }
@@ -254,7 +265,7 @@ $('#tReload').onclick=loadTest;
 function showGuide(){const f=$('#guideFrame');if(!f.src||f.dataset.at!==String(CHECKED)){f.dataset.at=String(CHECKED);f.src='guide.html?admin=1#home'}}
 /* ---- 설정 ---- */
 function renderSettings(){$('#setCode').textContent=LS('g3-admin')?'저장됨':'없음';$('#delCode').hidden=!LS('g3-admin');$('#setData').textContent=RESP?`실시간 · ${hm(CHECKED)} 확인`:'없음'}
-$('#delCode').onclick=()=>{LS('g3-admin',null);RESP=null;window.ADMIN_RESP=null;window.ADMIN_STATE=null;renderSettings();codePanel()};
+$('#delCode').onclick=()=>{LS('g3-admin',null);RESP=null;RPTD=null;RPTP=null;rptSync();window.ADMIN_RESP=null;window.ADMIN_STATE=null;renderSettings();codePanel()};
 
 // 보이는 동안 1분마다 새로
 setInterval(()=>{if(document.visibilityState==='visible'&&LS('g3-admin')&&RESP)load(false)},60000);

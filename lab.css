@@ -115,3 +115,7 @@ b.k{background:var(--sunk);padding:0 6px;border-radius:5px;font-weight:600}
   .emb .panel{padding:10px;border-radius:10px}
   .emb table.stk tr{padding:8px 10px}
 }
+/* 학습 계획 보고서 보기(iframe sandbox srcdoc): 화면 꽉 */
+.rptf{display:block;width:100%;height:calc(100dvh - 92px);border:1px solid var(--line);border-radius:10px;background:#fff}
+section[data-r=report]{margin-top:8px}
+@media (max-width:600px){.rptf{height:calc(100dvh - 84px);border-radius:8px}section[data-r=report]{margin-left:-10px;margin-right:-10px}}

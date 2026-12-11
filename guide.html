@@ -22,7 +22,7 @@
     <nav id="tabs">
       <a href="#home">홈</a><a href="#records">기록</a><a href="#units">단원 진도</a><a href="#request">개선 요청</a>
       <hr><span class="grp">가끔 봄</span>
-      <a href="#howto">사용 안내</a><a href="#check">오늘 확인할 것</a><a href="#changes">업데이트 내역</a><a href="#setup">처음 준비·설치</a><a href="#settings">설정</a>
+      <a href="#report" id="navRpt" hidden>📘 학습 계획 보고서 <span class="rptRev"></span></a><a href="#howto">사용 안내</a><a href="#check">오늘 확인할 것</a><a href="#changes">업데이트 내역</a><a href="#setup">처음 준비·설치</a><a href="#settings">설정</a>
     </nav>
   </div>
   <div class="scrim" id="scrim"></div>
@@ -111,6 +111,7 @@
 <li>문제 읽어 주기 목소리 — 여자 성우 목소리, 소리 크기가 비슷한지(일부 문장은 폰 기계 목소리)</li></ol>
 <p class="muted small">이상한 게 있으면 그 화면을 캡처해 가족 단톡방에 보내 주세요.</p></div></section>
 
+<section data-r="report"><div id="rptFrame"></div></section>
 <section data-r="changes"><div class="panel"><h2>업데이트 내역</h2><ul id="chlog"></ul></div></section>
 
 <section data-r="setup"><div class="cols">
@@ -147,6 +148,7 @@
 <script src="prog.js"></script>
 <script src="upd.js"></script>
 <script src="errlog.js"></script>
+<script src="report.js"></script>
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -166,7 +168,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
 $('#tabs').addEventListener('click',e=>{if(e.target.closest('a'))menu(false)});
 
 /* ---- 해시 라우팅: 마지막 메뉴를 기억, 홈 화면 아이콘(standalone)으로 열면 항상 홈 ---- */
-const ROUTES={home:'홈',records:'기록',units:'단원 진도',request:'개선 요청',howto:'사용 안내',check:'오늘 확인할 것',changes:'업데이트 내역',setup:'처음 준비·설치',settings:'설정'};
+const ROUTES={home:'홈',report:'학습 계획 보고서',records:'기록',units:'단원 진도',request:'개선 요청',howto:'사용 안내',check:'오늘 확인할 것',changes:'업데이트 내역',setup:'처음 준비·설치',settings:'설정'};
 // 홈이 아닌 화면의 「✕ 닫기」 → 보호자 홈(관리 앱 안 보호자 화면에서도 돌아갈 길). 카드 위에 겹치지 않게 상단 헤더 줄(화면 이름 옆)에 하나만 둔다
 function ensureClose(){const r=ROUTES[location.hash.slice(1)]?location.hash.slice(1):'home',b=$('#hdrClose');if(b)b.hidden=r==='home'}
 document.addEventListener('click',e=>{if(e.target.closest('.closex'))location.hash='#home'});
@@ -178,6 +180,7 @@ function route(){
   $('#where').textContent=r==='home'?'':ROUTES[r];ensureClose();LS('g3-route',r);window.scrollTo(0,0);
   if(r==='changes'&&typeof CHANGELOG!=='undefined')LS('g3-seen',CHANGELOG[0].v);
   if(r==='settings')renderSettings();
+  if(r==='report'){if(RPTD)RPT.show($('#rptFrame'),RPTD);else loadReport()}
 }
 addEventListener('hashchange',route);
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
@@ -224,7 +227,7 @@ function homeHtml(j){
   const today=ymd(new Date()),rec=j.recent||[],tod=rec.filter(r=>r.date===today),daily=tod.find(r=>r.kind==='오늘의 문제');
   const p=progOf(j.progress),u=j.unit,up=newUpdates();
   const days=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-6+i);const k=ymd(d);return{lab:'일월화수목금토'[d.getDay()],y:rec.some(r=>r.date===k)}});
-  return `${newsBox()}${up?`<p><a class="link" href="#changes">${esc(up.d)} 업데이트 ${up.n}건 →</a></p>`:''}${todayPanel(j.today2)}
+  return `<div id="rptBox">${rptBtn()}</div>${newsBox()}${up?`<p><a class="link" href="#changes">${esc(up.d)} 업데이트 ${up.n}건 →</a></p>`:''}${todayPanel(j.today2)}
   <div class="cols">
   <div class="panel"><h2>오늘</h2><div class="kv">
     <span>공부</span><span>${tod.length?'<span class="good">했어요</span>':'<span class="bad">아직</span>'}</span>
@@ -334,8 +337,15 @@ labelTables();new MutationObserver(()=>labelTables()).observe(document.body,{chi
 window.gErr=typeof ERRLOG!=='undefined'?ERRLOG.install({src:'보호자 앱',key:'g3-err',ver:()=>typeof CHANGELOG!=='undefined'&&CHANGELOG[0]?CHANGELOG[0].v:'v?',skip:()=>EMBED||!sendTarget(),
   send:row=>{const t=sendTarget();return fetch(t.url,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:t.key||'',rows:[row]})})}}):null;
 function embedLoad(){try{const j=window.parent.ADMIN_RESP;SUM=buildSummary(j);LIVE=true;LIVE_AT=hm(new Date());renderAll()}catch(e){SUM=null;renderAll('none')}}
+/* ---- 학습 계획 보고서(report.js): report.enc.json의 g를 보호자 코드로 풂. 실패하면 버튼 숨김 + 오류 기록. 관리 앱 안(EMBED)은 관리 앱 쪽 버튼을 씀 ---- */
+let RPTD=null;
+const rptBtn=()=>RPTD?`<div class="panel" style="padding:10px 14px"><a class="btn primary" href="#report" style="justify-content:center">📘 학습 계획 보고서 (${esc(RPTD.rev)})</a></div>`:'';
+function rptSync(){const n=$('#navRpt');if(n){n.hidden=!RPTD;n.querySelector('.rptRev').textContent=RPTD?'('+RPTD.rev+')':''}const b=$('#rptBox');if(b)b.innerHTML=rptBtn()}
+let RPTP=null,RPTC='';
+function loadReport(){if(EMBED||typeof RPT==='undefined')return Promise.resolve();const c=LS('g3-code')||'';if(RPTP&&RPTC===c)return RPTP;RPTC=c;RPTP=(c?RPT.open('g',c,m=>window.gErr&&window.gErr(m)):Promise.resolve(null)).then(d=>{RPTD=d;rptSync();if(location.hash==='#report'){if(d)RPT.show($('#rptFrame'),d);else location.hash='#home'}});return RPTP}
 async function loadData(){
   if(EMBED)return embedLoad();
+  loadReport();
   const code=LS('g3-code');
   if(!code){SUM=null;return renderAll()}
   const r=await openWith(code,true);
@@ -346,7 +356,7 @@ async function loadData(){
 async function tryCode(c){
   if(!normCode(c))return;$('#home').innerHTML=LOADING;
   const r=await openWith(c,true);
-  if(r==='ok'){LS('g3-code',normCode(c));renderAll()}
+  if(r==='ok'){LS('g3-code',normCode(c));renderAll();loadReport()}
   else if(r==='none'){SUM=null;renderAll('none')}
   else{SUM=null;renderAll(null,'코드가 맞지 않아요.')}
 }
@@ -410,7 +420,7 @@ function renderSettings(){
   $('#setKey').textContent=appKey()?'아이 앱 설정 사용':LS('g3-key')?'저장됨':'없음';$('#delKey').hidden=!LS('g3-key');
   $('#setData').textContent=SUM&&SUM.live?`실시간 · ${LIVE_AT} 확인`:SUM&&SUM.updated?SUM.updated+' 기준':'코드를 넣으면 보여요';
 }
-$('#delCode').onclick=()=>{LS('g3-code',null);SUM=null;LIVE=false;renderAll();renderSettings()};
+$('#delCode').onclick=()=>{LS('g3-code',null);SUM=null;LIVE=false;RPTD=null;RPTP=null;rptSync();renderAll();renderSettings()};
 $('#delKey').onclick=()=>{LS('g3-key',null);sendState();renderSettings()};
 
 route();sendState();loadData();
