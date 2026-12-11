@@ -1,4 +1,4 @@
-const C='3dhomath-v202612111620';
+const C='3dhomath-v202612111622';
 const FILES=['./','./index.html','./changelog.js','./gen.js','./app.js','./prog.js','./errnotes.js','./errlog.js','./report.js','./upd.js','./manifest.webmanifest','./icon-192.png','./icon-512.png','./apple-touch-icon.png','./voice/index.json','./voiceq/index.json','./guide.html','./guide.webmanifest','./lab.css','./admin.html','./admin.webmanifest'];
 // GitHub Pages는 Cache-Control max-age=600을 붙인다 → 설치 때는 HTTP 캐시를 건너뛰고(reload) 새로 받는다
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))));self.skipWaiting();});

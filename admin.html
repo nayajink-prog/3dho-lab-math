@@ -31,7 +31,7 @@
     <div class="row"><span class="logo"><span class="wm"><i>3D</i>ho</span><b class="kr">관리</b></span><button type="button" class="ghost" id="menuClose" aria-label="메뉴 닫기" style="margin-left:auto;min-height:36px">닫기</button></div>
     <div class="seg" role="group" aria-label="화면 테마"><button type="button" data-th="system">시스템</button><button type="button" data-th="light">라이트</button><button type="button" data-th="dark">다크</button></div>
     <nav id="tabs">
-      <a href="#home">홈</a><a href="#review">서술형 검토</a><a href="#ask">🙋 질문함</a><a href="#child">아이 화면 보기</a><a href="#errors">오류 목록</a><a href="#test">시험 모드</a>
+      <a href="#home">홈</a><a href="#review">서술형 검토</a><a href="#ask" id="navAsk" hidden>🙋 질문함</a><a href="#child">아이 화면 보기</a><a href="#errors">오류 목록</a><a href="#test">시험 모드</a>
       <hr><span class="grp">같이 보기</span>
       <a href="#guide">보호자 화면</a><a href="#report" id="navRpt" hidden>📘 학습 계획 보고서 <span class="rptRev"></span></a><a href="#settings">설정</a>
     </nav>
@@ -98,7 +98,7 @@ function route(){
   $('#hdrClose').hidden=r!=='report'; // 보고서 보기는 화면을 꽉 채우므로 헤더에 닫기(보호자 화면과 같은 자리)
   if(r==='report'){if(RPTD)RPT.show($('#rptFrame'),RPTD);else loadReport();return}
   if(!RESP&&r!=='settings'&&r!=='home')return;
-  if(r==='review')renderReview();if(r==='ask')renderAsk();if(r==='child')showChild();if(r==='test'&&!$('#testFrame').src)loadTest();if(r==='guide')showGuide();if(r==='settings')renderSettings();
+  if(r==='review')renderReview();if(r==='ask'){if(!ASK_ON){location.hash='#home';return}renderAsk()}if(r==='child')showChild();if(r==='test'&&!$('#testFrame').src)loadTest();if(r==='guide')showGuide();if(r==='settings')renderSettings();
 }
 addEventListener('hashchange',route);
 $('#hdrClose').onclick=()=>{location.hash='#home'};
@@ -181,7 +181,7 @@ function renderHome(){
   <div class="panel"><h2>아이 앱 상태</h2>${sp?`<div class="kv"><span>마지막 상태</span><span>${esc(atTxt(sp.at))}${si.st&&si.st.at?` <span class="muted small">(받은 시각 ${esc(si.st.at)})</span>`:''}</span><span>앱 버전</span><span class="num">${esc(sp.ver||'')}</span><span>별명</span><span>${esc(p.nick||'')}</span><span>지금 단원</span><span>${esc(curTxt)}</span></div><div><a class="btn" href="#child">아이 화면 그대로 보기 →</a></div>`:`<p class="muted">아직 받은 상태가 없어요.</p><p class="muted small">아이 폰에서 앱을 새 버전으로 한 번 열면 「상태」 줄이 와요.</p>`}</div>
   <div class="panel"><h2>오류</h2><p class="errsum" style="margin:0">${errSum(ERRJUDGE.counts(gs))}</p><p class="muted small" style="margin:0">14일 동안 ${n}건 · ${gs.length}종류</p>${gs[0]?`<p class="small" style="margin:0">${gs[0].badge} ${esc((gs[0].note?gs[0].note.title:gs[0].msg).slice(0,80))} <span class="muted">· ${esc(gs[0].last)}</span></p>`:''}<div><a class="btn" href="#errors">오류 목록 →</a></div></div>
   </div>
-  <div class="panel"><h2>🙋 질문함</h2><p style="margin:0">${(()=>{const a=asksAll(),w=a.filter(x=>x.stage==='dad'&&!x.reply&&!sentOf(x.qid+'#qa')).length;return w?`<b>${w}건</b> 아빠 답장을 기다려요`:a.length?`최근 질문 ${a.length}건 · 기다리는 건 없어요 👍`:'아직 질문이 없어요'})()}</p><div><a class="btn" href="#ask">질문함 →</a></div></div>
+  ${ASK_ON?`<div class="panel"><h2>🙋 질문함</h2><p style="margin:0">${(()=>{const a=asksAll(),w=a.filter(x=>x.stage==='dad'&&!x.reply&&!sentOf(x.qid+'#qa')).length;return w?`<b>${w}건</b> 아빠 답장을 기다려요`:a.length?`최근 질문 ${a.length}건 · 기다리는 건 없어요 👍`:'아직 질문이 없어요'})()}</p><div><a class="btn" href="#ask">질문함 →</a></div></div>`:''}
   <div class="panel"><h2>서술형 검토</h2><p style="margin:0">${(()=>{const w=writesAll(),n=w.filter(x=>!x.review&&!sentOf(x.rid)).length;return n?`<b>${n}건</b> 아빠 확인을 기다려요`:'기다리는 건이 없어요 👍'})()}</p><div><a class="btn" href="#review">서술형 검토 →</a></div></div>
   <div class="panel"><h2>바로 가기</h2><div class="row"><span id="rptBox" style="display:contents">${rptBtn()}</span><a class="btn" href="#test">🧪 시험 모드</a><a class="btn" href="#guide">보호자 화면</a><button type="button" id="hRe">새로고침</button></div></div>
   <p class="muted small">실시간 · ${hm(CHECKED)} 확인 · 관리 ${ADMIN_VER}</p>`;
@@ -250,6 +250,8 @@ function renderReview(){
   });
 }
 /* ---- 🙋 질문함: 아이 앱 '질문' 줄(PROG.asksOf) + 답장 = POST {admin, action:'review', review:{rid: qid#qa, kind:'질문', marks:[], total:0, max:0, note: 답장, at}} ---- */
+// 🙋 물어보기는 보류(차장님 12/11): 아이 앱 ASK.on과 함께 켤 때까지 메뉴·홈 카드 숨김. 데이터·화면 코드는 그대로 둠
+const ASK_ON=false;
 const asksAll=()=>RESP?PROG.asksOf((Array.isArray(RESP.rec)?RESP.rec.slice(1):[]).filter(r=>Array.isArray(r)),RESP.reviews):[];
 let ADRAFT=(()=>{try{return JSON.parse(LS('g3-askdraft'))||{}}catch(e){return{}}})();const saveADraft=()=>LS('g3-askdraft',JSON.stringify(ADRAFT));
 function askBusy(){const el=$('#ask');return !!(el&&location.hash==='#ask'&&el.contains(document.activeElement)&&/TEXTAREA|BUTTON/.test(document.activeElement.tagName))}
