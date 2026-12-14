@@ -702,8 +702,86 @@ const G = (() => {
       return { q: `${k} ÷ ${fr(1, m)} = ${k * m}이에요. 나눴는데 왜 더 커졌을까요? ${fr(1, m)} L 컵으로 물 ${k} L를 퍼 담는 이야기로 설명해 보세요.`, inp: 'none', ansT: '', model: `÷${fr(1, m)}은 '${fr(1, m)}이 몇 번 들어가나'를 묻는 거예요. 1 L에 ${m}컵이니 ${k} L에는 ${k * m}컵이에요.`, fig: board([`1 L = ${m}컵`, `${k} L = ${k} × ${m} = ${k * m}컵`]) }; }
   };
   const THINK_UNITS = Object.keys(THINK);
-  function think(unit, seed) {
-    const R = rng((seed ^ 0x7a1c3) >>> 0), e = THINK[unit](R);
+  /* ---------- 🎯 집중 연습(겨울방학) 문제: 진도 문제(GEN)와 따로. item = {u:'u12', lv:'ccd', seed} 처럼 lv에 유형 코드 ----------
+     원(u12): cpi 원주율 뜻 · ccd 지름→원주 · ccr 반지름→원주 · cdc 원주→지름 · cad 지름→넓이 · car 반지름→넓이 · cra 넓이→반지름
+     비례(u15): rsh 생활 비례배분 · rmap 비례식 활용(레시피·축척) · rrev 비례배분 거꾸로
+     나눗셈: u9 dnf 자연수÷분수 · u9 dff 분모가 다른 분수÷분수 · u10 drd 소수÷소수 몫 반올림 */
+  const FOC = {
+    u12: {
+      cpi(R) { const d = pick(R, [2, 4, 5, 10, 20]), C = d * 314;
+        if (R() < 0.5) return { t: 'cpi', q: `지름이 ${d}cm인 원의 둘레(원주)를 재었더니 ${F(C / 100)}cm였어요. 원주 ÷ 지름은 얼마일까요?`, easy: `원의 둘레가 지름의 몇 배인지 구하는 거예요.`,
+          inp: 'dec', ans: { n: 314, d: 100 }, rule: 'any', ansT: '3.14', hint1: `${F(C / 100)} ÷ ${d}를 계산해요.`,
+          steps: [{ fig: circleFig(`지름 ${d}cm`), say: `지름이 ${d}, 둘레가 ${F(C / 100)}인 원이에요.` }, { fig: board([`${F(C / 100)} ÷ ${d} = 3.14`, '원주 ÷ 지름 = 원주율']), say: `${F(C / 100)} ÷ ${d} = 3.14. 이 값을 원주율이라고 해요. 원은 크기가 달라도 늘 약 3.14예요 🎉` }] };
+        const choices = ['약 2배', '약 3.14배', '약 4배'];
+        return { t: 'cpi', q: `원의 크기가 달라도 원주(둘레)는 지름의 약 몇 배일까요?`, easy: `원주 ÷ 지름을 원주율이라고 해요.`, inp: 'choice', choices, ans: { c: 1 }, ansT: '약 3.14배', hint1: `지름 1cm짜리 원을 한 바퀴 굴리면 약 3.14cm를 가요.`,
+          steps: [{ fig: circleFig('지름'), say: `지름의 길이를 실로 재서 원 둘레에 감아 보면 3번 하고 조금 더 감겨요.` }, { fig: board(['원주 ÷ 지름 = 약 3.14', '= 원주율']), say: `그래서 원주는 지름의 약 3.14배예요 🎉` }] }; },
+      ccd(R) { const d = ri(R, 2, 20), C = d * 314;
+        return { t: 'ccd', q: `지름이 ${d}cm인 원의 원주는 몇 cm일까요? (원주율 3.14)`, easy: `원의 둘레 길이를 구해요. 원주 = 지름 × 3.14예요.`, inp: 'dec', ans: { n: C, d: 100 }, rule: 'any', ansT: `${F(C / 100)}cm`, hint1: `원주 = 지름 × 3.14 → ${d} × 3.14`,
+          steps: [{ fig: circleFig(`지름 ${d}cm`), say: `지름이 ${d}인 원이에요.` }, { fig: board([`${d} × 3.14 = ${F(C / 100)}`]), say: `${d} × 3.14 = ${F(C / 100)}. 원주는 ${F(C / 100)}cm 🎉` }] }; },
+      ccr(R) { const r = ri(R, 2, 12), C = r * 2 * 314;
+        return { t: 'ccr', q: `반지름이 ${r}cm인 원의 원주는 몇 cm일까요? (원주율 3.14)`, easy: `반지름을 2배 하면 지름이에요. 원주 = 지름 × 3.14예요.`, inp: 'dec', ans: { n: C, d: 100 }, rule: 'any', ansT: `${F(C / 100)}cm`, hint1: `먼저 지름 = ${r} × 2 = ${r * 2}. 그다음 × 3.14`,
+          steps: [{ fig: circleFig(`${r}cm`), say: `반지름이 ${r}이니 지름은 ${r} × 2 = ${r * 2}예요. ×2를 빠뜨리지 않아요!` }, { fig: board([`${r} × 2 × 3.14`, `= ${r * 2} × 3.14`, `= ${F(C / 100)}`]), say: `${r * 2} × 3.14 = ${F(C / 100)}. 원주는 ${F(C / 100)}cm 🎉` }] }; },
+      cdc(R) { const d = ri(R, 2, 20), C = d * 314;
+        return { t: 'cdc', q: `원주가 ${F(C / 100)}cm인 원의 지름은 몇 cm일까요? (원주율 3.14)`, easy: `원주 = 지름 × 3.14를 거꾸로 써서 지름을 찾아요.`, inp: 'dec', ans: { n: d, d: 1 }, rule: 'any', ansT: `${d}cm`, hint1: `지름 = 원주 ÷ 3.14 → ${F(C / 100)} ÷ 3.14`,
+          steps: [{ fig: board([`지름 × 3.14 = ${F(C / 100)}`]), say: `지름에 3.14를 곱해서 ${F(C / 100)}가 됐어요.` }, { fig: board([`지름 = ${F(C / 100)} ÷ 3.14 = ${d}`]), say: `거꾸로 3.14로 나누면 ${d}. 지름은 ${d}cm 🎉` }] }; },
+      cad(R) { const r = ri(R, 2, 10), d = r * 2, A = r * r * 314;
+        return { t: 'cad', q: `지름이 ${d}cm인 원의 넓이는 몇 cm²일까요? (원주율 3.14)`, easy: `넓이는 반지름으로 구해요. 지름을 반으로 나누면 반지름이에요.`, inp: 'dec', ans: { n: A, d: 100 }, rule: 'any', ansT: `${F(A / 100)}cm²`, hint1: `반지름 = ${d} ÷ 2 = ${r}. 넓이 = 반지름 × 반지름 × 3.14`,
+          steps: [{ fig: circleFig(`지름 ${d}cm`, true), say: `지름이 ${d}이니 반지름은 ${r}이에요.` }, { fig: board([`${r} × ${r} × 3.14`, `= ${r * r} × 3.14`, `= ${F(A / 100)}`]), say: `${r} × ${r} × 3.14 = ${F(A / 100)}. 넓이는 ${F(A / 100)}cm² 🎉` }] }; },
+      car(R) { const r = ri(R, 2, 10), A = r * r * 314;
+        return { t: 'car', q: `반지름이 ${r}cm인 원의 넓이는 몇 cm²일까요? (원주율 3.14)`, easy: `원 안을 채운 크기를 구해요. 반지름 × 반지름 × 3.14예요.`, inp: 'dec', ans: { n: A, d: 100 }, rule: 'any', ansT: `${F(A / 100)}cm²`, hint1: `원의 넓이 = 반지름 × 반지름 × 3.14`,
+          steps: [{ fig: circleFig(`${r}cm`, true), say: `반지름이 ${r}인 원이에요.` }, { fig: board([`${r} × ${r} × 3.14`, `= ${r * r} × 3.14`, `= ${F(A / 100)}`]), say: `${r} × ${r} = ${r * r}. 거기에 3.14를 곱하면 ${F(A / 100)} 🎉` }] }; },
+      cra(R) { const r = ri(R, 2, 10), A = r * r * 314;
+        return { t: 'cra', q: `넓이가 ${F(A / 100)}cm²인 원의 반지름은 몇 cm일까요? (원주율 3.14)`, easy: `반지름 × 반지름 × 3.14 = ${F(A / 100)}이 되는 반지름을 찾아요.`, inp: 'int', ans: { n: r, d: 1 }, rule: 'int', ansT: `${r}cm`, hint1: `${F(A / 100)} ÷ 3.14 = ${r * r}. 같은 수를 두 번 곱해서 ${r * r}이 되는 수는?`,
+          steps: [{ fig: board([`반지름 × 반지름 × 3.14 = ${F(A / 100)}`, `반지름 × 반지름 = ${r * r}`]), say: `3.14로 나누면 반지름 × 반지름 = ${r * r}이에요.` }, { fig: board([`${r} × ${r} = ${r * r}`]), say: `${r} × ${r} = ${r * r}. 반지름은 ${r}cm 🎉` }] }; }
+    },
+    u15: {
+      rsh(R) { const ctx = pick(R, [['용돈', '원', 1000], ['끈', 'cm', 10], ['쿠키', '개', 1], ['물', 'mL', 50]]), [a, b] = pick(R, [[2, 3], [3, 5], [1, 4], [3, 4], [2, 5], [4, 5]]), k = ri(R, 2, 9) * ctx[2], T = (a + b) * k, first = R() < 0.5, ans = (first ? a : b) * k;
+        return { t: 'rsh', q: `${ctx[0]} ${T}${ctx[1]}를 언니와 나 둘이 ${a} : ${b}로 나누어 가져요. ${first ? '언니' : '내'}가 가지는 ${ctx[0]}은 몇 ${ctx[1]}일까요?`, easy: `전체를 ${a + b}묶음으로 나눠서 언니가 ${a}묶음, 내가 ${b}묶음 가져요.`,
+          inp: 'int', ans: { n: ans, d: 1 }, rule: 'int', ansT: `${ans}${ctx[1]}`, hint1: `한 묶음 = ${T} ÷ ${a + b}. 그다음 × ${first ? a : b}`,
+          steps: [{ fig: bars([{ n: a + b, f: 'a'.repeat(a) + 'b'.repeat(b) }]), say: `전체를 ${a + b}묶음으로 나누면 한 묶음은 ${T} ÷ ${a + b} = ${k}예요.` }, { fig: board([`${T} × ${a + b === 0 ? 1 : ''}${first ? a : b}/${a + b}`, `= ${k} × ${first ? a : b} = ${ans}`]), say: `${first ? '언니' : '나'}는 ${first ? a : b}묶음이니까 ${ans}${ctx[1]} 🎉` }] }; },
+      rmap(R) { if (R() < 0.5) { const [a, b] = pick(R, [[4, 1], [5, 2], [3, 1], [2, 1], [5, 3]]), u = pick(R, [50, 100, 20]), k = ri(R, 2, 5), A = a * u, B = b * u, ans = B * k;
+          return { t: 'rmap', q: `쿠키를 만들 때 밀가루 ${A}g에 설탕 ${B}g을 넣어요. 밀가루를 ${A * k}g 넣으면 설탕은 몇 g 넣어야 할까요?`, easy: `밀가루와 설탕의 비 ${A} : ${B}를 똑같이 유지해요. 비례식 ${A} : ${B} = ${A * k} : □`,
+            inp: 'int', ans: { n: ans, d: 1 }, rule: 'int', ansT: `${ans}g`, hint1: `${A} : ${B} = ${A * k} : □. 외항의 곱 = 내항의 곱 → ${A} × □ = ${B} × ${A * k}`,
+            steps: [{ fig: board([`${A} : ${B} = ${A * k} : □`]), say: `밀가루가 ${k}배가 됐어요.` }, { fig: board([`${A} × □ = ${B} × ${A * k}`, `□ = ${B * A * k} ÷ ${A} = ${ans}`]), say: `바깥 곱과 안쪽 곱이 같아요. □ = ${ans}. 설탕 ${ans}g 🎉` }] }; }
+        const s = pick(R, [1000, 5000, 10000, 20000]), cm = ri(R, 2, 9), real = s * cm / 100, km = real / 1000;
+        const ansN = Math.round(real * 100), ansT = real >= 1000 ? `${F(km)}km` : `${F(real)}m`;
+        return { t: 'rmap', q: `축척이 1 : ${s}인 지도에서 ${cm}cm는 실제로 몇 m일까요?`, easy: `지도의 1cm가 실제로는 ${s}cm라는 뜻이에요. 비례식 1 : ${s} = ${cm} : □`,
+          inp: 'dec', ans: { n: ansN, d: 100 }, rule: 'any', ansT: `${F(real)}m`, hint1: `${cm} × ${s} = ${cm * s}cm. 100cm = 1m이니 ÷ 100`,
+          steps: [{ fig: board([`1 : ${s} = ${cm} : □`, `□ = ${cm} × ${s} = ${cm * s}cm`]), say: `지도 ${cm}cm는 실제로 ${cm * s}cm예요.` }, { fig: board([`${cm * s}cm = ${F(real)}m`]), say: `100으로 나누면 ${F(real)}m${real >= 1000 ? ` (= ${ansT})` : ''} 🎉` }] }; },
+      rrev(R) { const [a, b] = pick(R, [[2, 3], [3, 2], [3, 5], [1, 3], [4, 3], [2, 5]]), k = ri(R, 2, 9), A = a * k, T = (a + b) * k;
+        return { t: 'rrev', q: `구슬을 형과 동생이 ${a} : ${b}로 나누었더니 형이 ${A}개를 가졌어요. 구슬은 모두 몇 개였을까요?`, easy: `형의 ${a}묶음이 ${A}개예요. 한 묶음이 몇 개인지 먼저 구해요.`,
+          inp: 'int', ans: { n: T, d: 1 }, rule: 'int', ansT: `${T}개`, hint1: `한 묶음 = ${A} ÷ ${a} = ${k}. 전체는 ${a + b}묶음`,
+          steps: [{ fig: bars([{ n: a + b, f: 'a'.repeat(a) + 'b'.repeat(b) }]), say: `형 ${a}묶음이 ${A}개 → 한 묶음은 ${k}개예요.` }, { fig: board([`${k} × ${a + b} = ${T}`]), say: `전체 ${a + b}묶음이니 ${T}개 🎉` }] }; }
+    },
+    u9: {
+      dnf(R) { const k = ri(R, 2, 9), b = pick(R, [2, 3, 4, 5, 6]), a = pick(R, [1, 1, 2, 3].filter(x => x < b && gcd(x, b) === 1)), N = k * b, D = a, g = gcd(N, D), rn = N / g, rd = D / g;
+        return { t: 'dnf', q: `${k} ÷ ${fr(a, b)} = ?`, easy: `${k} 안에 ${fr(a, b)}이 몇 번 들어가는지 묻는 거예요.`, inp: 'mixed', ans: { n: N, d: D }, rule: 'any', ansT: rd === 1 ? `${rn}` : fracAns(rn, rd), hint1: `나누는 분수를 뒤집어 곱해요. ${k} × ${fr(b, a)}`,
+          steps: [{ fig: board([`${k} ÷ ${a}/${b}`, `= ${k} × ${b}/${a}`]), say: `÷ ${fr(a, b)}은 × ${fr(b, a)}과 같아요.` }, { fig: board([`= ${N}/${D}`, rd === 1 ? `= ${rn}` : `= ${rn}/${rd}`]), say: `${k} × ${b} = ${N}, 분모는 ${a}. 답은 ${rd === 1 ? rn : fr(rn, rd)} 🎉` }] }; },
+      dff(R) { for (let i = 0; i < 20; i++) { const p = GEN.u9(R, 'hard'); if (p.t === 'fDivF2') { p.t = 'dff'; return p; } } return GEN.u9(R, 'hard'); }
+    },
+    u10: {
+      drd(R) { let a, b, q; do { a = ri(R, 11, 99); b = ri(R, 3, 9); q = a / b; } while (Number.isInteger(q * 100));
+        const place = R() < 0.6 ? 1 : 2, m = 10 ** place, ans = Math.round(q * m), word = place === 1 ? '소수 첫째' : '소수 둘째';
+        return { t: 'drd', q: `${F(a / 10)} ÷ ${F(b / 10)}의 몫을 반올림하여 ${word} 자리까지 나타내면?`, easy: `나눗셈을 한 자리 더 해서, 그 자리 숫자로 반올림해요.`, inp: 'dec', ans: { n: ans, d: m }, rule: 'any', ansT: F(ans / m), hint1: `${F(a / 10)} ÷ ${F(b / 10)} = ${a} ÷ ${b} = ${q.toFixed(place + 1)}… → ${word} 자리 아래 숫자를 보고 반올림`,
+          steps: [{ fig: board([`${F(a / 10)} ÷ ${F(b / 10)}`, `= ${a} ÷ ${b}`, `= ${q.toFixed(place + 2)}…`]), say: `두 수에 10을 곱해도 몫은 같아요. ${a} ÷ ${b} = ${q.toFixed(place + 2)}…` }, { fig: board([`${q.toFixed(place + 1)} → ${F(ans / m)}`]), say: `${word} 자리 바로 아래 숫자가 ${String(q.toFixed(place + 1)).slice(-1)}${+String(q.toFixed(place + 1)).slice(-1) >= 5 ? '라서 올려요' : '라서 버려요'}. 답은 ${F(ans / m)} 🎉` }] }; }
+    }
+  };
+  // 집중 연습 설명 쓰기(생각 문제 칸 그대로, th: 2)
+  const THINK_F = {
+    u12(R) { if (R() < 0.5) { const r = ri(R, 2, 9);
+        return { q: `반지름이 ${r}cm인 원의 넓이를 구하는 방법을 순서대로 한두 문장으로 써 보세요.`, inp: 'none', ansT: '', model: `원을 잘게 잘라 붙이면 가로는 원주의 반(반지름 × 3.14), 세로는 반지름인 직사각형이 돼요. 그래서 넓이는 반지름 × 반지름 × 3.14 = ${r} × ${r} × 3.14 = ${F(r * r * 3.14)}cm²예요.`, fig: circleFig(`${r}cm`, true) }; }
+      const d = ri(R, 2, 12);
+      return { q: `지름이 ${d}cm인 원의 원주를 구하는 방법과 그렇게 구하는 까닭을 한두 문장으로 써 보세요.`, inp: 'none', ansT: '', model: `원주는 늘 지름의 약 3.14배(원주율)예요. 그래서 원주 = 지름 × 3.14 = ${d} × 3.14 = ${F(d * 3.14)}cm예요.`, fig: circleFig(`지름 ${d}cm`) }; },
+    u15(R) { const [a, b] = pick(R, [[2, 3], [3, 5], [1, 4]]), k = ri(R, 2, 6), T = (a + b) * k;
+      return { q: `${T}을 ${a} : ${b}로 비례배분하는 방법을 한두 문장으로 써 보세요.`, inp: 'none', ansT: '', model: `전체를 ${a} + ${b} = ${a + b}묶음으로 나누면 한 묶음은 ${T} ÷ ${a + b} = ${k}예요. 그래서 ${k} × ${a} = ${a * k}, ${k} × ${b} = ${b * k}로 나눠요.`, fig: bars([{ n: a + b, f: 'a'.repeat(a) + 'b'.repeat(b) }]) }; },
+    u10(R) { const a = ri(R, 11, 49), b = pick(R, [3, 7, 9]);
+      return { q: `${F(a / 10)} ÷ ${F(b / 10)}의 몫을 반올림하여 소수 첫째 자리까지 나타내는 방법을 한두 문장으로 써 보세요.`, inp: 'none', ansT: '', model: `몫을 소수 둘째 자리까지 구해요(${(a / b).toFixed(2)}…). 둘째 자리 숫자가 5 이상이면 올리고 4 이하면 버려서 ${(Math.round(a / b * 10) / 10).toFixed(1)}이 돼요.`, fig: board([`${a} ÷ ${b} = ${(a / b).toFixed(2)}…`]) }; },
+    u9(R) { const k = ri(R, 2, 5), m = pick(R, [2, 3, 4]);
+      return { q: `${k} ÷ ${fr(1, m)} = ${k * m}이에요. 나눴는데 왜 더 커졌는지 한두 문장으로 써 보세요.`, inp: 'none', ansT: '', model: `÷${fr(1, m)}은 '${fr(1, m)}이 몇 번 들어가나'를 묻는 거예요. 1에 ${m}번 들어가니 ${k}에는 ${k * m}번 들어가요.`, fig: board([`1 = ${fr(1, m)} × ${m}`]) }; }
+  };
+
+  function think(unit, seed, th) {
+    const R = rng((seed ^ 0x7a1c3) >>> 0), e = (th === 2 && THINK_F[unit] ? THINK_F : THINK)[unit](R);
     e.q = josa(e.q); e.model = josa(e.model); // 숫자 뒤 조사(6이/4가)를 글 자체에서 바로잡음(기록·보호자 화면도 같은 글)
     return { t: 'think', q: e.q, easy: '답만 쓰는 게 아니라, 왜 그런지 내 말로 써 보는 문제예요. 종이에 먼저 쓰고 앱 칸에 옮겨 써요.', inp: e.inp, choices: e.choices, ans: e.ans, rule: e.rule || 'any', ansT: e.ansT,
       hint1: '그림으로 그려 보거나, 쉬운 숫자로 바꿔서 생각해 봐요.', steps: [{ fig: e.fig, say: e.model }], th: { model: e.model, auto: e.inp === 'choice' ? 'choice' : e.inp === 'none' ? null : 'ans' } };
@@ -740,10 +818,10 @@ const G = (() => {
     return p.inp === 'mixed' ? '분수로 답해요 · 대분수도 돼요' : '분수로 답해요';
   }
   function make(unit, lv, seed, es, th) {
-    if (th && THINK[unit]) { const e = think(unit, seed); e.u = unit; e.lv = lv; e.seed = seed; return e; }
+    if (th && (th === 2 ? THINK_F[unit] : THINK[unit])) { const e = think(unit, seed, th); e.u = unit; e.lv = lv; e.seed = seed; return e; }
     if (es) { const e = essay(unit, seed, es); e.u = unit; e.lv = lv; e.seed = seed; return e; }
     const R = rng(seed);
-    const p = GEN[unit](R, lv);
+    const p = FOC[unit] && FOC[unit][lv] ? FOC[unit][lv](R) : GEN[unit](R, lv);
     p.u = unit; p.lv = lv; p.seed = seed;
     wordMark(p);
     return p;
@@ -783,5 +861,5 @@ const G = (() => {
     return { ok: true, note, fixed };
   }
 
-  return { rng, hash, gcd, lcm, html, speech, bars, pizzas, grid, multiples, UNITS, LATER, GLOSS, make, check, fmtOf, marked, josaOf, THINK_UNITS };
+  return { rng, hash, gcd, lcm, html, speech, bars, pizzas, grid, multiples, UNITS, LATER, GLOSS, make, check, fmtOf, marked, josaOf, THINK_UNITS, FOCUS_TYPES: Object.fromEntries(Object.entries(FOC).map(([u, o]) => [u, Object.keys(o)])), THINK_F_UNITS: Object.keys(THINK_F) };
 })();

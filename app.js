@@ -217,7 +217,7 @@ function todaySet(p) {
 
 /* ===== 풀기 ===== */
 let RUN = null;
-const KIND = { diag: '10분 진단', preview: '미리보기', daily: '오늘의 문제', check: '단원 확인', review: '3일 뒤 복습', similar: '비슷한 문제', extra: '추가 연습', quick: '빠른 점검' };
+const KIND = { diag: '10분 진단', preview: '미리보기', daily: '오늘의 문제', check: '단원 확인', review: '3일 뒤 복습', similar: '비슷한 문제', extra: '추가 연습', quick: '빠른 점검', focus: '집중 연습' };
 function startRun(kind, uid, items, label) {
   RUN = { kind, u: uid, label: label || '', items: items.map(x => ({ ...x })), i: 0, res: [], words: new Set(), t0: Date.now() };
   go('run');
@@ -231,7 +231,7 @@ function routeRun() {
   const scored = RUN.items.filter(x => !x.extra);
   const noHelp = RUN.kind === 'diag' || RUN.kind === 'quick';
   app.innerHTML = head('home') + `
-  <div class="prog">${RUN.items.map((x, i) => `<i class="${i < RUN.i ? (RUN.res[i] ? (RUN.res[i].sc === 1 ? 'ok' : RUN.res[i].sc > 0 ? 'half' : 'no') : '') : i === RUN.i ? 'cur' : ''}"></i>`).join('')}</div>
+  ${focusTimerUi(it)}<div class="prog">${RUN.items.map((x, i) => `<i class="${i < RUN.i ? (RUN.res[i] ? (RUN.res[i].sc === 1 ? 'ok' : RUN.res[i].sc > 0 ? 'half' : 'no') : '') : i === RUN.i ? 'cur' : ''}"></i>`).join('')}</div>
   <p class="sub">${KIND[RUN.kind]}${RUN.label ? ' · ' + RUN.label : ''} · ${it.extra ? '연습' : `문제 ${RUN.items.slice(0, RUN.i + 1).filter(x => !x.extra).length} (전체 ${scored.length}개)`}${it.wi ? ' · 🔁 복습' : ''}${it.rv ? ` · ${KIND.review}` : ''} · ${U(it.u).title}</p>${it.wi && !P().wiIntro ? (() => { const q = P(); if (!VIEW) { q.wiIntro = true; save(); } return '<p class="sub wiintro" style="font-weight:700">🔁는 전에 틀린 문제가 새 숫자로 돌아온 거야. 3번 맞히면 졸업!</p>'; })() : ''}
   <div class="card">
     ${pr.es ? `<div class="esb">✍️ 서술형 · ${ES_STAGE[pr.es.stage]}<br><span>종이에 ① 구하는 것 ② 식 ③ 계산 ④ 답(단위) ⑤ 이유를 써요. 여기에는 ④ 답을 넣고, 이어서 ①·②·⑤를 옮겨 써요.</span></div>` : ''}${pr.th ? `<div class="esb thb">🧠 생각 문제 · ${U(it.u).no}단원 ${U(it.u).title}<br><span>답만이 아니라 왜 그런지 내 말로 써요. 종이에 먼저 쓰고 앱 칸에 옮겨 써요.</span></div>` : ''}
@@ -246,6 +246,7 @@ function routeRun() {
   </div>`;
   wire();
   const fb = $('#fb'), acts = $('#acts');
+  const sk = $('#bSkip'); if (sk) sk.onclick = () => { const x = RUN.items.splice(RUN.i, 1)[0]; RUN.items.splice(RUN.items.length - RUN.items.filter(y => y.th).length, 0, x); routeRun(); };
   speak(pr.q);
   $('#bSpk').onclick = () => speak(pr.q, true);
   if (!noHelp) {
@@ -366,13 +367,13 @@ function finishRun() {
   const score = sc.reduce((a, x) => a + x.sc, 0), hints = sc.filter(x => x.hint).length, secs = r.res.reduce((a, x) => a + (x ? x.secs : 0), 0);
   // 오늘 기록
   // 추가 연습은 선택 과제라 오늘 기록·연속 일수·복습 목록·진도에 넣지 않는다(시트에만 남김)
-  const side = r.kind === 'extra';
+  const side = r.kind === 'extra' || r.kind === 'focus'; // 추가 연습·집중 연습은 진도·연속 일수와 따로
   if (!side) { const lg = p.log[d] = p.log[d] || { n: 0, ok: 0, hint: 0, secs: 0, sets: 0 };
   lg.n += total; lg.ok += full + half; lg.hint += hints; lg.secs += secs; lg.sets++; }
   // 틀린 유형 → 복습 목록
   sc.forEach(x => {
     if (x.wi) { const w = p.wrong.find(w => w.id === x.wi); if (!w) return; if (x.sc === 1) { w.stage++; if (w.stage >= 3) p.wrong = p.wrong.filter(z => z !== w); else w.due = addDays(d, [1, 3, 7][w.stage]); } else { w.stage = 0; w.due = addDays(d, 1); } }
-    else if (x.sc < 1 && !['diag', 'extra', 'quick'].includes(r.kind)) p.wrong.push({ id: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), u: x.u, lv: x.lv, stage: 0, due: addDays(d, 1) });
+    else if (x.sc < 1 && !['diag', 'extra', 'quick', 'focus'].includes(r.kind)) p.wrong.push({ id: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), u: x.u, lv: x.lv, stage: 0, due: addDays(d, 1) });
   });
   let title = '', msg = '', extra = '', badge = null, rvMsg = '', passCard = null;
   if (r.kind === 'diag') {
@@ -406,6 +407,8 @@ function finishRun() {
     const U0 = p.units[r.u];
     if (score >= 4) { U0.st = 'done'; U0.badge = true; badge = r.u; title = '🏅 배지 획득!'; msg = '3일이 지나도 기억하고 있어요. 진짜 내 것이 됐어요!'; }
     else { U0.due = addDays(d, 1); title = '거의 다 왔어요'; msg = '내일 다시 도전해요. 틀린 유형은 복습 목록에 남겨 둘게요.'; }
+  } else if (r.kind === 'focus') {
+    const fr0 = focusFinish(p, r, score, total, secs); title = fr0.title; msg = fr0.msg; extra = fr0.extra;
   } else if (r.kind === 'extra') {
     const ds = p.sets.daily; if (ds && ds.extra) ds.extra.done = true;
     title = '추가 연습 끝! 💪'; msg = '스스로 더 해낸 만큼 실력이 단단해져요. 진도와는 따로 기록해 둘게요.';
@@ -418,12 +421,12 @@ function finishRun() {
       title = '이 단원은 조금 더 다져요'; msg = `「${U(r.u).title}」에서 ${types.length ? G.josaOf(types.map(t => PROG.typeName(r.u, t)).join(', '), '을') + ' ' : ''}다시 다져요. 그림 설명과 미리보기부터 해요. 지금 단원은 그대로 남아 있어요.`; }
   } else { title = '복습 끝! 👍'; msg = '한 번 더 풀어 보는 게 진짜 실력이에요.'; }
   save();
-  const row = { date: d, nick: p.nick, kind: KIND[r.kind], unit: r.u ? U(r.u).title : '전체', label: r.label, correct: full, half, total, score, hints, mins: Math.round(secs / 60 * 10) / 10, words: [...r.words].join(','), note: title.replace(/[^\p{L}\p{N}\s!]/gu, '').trim() + (sc.some(x => x.fixed) ? ` · 약분 안 한 정답 ${sc.filter(x => x.fixed).length}개` : '') + (r.kind === 'quick' && p.units[r.u].firm && p.units[r.u].firm.date === d && p.units[r.u].st !== 'done' ? ` · 다지는 중 · ${p.units[r.u].firm.types.map(t => PROG.typeName(r.u, t)).join(', ')}` : '') };
+  const row = { date: d, nick: p.nick, kind: KIND[r.kind], unit: r.kind === 'focus' && r.focus ? FOCUS_C[r.focus.c].name : r.u ? U(r.u).title : '전체', label: r.label, correct: full, half, total, score, hints, mins: Math.round(secs / 60 * 10) / 10, words: [...r.words].join(','), note: title.replace(/[^\p{L}\p{N}\s!]/gu, '').trim() + (sc.some(x => x.fixed) ? ` · 약분 안 한 정답 ${sc.filter(x => x.fixed).length}개` : '') + (r.kind === 'quick' && p.units[r.u].firm && p.units[r.u].firm.date === d && p.units[r.u].st !== 'done' ? ` · 다지는 중 · ${p.units[r.u].firm.types.map(t => PROG.typeName(r.u, t)).join(', ')}` : '') };
   sendRow(row);
   { const t1 = new Date(), t0 = new Date(r.t0); actLog(p, { k: 'study', a: mt(t0.getHours() * 60 + t0.getMinutes()), b: mt(t1.getHours() * 60 + t1.getMinutes()), kind: r.kind }); }
   RUN.summary = row;
   if (r.kind === 'daily' && p.sets.daily) { p.sets.daily.row = row; save(); } // 홈에서 사진을 나중에 보낼 때도 같은 결과 글을 쓰도록
-  if (r.kind === 'daily') r.res.forEach(x => { if (!x || !x.wr || !(x.es || x.th)) return;
+  if (r.kind === 'daily' || r.kind === 'focus') r.res.forEach(x => { if (!x || !x.wr || !(x.es || x.th)) return; // 집중 연습 설명 쓰기도 아빠 검토(관리 앱, 폰에서)로
     const kind = x.es ? '서술형' : '생각 문제', rid = `${d}#${r.label}#${x.es ? 'es' : 'th'}`, mk = v => v === 1 ? '○' : '△', it = r.items[r.res.indexOf(x)], pr = G.make(it.u, it.lv, it.seed, it.es, it.th);
     if (x.es) { p.essay = p.essay || { days: [] }; if (!p.essay.days.includes(d)) p.essay.days.push(d); }
     p.reviewLog = p.reviewLog || {}; p.reviewLog[rid] = { kind, d, cols: x.wr.cols, self: x.wr.self };
@@ -665,6 +668,7 @@ function vHome() {
       main += `<div class="card hl"><h2>🔁 3일 뒤 복습 · ${x.title}</h2><p>5문제 중 4개 맞히면 🏅 배지!</p><button class="primary" data-rv="${x.id}" style="width:100%">복습 도전</button></div>`; });
     G.UNITS.forEach(x => { const t = rvDLine(x, p.units[x.id]); if (t) main += `<p class="sub rvd" style="text-align:center;margin:0 0 10px">${t}</p>`; });
     main += askHomeHtml(p);
+    main += focusCardHtml(p);
     G.UNITS.filter(x => PROG.unitState(p.units[x.id]) === '다지기').forEach(x => { const f = p.units[x.id].firm || {}, ts = (f.types || []).map(t => PROG.typeName(x.id, t)), o = p.units[x.id];
       main += `<div class="card firm"><h2>🔧 다지는 중 · ${x.no}. ${x.title}</h2><p style="margin:0 0 4px">${ts.length ? `「${ts.join('」, 「')}」${G.josaOf(ts[ts.length - 1], '을').slice(ts[ts.length - 1].length)} 한 번 더 단단하게 해요.` : '빠른 점검에서 헷갈린 곳을 한 번 더 단단하게 해요.'}</p><p class="sub" style="margin:0">${o.st === 'open' ? '그림 설명 보고 다지기 문제 5개' : `오늘의 문제로 다지기 ${o.days || 0}/${CHECK_DAYS}일 → 단원 확인`} · 진도는 그대로예요</p>${o.st === 'open' ? `<button class="primary" data-firm="${x.id}" style="width:100%;margin-top:10px">그림 설명 보고 다지기</button>` : ''}</div>`; });
     if (u && p.units[u.id].st === 'open' && PROG.unitState(p.units[u.id]) !== '다지기') main += `<div class="card hl"><h2>${u.icon} 새 단원 · ${u.no}. ${u.title}</h2><p>${H(u.intro)}</p><p class="sub">그림 설명 + 미리보기 5문제(10분 안팎)를 끝내면 오늘의 문제와 🖨️ 연습지 출력이 열려요. 독서실 가기 전에 집에서 먼저 해요.</p><button class="primary" id="bLesson" style="width:100%">그림 설명 보고 시작하기</button></div>`;
@@ -722,6 +726,7 @@ function vHome() {
   on('#bWrong', () => startRun('similar', null, p.wrong.filter(w => w.due <= today()).slice(0, 5).map((w, i) => ({ u: w.u, lv: w.lv, seed: H32(p.id + 'x' + Date.now() + i), wi: w.id }))));
   on('#bShare', () => shareDad(null));
   on('#bPhoto', () => pickMedia(set && !set.done ? set.label : ''));
+  focusWire(p);
   app.querySelectorAll('[data-askseen]').forEach(b => b.onclick = () => { const L = askLog(p); L.seen = (L.seen || []).concat(b.dataset.askseen).slice(-80); save(); vHome(); });
   app.querySelectorAll('[data-rvseen]').forEach(b => b.onclick = () => { p.reviewSeen = (p.reviewSeen || []).concat(b.dataset.rvseen).slice(-60); save(); vHome(); });
   app.querySelectorAll('[data-firm]').forEach(b => b.onclick = () => go('lesson/' + b.dataset.firm));
@@ -960,16 +965,20 @@ NEWS.unshift(NEWS_NP);
 const NEWS_RV = { t: '🔁 복습 날이 생겼어', b: ['단원 확인을 통과하면 3일 뒤가 「복습 날」이야. 그날은 복습 5문제를 먼저 풀고, 오늘의 문제는 그만큼 줄어. 4개 맞히면 🏅 배지! 홈에 복습까지 며칠 남았는지 보여 줄게.'] };
 NEWS.unshift(NEWS_RV);
 const NEWS_RV_ID = '2026-12-11-rv';
+// 🎯 집중 연습: 방학 동안 규칙을 한 번에 안내(1번)
+const NEWS_FC = { t: '🎯 방학 동안 이렇게 해요', b: ['홈에 「🎯 집중 연습」이 생겼어. 오늘의 문제와 따로, 한 세트에 5문제야.', '첫 코스는 ⭕ 원이야. 3일 동안 80% 넘게 맞히면 통과! 그다음 코스는 네가 골라.', '하루에 몇 세트 할지도 네가 정해. 일주일에 4번 이상만 해 줘.', '⏱️ 시간 재기 코스는 10문제를 15분 안에 푸는 연습이야. 처음 일주일은 시간만 보여 줄게.', '방학 동안(1월 말까지) 이 규칙은 그대로야.'] };
+const NEWS_FC_ID = '2026-12-14-fc';
+const fcNewsSeen = () => { try { return localStorage.getItem('m3dho-news-fc') === NEWS_FC_ID; } catch (e) { return true; } };
 const rvNewsSeen = () => { try { return localStorage.getItem('m3dho-news-rv') === NEWS_RV_ID; } catch (e) { return true; } };
 const NEWS_NP_ID = '2026-12-11-np';
 const npNewsSeen = () => { try { return localStorage.getItem('m3dho-news-np') === NEWS_NP_ID; } catch (e) { return true; } };
-const newsSeen = () => { try { return localStorage.getItem('m3dho-news') === NEWS_ID && npNewsSeen() && rvNewsSeen(); } catch (e) { return true; } };
+const newsSeen = () => { try { return localStorage.getItem('m3dho-news') === NEWS_ID && npNewsSeen() && rvNewsSeen() && fcNewsSeen(); } catch (e) { return true; } };
 function showNews(i) {
   if (!$('#sheetIn')) return;
   // 12월 10일 카드를 이미 본 아이에게는 새 프린터 카드 1장만
   // 12월 10일 카드를 이미 본 아이에게는 아직 안 본 새 카드(복습 날·프린터)만 한 장씩
   const oldSeen = (() => { try { return localStorage.getItem('m3dho-news') === NEWS_ID; } catch (e) { return false; } })();
-  const extras = [[NEWS_RV, 'm3dho-news-rv', NEWS_RV_ID, rvNewsSeen], [NEWS_NP, 'm3dho-news-np', NEWS_NP_ID, npNewsSeen]].filter(x => !x[3]());
+  const extras = [[NEWS_FC, 'm3dho-news-fc', NEWS_FC_ID, fcNewsSeen], [NEWS_RV, 'm3dho-news-rv', NEWS_RV_ID, rvNewsSeen], [NEWS_NP, 'm3dho-news-np', NEWS_NP_ID, npNewsSeen]].filter(x => !x[3]());
   if (!i && oldSeen && extras.length) { const [c, key, id] = extras[0], b = t => hx(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'), more = extras.length > 1;
     sheet(`<div class="news"><div class="hello">${charSvg('yay', 64)}<h2 style="margin:0">${hx(c.t)}</h2></div>${c.b.map(x => `<p>${b(x)}</p>`).join('')}<div class="row" style="margin-top:12px"><button class="primary" id="nNext">${more ? '다음 ▶' : '알겠어! 시작하기'}</button></div></div>`);
     $('#shClose').hidden = true; $('#nNext').onclick = () => { try { localStorage.setItem(key, id); } catch (e) { } if (more) showNews(0); else closeSheet(); }; return; }
@@ -1302,6 +1311,83 @@ function askHomeHtml(p) {
   const rv = S.reviews || {}, news = Object.values(L.log).filter(a => rv[a.qid + '#qa'] && !L.seen.includes(a.qid));
   return news.map(a => `<div class="card hl askr"><h2>${ASK_T.replyT}</h2><p class="sub">${H(a.q)}</p><p style="font-weight:700">${hx(rv[a.qid + '#qa'].note || '')}</p><button class="primary" data-askseen="${hx(a.qid)}" style="width:100%">${ASK_T.replyOk}</button></div>`).join('')
     + (ASK.on && L.stars ? `<p class="sub" style="text-align:center;margin:0 0 10px">${ASK_T.homeLine(L.days.length, L.stars)}</p>` : '');
+}
+/* ===== 🎯 집중 연습(겨울방학, ~1월 말) — 진도(오늘의 문제)와 따로 =====
+   첫 코스는 「원」 고정, 그다음은 아이가 고름. 한 세트 = 5문제(계산 4 + 설명 쓰기 1, 설명 쓰기 코스는 3 + 2), 시간 재기 = 10문제(계산 8 + 설명 2)·15분
+   하루 몇 세트 할지는 아이가 정함. 코스 통과 = 그 코스를 한 날 3일 연속(연습한 날 기준) 하루 정답률 80% 이상
+   시간 재기: 처음 7일은 시간만 보여 주고, 그 뒤엔 15분 안 + 80% 이상이어야 그날 통과(15분이 지나도 끊지 않음)
+   방학 동안 규칙·화면 고정(1월 10일 전후 점검 때 문항만 추가). 기록: 시트 '집중 연습' 줄, 설명 쓰기는 '생각 문제' 줄(아빠 검토) */
+const FOCUS_C = {
+  circle: { name: '⭕ 원', calc: [['u12', 'cpi'], ['u12', 'ccd'], ['u12', 'ccr'], ['u12', 'cdc'], ['u12', 'cad'], ['u12', 'car'], ['u12', 'cra']], ex: ['u12'] },
+  ratio: { name: '🍬 비례배분', calc: [['u15', 'rsh'], ['u15', 'rmap'], ['u15', 'rrev'], ['u15', 'mid']], ex: ['u15'] },
+  div: { name: '➗ 나눗셈', calc: [['u9', 'dnf'], ['u9', 'dff'], ['u10', 'drd']], ex: ['u10', 'u9'] },
+  explain: { name: '✍️ 설명 쓰기', calc: null, ex: ['u12', 'u15', 'u10', 'u9'] },
+  timed: { name: '⏱️ 시간 재기', calc: null, ex: ['u12', 'u15', 'u10', 'u9'], timed: true }
+};
+const FOCUS_ORDER = ['circle', 'ratio', 'div', 'explain', 'timed'], FOCUS_END = '2027-01-31', FOCUS_MIN = 15;
+const FOCUS_T = {
+  card: '🎯 집중 연습', sub: '방학 동안 · 진도와 따로', now: c => `지금 코스: ${c}`, prog: n => `통과까지 3일 중 ${n}일`, go: n => n ? '5문제 한 세트 더' : '5문제 시작', goT: '10문제 15분 시작', today: n => `오늘 ${n}세트 했어요`,
+  pick: '다음 코스를 골라요', passed: '통과한 코스', allDone: '모든 코스 통과! 🎉 원하는 코스를 다시 골라도 돼요.',
+  finOk: '오늘 이 코스 통과 조건을 채웠어요 👍', finNo: '좋아요! 한 세트 더 해도 되고, 내일 다시 해도 돼요.', pass: c => `${c} 코스 통과! 🎉 다음 코스를 골라요.`,
+  time: (m, sec) => `⏱️ ${m}:${String(sec).padStart(2, '0')} / ${FOCUS_MIN}:00`, timeUp: '시간 끝 — 남은 문제도 풀어 봐요', skip: '⏭️ 건너뛰기 (나중에 다시)',
+  reach: '뒤쪽 설명 문제까지 왔어요! 👏'
+};
+function focusSt(p) { p.focus = p.focus || { cur: 'circle', done: [], hist: {}, start: {}, sets: {} }; return p.focus; }
+const focusOn = p => !VIEW && p && p.diag && today() <= FOCUS_END;
+function focusItems(p, c, k) {
+  const C = FOCUS_C[c], d = today(), sd = i => H32(`${p.id}|f|${c}|${d}|${k}|${i}`), R0 = G.rng(sd('r'));
+  const pool = C.calc || FOCUS_ORDER.filter(x => FOCUS_C[x].calc).flatMap(x => FOCUS_C[x].calc);
+  const nCalc = c === 'timed' ? 8 : c === 'explain' ? 3 : 4, nEx = c === 'timed' || c === 'explain' ? 2 : 1, its = [];
+  const bag = []; while (bag.length < nCalc) bag.push(...pool.slice().sort(() => R0() - 0.5));
+  bag.slice(0, nCalc).forEach(([u, lv], i) => its.push({ u, lv, seed: sd(i) }));
+  const exs = C.ex.slice().sort(() => R0() - 0.5);
+  for (let i = 0; i < nEx; i++) its.push({ u: exs[i % exs.length], lv: 'mid', seed: sd('e' + i), th: 2 });
+  return uniq(its);
+}
+function focusStart(p) {
+  const F0 = focusSt(p), c = F0.cur; if (!c) return;
+  if (!F0.start[c]) F0.start[c] = today();
+  const n = (F0.sets[today()] || 0) + 1, label = `집중${today().slice(5).replace('-', '')}-${n}`;
+  save(); startRun('focus', FOCUS_C[c].calc ? FOCUS_C[c].calc[0][0] : 'u12', focusItems(p, c, n), label);
+  RUN.focus = { c, timed: !!FOCUS_C[c].timed, t0: Date.now(), grace: daysTo(F0.start[c]) > -7 };
+}
+// 하루 결과 누적 → 3일 연속(연습한 날) 80% 이상이면 통과
+function focusFinish(p, r, score, total, secs) {
+  const F0 = focusSt(p), c = r.focus.c, d = today(), mins = (Date.now() - r.focus.t0) / 60000;
+  F0.sets[d] = (F0.sets[d] || 0) + 1; const ks = Object.keys(F0.sets).sort(); while (ks.length > 60) delete F0.sets[ks.shift()];
+  const H0 = (F0.hist[c] = F0.hist[c] || {}), day = H0[d] || (H0[d] = { n: 0, ok: 0, inTime: false });
+  day.n += total; day.ok += score; if (!r.focus.timed || r.focus.grace || mins <= FOCUS_MIN) day.inTime = true;
+  const good = x => x.n && x.ok / x.n >= 0.8 && (!FOCUS_C[c].timed || x.inTime);
+  const last3 = Object.keys(H0).sort().slice(-3), passNow = last3.length === 3 && last3.every(k => good(H0[k]));
+  let title = '집중 연습 끝! 💪', msg = good(day) ? FOCUS_T.finOk : FOCUS_T.finNo, extra = `<p class="sub">${FOCUS_T.now(FOCUS_C[c].name)} · ${FOCUS_T.prog(focusStreak(F0, c))}</p>`;
+  if (r.focus.timed) extra = `<p style="font-weight:800">${FOCUS_T.reach}</p><p class="sub">${FOCUS_T.time(Math.floor(mins), Math.round((mins % 1) * 60))}</p>` + extra;
+  if (passNow && !F0.done.includes(c)) { F0.done.push(c); F0.cur = null; msg = FOCUS_T.pass(FOCUS_C[c].name); }
+  save(); return { title, msg, extra };
+}
+function focusStreak(F0, c) { const H0 = F0.hist[c] || {}, good = x => x.n && x.ok / x.n >= 0.8 && (!FOCUS_C[c].timed || x.inTime); let n = 0; for (const k of Object.keys(H0).sort().reverse()) { if (good(H0[k])) n++; else break; } return Math.min(3, n); }
+function focusCardHtml(p) {
+  if (!focusOn(p)) return '';
+  const F0 = focusSt(p), n = F0.sets[today()] || 0;
+  if (!F0.cur) { const left = FOCUS_ORDER.filter(x => !F0.done.includes(x)), list = left.length ? left : FOCUS_ORDER;
+    return `<div class="card focus"><h2>${FOCUS_T.card} <span class="sub">${FOCUS_T.sub}</span></h2><p style="font-weight:800;margin:0 0 8px">${left.length ? FOCUS_T.pick : FOCUS_T.allDone}</p><div class="fpick">${list.map(x => `<button class="ghost" data-fc="${x}">${FOCUS_C[x].name}</button>`).join('')}</div>${F0.done.length ? `<p class="sub" style="margin:8px 0 0">${FOCUS_T.passed}: ${F0.done.map(x => FOCUS_C[x].name).join(' · ')}</p>` : ''}</div>`; }
+  const C = FOCUS_C[F0.cur];
+  return `<div class="card focus"><h2>${FOCUS_T.card} <span class="sub">${FOCUS_T.sub}</span></h2><p style="font-weight:800;margin:0">${FOCUS_T.now(C.name)}</p><p class="sub" style="margin:2px 0 8px">${FOCUS_T.prog(focusStreak(F0, F0.cur))}${n ? ' · ' + FOCUS_T.today(n) : ''}</p>
+  <button class="${n ? 'ghost' : 'primary'}" id="bFocus" style="width:100%">${C.timed ? FOCUS_T.goT : FOCUS_T.go(n)}</button></div>`;
+}
+function focusWire(p) {
+  const b = $('#bFocus'); if (b) b.onclick = () => focusStart(p);
+  app.querySelectorAll('[data-fc]').forEach(x => x.onclick = () => { const F0 = focusSt(p); F0.cur = x.dataset.fc; save(); vHome(); });
+}
+// 시간 재기: 문제 화면 위 시간 줄 + 건너뛰기
+let FTIMER = null;
+function focusTimerUi(it) {
+  clearInterval(FTIMER); FTIMER = null;
+  if (!RUN || !RUN.focus || !RUN.focus.timed) return '';
+  const tick = () => { const el = $('#ftime'); if (!el || !RUN || !RUN.focus) { clearInterval(FTIMER); return; } const s2 = Math.floor((Date.now() - RUN.focus.t0) / 1000), m = Math.floor(s2 / 60);
+    el.textContent = FOCUS_T.time(m, s2 % 60) + (!RUN.focus.grace && m >= FOCUS_MIN ? ' · ' + FOCUS_T.timeUp : ''); const bar = $('#ftbar'); if (bar) bar.style.width = Math.min(100, s2 / (FOCUS_MIN * 60) * 100) + '%'; };
+  setTimeout(tick, 0); FTIMER = setInterval(tick, 1000);
+  const canSkip = !it.th && RUN.i < RUN.items.length - 1;
+  return `<div class="ftime"><span id="ftime"></span><i><b id="ftbar"></b></i>${canSkip ? `<button class="ghost sm" id="bSkip">${FOCUS_T.skip}</button>` : ''}</div>`;
 }
 /* ===== 🖨️ 프린터 없이 하기(집 프린터가 쉬는 동안) =====
    오늘의 문제·생각 문제·서술형을 한 화면에 큰 글씨로 → 공책에 번호·문제·풀이를 쓰고 → 답 입력·사진(공책 사진도 markPhoto로 인정)은 그대로.
