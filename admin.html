@@ -14,6 +14,16 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Space+Grotesk:wght@700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="lab.css">
 <style>
+.wkwrap{overflow-x:auto}.wk{border-collapse:separate;border-spacing:4px;width:100%;min-width:330px}.wk th{font-size:13px;font-weight:600;text-align:left;white-space:nowrap;background:none;padding:0 4px 0 0}.wk thead th{text-align:center}
+.wk td{padding:0;text-align:center}.wkd{display:flex;flex-direction:column;align-items:center;gap:0;min-height:44px;width:100%;padding:4px 0;border:1px solid transparent;border-radius:8px;background:none;color:var(--ink);font-weight:700}.wkd small{font-size:11px;color:var(--muted);font-weight:500}.wkd.on{border-color:var(--accent)}
+.wkb{min-height:44px;width:100%;padding:0;border:0;background:none;display:flex;align-items:center;justify-content:center}
+.wkc{width:34px;height:34px;border-radius:8px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex-direction:column;position:relative}
+.wkc small{font-size:11px;line-height:1;font-weight:700}
+.wkc.done{background:#1d3a6e;color:#fff}.wkc.done svg{width:14px;height:14px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.wkc.part{border:1.5px solid #1d3a6e;background:linear-gradient(0deg,#1d3a6e 30%,transparent 30%);color:var(--ink);justify-content:flex-start;padding-top:5px}
+.wkc.none{border:1.5px dashed #b9c3d4;color:var(--muted)}.wkc.miss{border:2.5px solid #1d3a6e;color:var(--ink)}.wkc.miss::after{content:'';width:12px;height:2px;background:#1d3a6e}.wkc.rest,.wkc.fut{border:0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .wkc.done{background:#9db8ec;color:#0f1726}:root:not([data-theme="light"]) .wkc.done svg{stroke:#0f1726}:root:not([data-theme="light"]) .wkc.part{border-color:#9db8ec;background:linear-gradient(0deg,#9db8ec 30%,transparent 30%)}:root:not([data-theme="light"]) .wkc.miss{border-color:#9db8ec}:root:not([data-theme="light"]) .wkc.miss::after{background:#9db8ec}:root:not([data-theme="light"]) .wkc.none{border-color:#4a5870}}
+:root[data-theme="dark"] .wkc.done{background:#9db8ec;color:#0f1726}:root[data-theme="dark"] .wkc.done svg{stroke:#0f1726}:root[data-theme="dark"] .wkc.part{border-color:#9db8ec;background:linear-gradient(0deg,#9db8ec 30%,transparent 30%)}:root[data-theme="dark"] .wkc.miss{border-color:#9db8ec}:root[data-theme="dark"] .wkc.none{border-color:#4a5870}
 .phone{width:100%;max-width:420px;height:min(78vh,760px);border:1px solid var(--line);border-radius:18px;background:var(--surface);display:block}
 @media (max-width:600px){section[data-r=guide] .phone,section[data-r=child] .phone{width:calc(100% + 20px);max-width:none!important;margin:0 -10px;border-radius:10px;height:calc(100dvh - 140px)}section[data-r=child] .stack{gap:8px}}
 .errs td{white-space:normal}.errs td.msg{min-width:180px;word-break:break-all}
@@ -31,7 +41,7 @@
     <div class="row"><span class="logo"><span class="wm"><i>3D</i>ho</span><b class="kr">관리</b></span><button type="button" class="ghost" id="menuClose" aria-label="메뉴 닫기" style="margin-left:auto;min-height:36px">닫기</button></div>
     <div class="seg" role="group" aria-label="화면 테마"><button type="button" data-th="system">시스템</button><button type="button" data-th="light">라이트</button><button type="button" data-th="dark">다크</button></div>
     <nav id="tabs">
-      <a href="#home">홈</a><a href="#review">서술형 검토</a><a href="#ask" id="navAsk" hidden>🙋 질문함</a><a href="#child">아이 화면 보기</a><a href="#errors">오류 목록</a><a href="#test">시험 모드</a>
+      <a href="#home">홈</a><a href="#week">📋 주간 표</a><a href="#review">서술형 검토</a><a href="#ask" id="navAsk" hidden>🙋 질문함</a><a href="#child">아이 화면 보기</a><a href="#errors">오류 목록</a><a href="#test">시험 모드</a>
       <hr><span class="grp">같이 보기</span>
       <a href="#guide">보호자 화면</a><a href="#report" id="navRpt" hidden>📘 학습 계획 보고서 <span class="rptRev"></span></a><a href="#settings">설정</a>
     </nav>
@@ -45,6 +55,7 @@
 <section data-r="errors" id="errors"></section>
 <section data-r="review" id="review"></section>
 <section data-r="ask" id="ask"></section>
+<section data-r="week" id="week"></section>
 <section data-r="test"><div class="stack"><div class="panel"><h2>시험 모드</h2>
 <p class="small" style="margin:0">아이 앱을 마음대로 눌러 봐요. 기록은 이 기기의 시험용 칸에만 남고 시트로 가지 않아요. 아이 폰 데이터와 섞이지 않아요.</p>
 <div class="row"><button type="button" id="tCopy">지금 아이 상태로 시작</button><button type="button" id="tNew">처음부터(새 아이)</button><button type="button" id="tReload">다시 그리기</button></div></div>
@@ -89,7 +100,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')menu(false)});
 $('#tabs').addEventListener('click',e=>{if(e.target.closest('a'))menu(false)});
 
 /* ---- 라우팅 ---- */
-const ROUTES={home:'홈',review:'서술형 검토',ask:'🙋 질문함',child:'아이 화면 보기',errors:'오류 목록',test:'시험 모드',guide:'보호자 화면',report:'학습 계획 보고서',settings:'설정'};
+const ROUTES={home:'홈',week:'주간 표',review:'서술형 검토',ask:'🙋 질문함',child:'아이 화면 보기',errors:'오류 목록',test:'시험 모드',guide:'보호자 화면',report:'학습 계획 보고서',settings:'설정'};
 function route(){
   const r=ROUTES[location.hash.slice(1)]?location.hash.slice(1):'home';
   $$('section[data-r]').forEach(s=>s.classList.toggle('on',s.dataset.r===r));
@@ -98,7 +109,7 @@ function route(){
   $('#hdrClose').hidden=r!=='report'; // 보고서 보기는 화면을 꽉 채우므로 헤더에 닫기(보호자 화면과 같은 자리)
   if(r==='report'){if(RPTD)RPT.show($('#rptFrame'),RPTD);else loadReport();return}
   if(!RESP&&r!=='settings'&&r!=='home')return;
-  if(r==='review')renderReview();if(r==='ask'){if(!ASK_ON){location.hash='#home';return}renderAsk()}if(r==='child')showChild();if(r==='test'&&!$('#testFrame').src)loadTest();if(r==='guide')showGuide();if(r==='settings')renderSettings();
+  if(r==='week')renderWeek();if(r==='review')renderReview();if(r==='ask'){if(!ASK_ON){location.hash='#home';return}renderAsk()}if(r==='child')showChild();if(r==='test'&&!$('#testFrame').src)loadTest();if(r==='guide')showGuide();if(r==='settings')renderSettings();
 }
 addEventListener('hashchange',route);
 $('#hdrClose').onclick=()=>{location.hash='#home'};
@@ -182,6 +193,7 @@ function renderHome(){
   <div class="panel"><h2>오류</h2><p class="errsum" style="margin:0">${errSum(ERRJUDGE.counts(gs))}</p><p class="muted small" style="margin:0">14일 동안 ${n}건 · ${gs.length}종류</p>${gs[0]?`<p class="small" style="margin:0">${gs[0].badge} ${esc((gs[0].note?gs[0].note.title:gs[0].msg).slice(0,80))} <span class="muted">· ${esc(gs[0].last)}</span></p>`:''}<div><a class="btn" href="#errors">오류 목록 →</a></div></div>
   </div>
   ${ASK_ON?`<div class="panel"><h2>🙋 질문함</h2><p style="margin:0">${(()=>{const a=asksAll(),w=a.filter(x=>x.stage==='dad'&&!x.reply&&!sentOf(x.qid+'#qa')).length;return w?`<b>${w}건</b> 아빠 답장을 기다려요`:a.length?`최근 질문 ${a.length}건 · 기다리는 건 없어요 👍`:'아직 질문이 없어요'})()}</p><div><a class="btn" href="#ask">질문함 →</a></div></div>`:''}
+  ${weekHomeHtml()}
   <div class="panel"><h2>서술형 검토</h2><p style="margin:0">${(()=>{const w=writesAll(),n=w.filter(x=>!x.review&&!sentOf(x.rid)).length;return n?`<b>${n}건</b> 아빠 확인을 기다려요`:'기다리는 건이 없어요 👍'})()}</p><div><a class="btn" href="#review">서술형 검토 →</a></div></div>
   <div class="panel"><h2>바로 가기</h2><div class="row"><span id="rptBox" style="display:contents">${rptBtn()}</span><a class="btn" href="#test">🧪 시험 모드</a><a class="btn" href="#guide">보호자 화면</a><button type="button" id="hRe">새로고침</button></div></div>
   <p class="muted small">실시간 · ${hm(CHECKED)} 확인 · 관리 ${ADMIN_VER}</p>`;
@@ -273,6 +285,31 @@ function renderAsk(){
       try{await fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({admin:LS('g3-admin'),action:'review',review})});
         const s2=sentAll();s2[review.rid]=review;try{sessionStorage.setItem(SENT_KEY,JSON.stringify(s2))}catch(e){}delete ADRAFT[a.qid];saveADraft();renderAsk();renderHome();toast('답장을 보냈어요. 아이 앱 홈에 떠요')}
       catch(e){c.querySelector('.aqs').disabled=false;m.textContent='보내지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.'}};});
+}
+/* ---- 📋 주간 표(겨울방학 「오늘 할 일」): 요일 × 과목. 칸 = 하루 요약 줄(아이 앱 「오늘 보고 보내기」) + 오늘의 문제·풀이 사진·집중 연습 줄
+   상태: 채운 칸(완료) · 반 칸(일부) · 대시(안 함) · 빈칸(일요일·쉬는 날). 「보고 안 옴」은 정식 기간(1/4~)에 지난 날만. 사진은 카톡으로만 가서 여기엔 보냄 여부만 ---- */
+const WK_LIVE='2027-01-04',WK_END='2027-02-28';let WK_OFF=0,WK_SEL='';
+const wkMon=off=>{const t=new Date();t.setDate(t.getDate()-((t.getDay()+6)%7)+off*7);return PROG.ymd(t)};
+const wkRows=()=>RESP&&Array.isArray(RESP.rec)?RESP.rec.slice(1).filter(r=>Array.isArray(r)):[];
+const wkGrid=off=>PROG.dayGrid(wkRows(),wkMon(off),new Date(),d=>d>=WK_LIVE&&d<=WK_END);
+const WK_ST={done:'완료',part:'일부',none:'안 함',rest:'쉬는 날',miss:'보고 안 옴','':''};
+const wkCell=(st,txt)=>`<span class="wkc ${st||'fut'}" title="${esc(WK_ST[st]||'')}">${st==='done'?'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>':''}${txt?`<small>${esc(txt)}</small>`:''}</span>`;
+function weekHomeHtml(){if(!RESP)return'';const g=wkGrid(0),full=g.filter(x=>!x.sun&&x.math==='done'&&x.gumon==='done'&&x.eng==='done').length,foc=g.filter(x=>x.focus>0).length,miss=g.filter(x=>x.report==='miss').length;
+  return `<div class="panel"><h2>📋 이번 주</h2><p style="margin:0">이번 주 <b>${full}/6일</b> · 집중 연습 <b>${foc}/4</b>${miss?` · 보고 안 옴 <b>${miss}일</b>`:''}</p><div><a class="btn" href="#week">주간 표 →</a></div></div>`}
+function renderWeek(){
+  const el=$('#week');if(!el)return;if(!RESP){el.innerHTML='<div class="panel"><p class="muted">홈에서 관리자 코드를 넣으면 보여요.</p></div>';return}
+  const g=wkGrid(WK_OFF),full=g.filter(x=>!x.sun&&x.math==='done'&&x.gumon==='done'&&x.eng==='done').length,foc=g.filter(x=>x.focus>0).length;
+  const DAY=['월','화','수','목','금','토','일'],rowsDef=[['수학',x=>x.math,x=>''],['국어 구몬',x=>x.gumon,x=>x.gumonN?(x.gumonN>=3?'3+':String(x.gumonN)):''],['영어',x=>x.eng,x=>x.engDay!==''&&x.engDay!=null?'D'+x.engDay:''],['집중 연습',x=>x.sun||x.fut?(x.sun?'rest':''):x.focus?'done':'none',x=>x.focus?String(x.focus):''],['보고',x=>x.report,x=>'']];
+  if(!WK_SEL||!g.some(x=>x.d===WK_SEL))WK_SEL=(g.find(x=>x.d===PROG.ymd(new Date()))||g[0]).d;
+  const sel=g.find(x=>x.d===WK_SEL);
+  el.innerHTML=`<div class="panel"><h2>📋 주간 표 <span class="muted small">${esc(g[0].d.slice(5).replace('-','/'))} ~ ${esc(g[6].d.slice(5).replace('-','/'))}</span></h2>
+  <div class="row" style="justify-content:space-between"><button type="button" id="wkPrev">◀ 지난 주</button><span><b>이번 주 ${full}/6일</b> · 집중 ${foc}/4</span><button type="button" id="wkNext" ${WK_OFF>=0?'disabled':''}>다음 주 ▶</button></div>
+  <div class="wkwrap"><table class="wk"><thead><tr><th></th>${g.map((x,i)=>`<th><button type="button" class="wkd${x.d===WK_SEL?' on':''}" data-wd="${x.d}">${DAY[i]}<small>${x.d.slice(8)}</small></button></th>`).join('')}</tr></thead>
+  <tbody>${rowsDef.map(([n,f,t])=>`<tr><th scope="row">${n}</th>${g.map(x=>`<td><button type="button" class="wkb" data-wd="${x.d}" aria-label="${esc(n+' '+x.d+' '+(WK_ST[f(x)]||''))}">${wkCell(f(x),t(x))}</button></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <p class="muted small" style="margin:0">채운 칸 완료 · 반 칸 일부 · 점선 안 함 · 빈칸 쉬는 날 · 굵은 테두리 보고 안 옴(1/4부터). 칸을 누르면 그날 내용이 아래에 나와요.</p></div>
+  <div class="panel"><h2>${esc(sel.d.slice(5).replace('-','/'))} (${DAY[g.indexOf(sel)]})</h2>${sel.sun?'<p class="muted">일요일은 쉬는 날이에요.</p>':sel.sum?`<div class="kv"><span>수학</span><span>${esc(WK_ST[sel.math])}${sel.sum.label?' · '+esc(sel.sum.label):''}${sel.sum.mathPhoto?' · 풀이 사진 보냄(카톡)':''}</span><span>국어 구몬</span><span>${sel.gumonN?esc(sel.gumonN>=3?'3장 이상':sel.gumonN+'장'):'안 함'}${sel.sum.gumonPhoto?' · 사진 보냄(카톡)':''}</span><span>영어</span><span>${esc(WK_ST[sel.eng])}${sel.engDay!==''?' · Day '+esc(sel.engDay):''}</span><span>집중 연습</span><span>${sel.focus}세트</span><span>보고</span><span>보냄${sel.sum.trial?' (연습 기간)':''}</span></div>`:`<p class="muted">${sel.report==='miss'?'<b>보고 안 옴</b> · ':''}「오늘 보고」가 없어요.${sel.kinds.length?' 이날 기록: '+esc(sel.kinds.join(', ')):''}</p>`}<p class="muted small" style="margin:0">사진은 가족 단톡방(카톡)에서 봐 주세요.</p></div>`;
+  $('#wkPrev').onclick=()=>{WK_OFF--;WK_SEL='';renderWeek()};$('#wkNext').onclick=()=>{if(WK_OFF<0){WK_OFF++;WK_SEL='';renderWeek()}};
+  el.querySelectorAll('[data-wd]').forEach(b=>b.onclick=()=>{WK_SEL=b.dataset.wd;renderWeek()});
 }
 /* ---- ① 아이 화면(보기 전용) ---- */
 function showChild(){

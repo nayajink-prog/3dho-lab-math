@@ -83,14 +83,14 @@
     return pl.blocks.length ? pl : null;
   }
   // 최근 기록에서 빼는 종류
-  const SKIP = ['연결 시험', '연습지', '개선요청', '풀이 사진', '계획', '약속체크', '🤔', '진도', '상태', '오류', '검토', '복습 날', '질문'];
+  const SKIP = ['연결 시험', '연습지', '개선요청', '풀이 사진', '계획', '약속체크', '🤔', '진도', '상태', '오류', '검토', '복습 날', '질문', '하루 요약'];
   const kindOf = r => String(r[3] || '').trim(), dateOf = r => dKey(r[1]) || dKey(r[0]);
   // 중복 줄 하나로: 받은 시각이 같거나, 같은 날·종류·단원·번호·점수(연습지는 같은 날·번호)
   function dedupe(rows) {
     const seen = new Set(), out = [];
     rows.forEach(r => {
       const k = kindOf(r), t = String(r[0] || ''), d = dateOf(r);
-      const key = k === '연습지' ? `${d}|${k}|${r[5]}` : ['진도', '상태', '오류', '계획', '약속체크', '🤔', '개선요청', '복습 날', '질문'].includes(k) ? `t|${t}` : `${d}|${k}|${r[4]}|${r[5]}|${r[9]}`;
+      const key = k === '연습지' ? `${d}|${k}|${r[5]}` : ['진도', '상태', '오류', '계획', '약속체크', '🤔', '개선요청', '복습 날', '질문', '하루 요약'].includes(k) ? `t|${t}` : `${d}|${k}|${r[4]}|${r[5]}|${r[9]}`;
       if ((t && seen.has('t|' + t)) || seen.has(key)) return;
       if (t) seen.add('t|' + t); seen.add(key); out.push(r);
     });
@@ -126,6 +126,21 @@
     rows.filter(r => kindOf(r) === '질문').forEach(r => { const a = parseWrite(r[13]); if (!a || !a.qid) return; const o = by[a.qid] || (by[a.qid] = { qid: a.qid, date: dateOf(r), at: String(r[0] || ''), unit: String(r[4] || ''), label: a.label || String(r[5] || ''), q: a.q || '', stuck: STUCK_NAME[a.stuck] || a.stuck || '', tried: a.tried || '', stage: 'gemini', ref: a });
       if (a.stage === 'dad') { o.stage = 'dad'; o.dadAt = String(r[0] || ''); } if (a.tried) o.tried = a.tried; });
     return Object.values(by).map(o => ({ ...o, reply: rv[o.qid + '#qa'] || null })).sort((x, y) => String(y.qid).localeCompare(String(x.qid)));
+  }
+  /* ---- 📋 오늘 할 일(겨울방학): 하루 요약 줄 ⟦{d,math,gumon,eng,engDay,focus,…}⟧ + 다른 줄(오늘의 문제·풀이 사진·집중 연습)로 요일별 칸 ----
+     상태 done/part/none/rest(일요일). 보고 칸: done(하루 요약 있음) · miss(지난 날·정식 기간인데 없음) · none */
+  function dayGrid(rows, monday, now, live) {
+    now = now || new Date(); const today = ymd(now), days = [...Array(7)].map((_, i) => { const x = new Date(monday + 'T00:00:00'); x.setDate(x.getDate() + i); return ymd(x); });
+    const by = d => rows.filter(r => dateOf(r) === d);
+    return days.map((d, i) => {
+      const rs = by(d), sum = (() => { const r = [...rs].reverse().find(r => kindOf(r) === '하루 요약'); return r ? parseWrite(r[13]) || {} : null; })();
+      const sun = i === 6, fut = d > today;
+      const daily = rs.find(r => kindOf(r) === '오늘의 문제'), photo = rs.find(r => kindOf(r) === '풀이 사진'), focusN = rs.filter(r => kindOf(r) === '집중 연습').length;
+      const math = sum ? sum.math : daily ? (photo ? 'done' : 'part') : 'none', gum = sum ? (sum.gumon >= 2 ? 'done' : sum.gumon === 1 ? 'part' : 'none') : 'none', eng = sum ? sum.eng || 'none' : 'none';
+      const late = d < today || (d === today && now.getHours() >= 21);
+      return { d, sun, fut, sum, math: sun ? 'rest' : fut ? '' : math, gumon: sun ? 'rest' : fut ? '' : gum, gumonN: sum ? sum.gumon : 0, eng: sun ? 'rest' : fut ? '' : eng, engDay: sum ? sum.engDay : '', focus: focusN,
+        report: sun ? 'rest' : fut ? '' : sum ? 'done' : live && live(d) && late ? 'miss' : 'none', kinds: [...new Set(rs.map(kindOf))] };
+    });
   }
   /* ---- 요약 만들기: 응답 {rec, glance, req} → 보호자 화면·아침 요약 공통 ---- */
   function buildSummary(j, now) {
@@ -205,6 +220,6 @@
     return { reviewPending, errors24h: recent.length, errTop: Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m]) => m.slice(0, 60)), openedYesterday: !!opened, lastStateAt: st ? String(st.at || '') : '', lastVer: st ? String(st.ver || '') : '' };
   }
 
-  const PROG = { WRITE_KINDS, parseWrite, writesOf, asksOf, STUCK_NAME, CHECK_DAYS, PLAN, UNIT_TITLES, TNAME, typeName, unitState, unitPct, progMemo, PROG_LABEL, parseProg, ymd, dKey, numOr, pctOf, tmn, mtn, hmOf, parsePlan, PTG, SKIP, dedupe, todayOf, buildSummary, firmLine, morningCheck };
+  const PROG = { dayGrid, WRITE_KINDS, parseWrite, writesOf, asksOf, STUCK_NAME, CHECK_DAYS, PLAN, UNIT_TITLES, TNAME, typeName, unitState, unitPct, progMemo, PROG_LABEL, parseProg, ymd, dKey, numOr, pctOf, tmn, mtn, hmOf, parsePlan, PTG, SKIP, dedupe, todayOf, buildSummary, firmLine, morningCheck };
   if (typeof module !== 'undefined' && module.exports) module.exports = PROG; else root.PROG = PROG;
 })(typeof window !== 'undefined' ? window : globalThis);

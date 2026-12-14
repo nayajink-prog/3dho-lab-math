@@ -520,6 +520,7 @@ function alreadySent() {
   $('#asYes').onclick = () => { closeSheet(); markPhoto(P(), '카톡으로 이미 보냄(아이가 확인)'); go('wrap'); toast(ALREADY_SENT.done); };
 }
 function paperPhoto(row) {
+  if (tdOn()) return todayReport(P()); // 방학 「오늘 할 일」 동안은 과목별 보내기를 「오늘 보고 보내기」 하나로
   const p = P(), set = p.sets.daily;
   if (!set) return;
   row = row || set.row || null;
@@ -691,7 +692,7 @@ function vHome() {
   }
   const badges = G.UNITS.filter(x => p.units[x.id].badge).length;
   app.innerHTML = head() + `${NEWVER && !UPD.later(NEWVER) ? UPD.cardHtml(UPD.pending(NEWLIST, APP_VER, true), H) : ''}<div class="hello">${charSvg('smile')}<div class="bubble">안녕 ${p.nick}! ${cname()}랑 오늘도 한 칸 가 볼까?</div></div>
-  <div class="stat" style="margin:12px 0 14px"><div><b>${streak(p)}</b>연속 일수 🔥</div><div><b>${badges}</b>배지 🏅</div><div><b>${p.wrong.length}</b>복습 대기 🔁</div></div>
+  ${todayCardHtml(p)}<div class="stat" style="margin:12px 0 14px"><div><b>${streak(p)}</b>연속 일수 🔥</div><div><b>${badges}</b>배지 🏅</div><div><b>${p.wrong.length}</b>복습 대기 🔁</div></div>
   ${reviewCards(p)}${p.diag ? homePlanHtml(p) : ''}
   ${main}
   ${p.diag ? homePlanHtml(p, 'plan') : ''}
@@ -726,7 +727,7 @@ function vHome() {
   on('#bWrong', () => startRun('similar', null, p.wrong.filter(w => w.due <= today()).slice(0, 5).map((w, i) => ({ u: w.u, lv: w.lv, seed: H32(p.id + 'x' + Date.now() + i), wi: w.id }))));
   on('#bShare', () => shareDad(null));
   on('#bPhoto', () => pickMedia(set && !set.done ? set.label : ''));
-  focusWire(p);
+  focusWire(p); todayWire(p);
   app.querySelectorAll('[data-askseen]').forEach(b => b.onclick = () => { const L = askLog(p); L.seen = (L.seen || []).concat(b.dataset.askseen).slice(-80); save(); vHome(); });
   app.querySelectorAll('[data-rvseen]').forEach(b => b.onclick = () => { p.reviewSeen = (p.reviewSeen || []).concat(b.dataset.rvseen).slice(-60); save(); vHome(); });
   app.querySelectorAll('[data-firm]').forEach(b => b.onclick = () => go('lesson/' + b.dataset.firm));
@@ -1316,7 +1317,7 @@ function askHomeHtml(p) {
    첫 코스는 「원」 고정, 그다음은 아이가 고름. 한 세트 = 5문제(계산 4 + 설명 쓰기 1, 설명 쓰기 코스는 3 + 2), 시간 재기 = 10문제(계산 8 + 설명 2)·15분
    하루 몇 세트 할지는 아이가 정함. 코스 통과 = 그 코스를 한 날 3일 연속(연습한 날 기준) 하루 정답률 80% 이상
    시간 재기: 처음 7일은 시간만 보여 주고, 그 뒤엔 15분 안 + 80% 이상이어야 그날 통과(15분이 지나도 끊지 않음)
-   방학 동안 규칙·화면 고정(1월 10일 전후 점검 때 문항만 추가). 기록: 시트 '집중 연습' 줄, 설명 쓰기는 '생각 문제' 줄(아빠 검토) */
+   방학 동안(~2월 말) 규칙·화면 고정(1월 10일 전후 점검 때 문항만 추가). 기록: 시트 '집중 연습' 줄, 설명 쓰기는 '생각 문제' 줄(아빠 검토) */
 const FOCUS_C = {
   circle: { name: '⭕ 원', calc: [['u12', 'cpi'], ['u12', 'ccd'], ['u12', 'ccr'], ['u12', 'cdc'], ['u12', 'cad'], ['u12', 'car'], ['u12', 'cra']], ex: ['u12'] },
   ratio: { name: '🍬 비례배분', calc: [['u15', 'rsh'], ['u15', 'rmap'], ['u15', 'rrev'], ['u15', 'mid']], ex: ['u15'] },
@@ -1324,7 +1325,7 @@ const FOCUS_C = {
   explain: { name: '✍️ 설명 쓰기', calc: null, ex: ['u12', 'u15', 'u10', 'u9'] },
   timed: { name: '⏱️ 시간 재기', calc: null, ex: ['u12', 'u15', 'u10', 'u9'], timed: true }
 };
-const FOCUS_ORDER = ['circle', 'ratio', 'div', 'explain', 'timed'], FOCUS_END = '2027-01-31', FOCUS_MIN = 15;
+const FOCUS_ORDER = ['circle', 'ratio', 'div', 'explain', 'timed'], FOCUS_END = '2027-02-28', FOCUS_MIN = 15; // 방학 규칙 고정: 중학교 입학 전(2월 말)까지
 const FOCUS_T = {
   card: '🎯 집중 연습', sub: '방학 동안 · 진도와 따로', now: c => `지금 코스: ${c}`, prog: n => `통과까지 3일 중 ${n}일`, go: n => n ? '5문제 한 세트 더' : '5문제 시작', goT: '10문제 15분 시작', today: n => `오늘 ${n}세트 했어요`,
   pick: '다음 코스를 골라요', passed: '통과한 코스', allDone: '모든 코스 통과! 🎉 원하는 코스를 다시 골라도 돼요.',
@@ -1388,6 +1389,107 @@ function focusTimerUi(it) {
   setTimeout(tick, 0); FTIMER = setInterval(tick, 1000);
   const canSkip = !it.th && RUN.i < RUN.items.length - 1;
   return `<div class="ftime"><span id="ftime"></span><i><b id="ftbar"></b></i>${canSkip ? `<button class="ghost sm" id="bSkip">${FOCUS_T.skip}</button>` : ''}</div>`;
+}
+/* ===== 📋 오늘 할 일(겨울방학, Rev1.0) — 홈 맨 위 =====
+   매일 3칸: 수학 오늘의 문제 · 국어 구몬 2장(+사진) · 영어 문장 쓰기 Day 1개. 집중 연습은 「이번 주 n/4」만. 「이번 주 n/6일」(일요일 쉼, 세 칸 모두 완료한 날)
+   상태: done 완료(채운 칸) · part 일부(반 칸) · none 안 함(옅은 대시) · rest 쉬는 날(빈칸). 신호등 색·이모지 없이 남색 한 가지와 얇은 선 아이콘
+   「오늘 보고 보내기」 하루 1통: ① 글 → ② 사진(수학 풀이·구몬) → 보냈어요 ✔ → 시트 '하루 요약' 줄. 수학 풀이 사진도 이 흐름으로(풀이 사진 완료 기록)
+   영어: 같은 오리진의 localStorage 'eng-write'를 읽기만 함(서버 없음). 운영: 12/31~1/3 연습(경고 없음), 1/4부터 정식, 2/28까지 */
+const TODAY_FROM = '2026-12-31', TODAY_LIVE = '2027-01-04', TODAY_END = '2027-02-28', REPORT_HOUR = 20;
+const TD_T = {
+  title: '오늘 할 일', math: '수학', mathSub: '오늘의 문제', gumon: '국어', gumonSub: '구몬 2장 + 사진', eng: '영어', engSub: '문장 쓰기 Day 1개',
+  st: { done: '완료', part: '일부', none: '안 함', rest: '쉬는 날', star: '완료 ★' },
+  week: (n) => `이번 주 ${n}/6일`, focus: (n) => `집중 연습 이번 주 ${n}/4`, sunday: '일요일은 쉬어요',
+  pages: '오늘 한 장 수', p3: '3장 이상', photo: '구몬 사진 찍기', photoOk: '구몬 사진 찍었어요', engNone: '영어 앱에서 아직 시작 안 했어요',
+  report: '오늘 보고 보내기', reported: '오늘 보고를 보냈어요', late: '오늘 보고를 아직 안 보냈어요',
+  rTitle: '오늘 보고 보내기', r1: '① 오늘 한 일 글 보내기', r2: '② 사진 보내기', rMath: '수학 풀이 사진 고르기', rGumon: '구몬 사진 고르기', rDone: '단톡방에 글과 사진이 올라갔으면 눌러요 👇', rOk: '보냈어요 ✔',
+  rOne: '이 기기는 사진을 한 번에 못 보내요. 사진을 한 장씩 보내요.', rSaved: '오늘 보고를 보냈어요! 수고했어요 🌙'
+};
+const ICON = {
+  math: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h6M8 4v6M14 7h5M5 17h6M14 15l5 5M19 15l-5 5"/></svg>',
+  gumon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z"/></svg>',
+  eng: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16zM14 6l3 3"/></svg>',
+  focus: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg>',
+  send: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-2-7z"/></svg>',
+  cam: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4l2-2h4l2 2h4v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>'
+};
+const tdOn = () => !VIEW && today() >= TODAY_FROM && today() <= TODAY_END || !!window.__TD_FORCE;
+const tdLive = () => today() >= TODAY_LIVE || !!window.__TD_FORCE;
+const isSun = d => new Date(d + 'T00:00:00').getDay() === 0;
+function tdLog(p) { p.today = p.today || {}; const ks = Object.keys(p.today).sort(); while (ks.length > 21) delete p.today[ks.shift()]; return p.today; }
+const tdDay = (p, d) => { const L = tdLog(p); return L[d] || (L[d] = {}); };
+// 영어 문장 쓰기 앱(같은 오리진) 기록: localStorage 'eng-write' = {"v":1,"log":{"YYYY-MM-DD":{"day":3,"state":"done"|"part"}}}. 다른 모양이면 조용히 '안 함'
+function engOf(d) { try { const j = JSON.parse(localStorage.getItem('eng-write') || 'null'); const e = j && j.log && j.log[d]; if (!e) return { state: 'none' }; return { state: e.state === 'done' ? 'done' : 'part', day: e.day != null ? e.day : '' }; } catch (e) { return { state: 'none' }; } }
+function mathOf(p, d) { const s0 = p.sets && p.sets.daily; if (s0 && s0.date === d) return { state: s0.done && s0.photo ? 'done' : s0.done || (RUN && RUN.kind === 'daily') ? 'part' : 'none', label: s0.label };
+  return { state: p.log[d] ? 'done' : 'none' }; }
+function gumonOf(p, d) { const g = (tdLog(p)[d] || {}).gumon || {}; const n = g.n || 0; return { state: n >= 2 ? 'done' : n === 1 ? 'part' : 'none', n, photo: !!g.photo, star: n >= 3 }; }
+const tdState = (p, d) => isSun(d) ? { math: 'rest', gumon: 'rest', eng: 'rest' } : { math: mathOf(p, d).state, gumon: gumonOf(p, d).state, eng: engOf(d).state };
+function weekDays(d) { const t = new Date(d + 'T00:00:00'), mon = new Date(t); mon.setDate(t.getDate() - ((t.getDay() + 6) % 7)); return [...Array(7)].map((_, i) => { const x = new Date(mon); x.setDate(mon.getDate() + i); return ds(x); }); }
+function weekFull(p, d) { return weekDays(d).filter(x => x <= d && !isSun(x)).filter(x => { const s0 = tdState(p, x); return s0.math === 'done' && s0.gumon === 'done' && s0.eng === 'done'; }).length; }
+function weekFocus(p, d) { const F0 = p.focus; if (!F0) return 0; return weekDays(d).filter(x => x <= d && (F0.sets[x] || 0) > 0).length; }
+const cell = (st, label) => `<span class="tdc ${st}" aria-label="${hx(label)}">${st === 'done' ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>' : ''}</span>`;
+function todayCardHtml(p) {
+  if (!tdOn()) return '';
+  const d = today(), sun = isSun(d), m = mathOf(p, d), g = gumonOf(p, d), e = engOf(d), rep = (tdLog(p)[d] || {}).report, late = tdLive() && !sun && !rep && new Date().getHours() >= REPORT_HOUR;
+  const row = (k, name, sub, st, extra) => `<div class="tdr"><span class="tdi">${ICON[k]}</span><span class="tdn"><b>${name}</b><small>${sub}</small></span><span class="tds">${hx(TD_T.st[st === 'done' && k === 'gumon' && g.star ? 'star' : st])}</span>${cell(sun ? 'rest' : st, `${name} ${TD_T.st[st]}`)}${extra || ''}</div>`;
+  return `<section class="card tdcard${late ? ' late' : ''}" aria-label="${TD_T.title}"><div class="tdh"><h2>${TD_T.title}</h2><span class="tdw">${sun ? TD_T.sunday : TD_T.week(weekFull(p, d))}</span></div>
+  ${late ? `<p class="tdlate">${TD_T.late}</p>` : ''}
+  ${row('math', TD_T.math, m.label ? `${TD_T.mathSub} ${m.label}` : TD_T.mathSub, m.state)}
+  <details class="tdg"${g.state === 'done' && g.photo ? '' : ' open'}><summary>${row('gumon', TD_T.gumon, TD_T.gumonSub + (g.n ? ` · ${g.n >= 3 ? '3장+' : g.n + '장'}` : ''), g.state)}</summary>
+    <div class="tdgb"><span class="tdl">${TD_T.pages}</span><div class="tdseg" role="group" aria-label="${TD_T.pages}">${[[1, '1장'], [2, '2장'], [3, TD_T.p3]].map(([v, l]) => `<button type="button" data-gn="${v}" aria-pressed="${g.n === v || (v === 3 && g.n >= 3) ? 'true' : 'false'}">${l}</button>`).join('')}</div>
+    <button type="button" class="ghost tdph" id="tdGPhoto">${ICON.cam}<span>${g.photo ? TD_T.photoOk : TD_T.photo}</span></button></div></details>
+  ${row('eng', TD_T.eng, e.day !== '' && e.day != null ? `Day ${e.day}` : TD_T.engSub, e.state)}
+  <div class="tdf"><span class="tdi">${ICON.focus}</span><span>${TD_T.focus(weekFocus(p, d))}</span></div>
+  <button type="button" class="${rep ? 'ghost' : 'primary'} tdrep" id="tdReport">${ICON.send}<span>${rep ? TD_T.reported : TD_T.report}</span></button></section>`;
+}
+let TD_FILES = { math: null, gumon: null };
+function todayWire(p) {
+  if (!$('.tdcard')) return;
+  const d = today();
+  app.querySelectorAll('[data-gn]').forEach(b => b.onclick = () => { const D = tdDay(p, d); D.gumon = D.gumon || {}; D.gumon.n = +b.dataset.gn; save(); vHome(); });
+  const gp = $('#tdGPhoto'); if (gp) gp.onclick = () => pickFile('image/*', f => { TD_FILES.gumon = f; const D = tdDay(p, d); D.gumon = D.gumon || {}; D.gumon.photo = true; save(); vHome(); });
+  const rb = $('#tdReport'); if (rb) rb.onclick = () => todayReport(p);
+}
+function pickFile(accept, cb) { const f = document.createElement('input'); f.type = 'file'; f.accept = accept; f.onchange = () => { const x = f.files && f.files[0]; if (x) cb(x); }; f.click(); }
+function todayText(p, d) {
+  const m = mathOf(p, d), g = gumonOf(p, d), e = engOf(d), s0 = p.sets && p.sets.daily, row = s0 && s0.date === d && s0.row;
+  const lines = [`[3Dho 오늘 보고] ${p.nick} ${md(d)}`,
+    `수학: ${TD_T.st[m.state]}${row ? ` · ${row.label} 혼자 ${row.correct} / 힌트 ${row.half} / 전체 ${row.total}` : ''}`,
+    `국어 구몬: ${g.n ? (g.n >= 3 ? '3장 이상' : g.n + '장') : TD_T.st.none}${g.photo ? ' · 사진 있음' : ''}`,
+    `영어 문장 쓰기: ${e.day !== '' && e.day != null ? `Day ${e.day} ` : ''}${TD_T.st[e.state]}`,
+    `집중 연습: 오늘 ${(p.focus && p.focus.sets[d]) || 0}세트 · 이번 주 ${weekFocus(p, d)}/4`,
+    `이번 주 ${weekFull(p, d)}/6일`];
+  return lines.join('\n');
+}
+function todayReport(p) {
+  const d = today();
+  const can = f => !!(f && navigator.canShare && navigator.canShare({ files: [f] }));
+  const draw = () => {
+    const fs0 = [TD_FILES.math, TD_FILES.gumon].filter(Boolean), multi = fs0.length > 1 && navigator.canShare && navigator.canShare({ files: fs0 });
+    sheet(`<div class="tdsheet"><h2>${TD_T.rTitle}</h2><pre class="tdtxt">${hx(todayText(p, d))}</pre>
+    <button class="primary" id="trTxt" style="width:100%">${TD_T.r1}</button>
+    <div class="row" style="margin-top:8px"><button class="ghost" id="trM">${ICON.cam} ${TD_FILES.math ? '✓ ' : ''}${TD_T.rMath}</button><button class="ghost" id="trG">${ICON.cam} ${TD_FILES.gumon ? '✓ ' : ''}${TD_T.rGumon}</button></div>
+    <button class="primary" id="trImg" style="width:100%;margin-top:8px" ${fs0.length ? '' : 'disabled'}>${TD_T.r2}</button>${fs0.length > 1 && !multi ? `<p class="sub">${TD_T.rOne}</p>` : ''}
+    <div id="trDoneBox" hidden><p class="sub" style="margin:10px 0 4px;text-align:center">${TD_T.rDone}</p><button class="primary" id="trDone" style="width:100%">${TD_T.rOk}</button></div></div>`);
+    $('#trTxt').onclick = () => { shareText(todayText(p, d)); $('#trDoneBox').hidden = false; };
+    $('#trM').onclick = () => pickFile('image/*', f => { TD_FILES.math = f; draw(); });
+    $('#trG').onclick = () => pickFile('image/*', f => { TD_FILES.gumon = f; const D = tdDay(p, d); D.gumon = D.gumon || {}; D.gumon.photo = true; save(); draw(); });
+    $('#trImg').onclick = async () => {
+      const text = `[3Dho 오늘 보고] ${p.nick} ${md(d)}`;
+      if (multi) { navigator.share({ files: fs0, text }).catch(() => { }); }
+      else for (const f of fs0) { if (can(f)) { try { await navigator.share({ files: [f], text }); } catch (e) { } } }
+      if (TD_FILES.math) markPhoto(p, '하루 보고로 보냄');
+      $('#trDoneBox').hidden = false;
+    };
+    $('#trDone').onclick = () => {
+      const D = tdDay(p, d), m = mathOf(p, d), g = gumonOf(p, d), e = engOf(d);
+      D.report = { at: new Date().toISOString() }; save();
+      const sum = { d, math: m.state, label: m.label || '', gumon: g.n, gumonPhoto: g.photo, eng: e.state, engDay: e.day != null ? e.day : '', focus: (p.focus && p.focus.sets[d]) || 0, mathPhoto: !!TD_FILES.math, week: weekFull(p, d), focusWeek: weekFocus(p, d), trial: !tdLive() };
+      sendRow({ date: d, nick: p.nick, kind: '하루 요약', unit: '', label: d, correct: '', half: '', total: '', score: '', hints: '', mins: '', words: '', note: `수학 ${TD_T.st[m.state]} · 구몬 ${g.n}장 · 영어 ${TD_T.st[e.state]} · 집중 ${sum.focus}세트 ⟦${JSON.stringify(sum)}⟧` });
+      closeSheet(); toast(TD_T.rSaved); if ((location.hash.slice(1) || 'home') === 'home') vHome(); else go('home');
+    };
+  };
+  draw();
 }
 /* ===== 🖨️ 프린터 없이 하기(집 프린터가 쉬는 동안) =====
    오늘의 문제·생각 문제·서술형을 한 화면에 큰 글씨로 → 공책에 번호·문제·풀이를 쓰고 → 답 입력·사진(공책 사진도 markPhoto로 인정)은 그대로.
