@@ -124,4 +124,14 @@ html{touch-action:pan-x pan-y;zoom:var(--fz,1)}body{touch-action:pan-x pan-y;pad
 button,a,input,select,textarea,label,summary{touch-action:manipulation}
 input,textarea,select{font-size:max(16px,1em)}
 .fzseg{display:inline-flex;gap:6px}.fzseg button{min-height:44px;min-width:64px}.fzseg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-
+/* 주간 표(관리 앱·보호자 앱 공통): 채운 칸 완료 · 아래 30% 일부 · 점선 안 함·확인 불가 · 굵은 테두리 보고 안 옴 · 빈칸 쉬는 날 */
+.wkwrap{overflow-x:auto}.wk{border-collapse:separate;border-spacing:4px;width:100%;min-width:330px}.wk th{font-size:13px;font-weight:600;text-align:left;white-space:nowrap;background:none;padding:0 4px 0 0}.wk thead th{text-align:center}
+.wk td{padding:0;text-align:center}.wkd{display:flex;flex-direction:column;align-items:center;gap:0;min-height:44px;width:100%;padding:4px 0;border:1px solid transparent;border-radius:8px;background:none;color:var(--ink);font-weight:700}.wkd small{font-size:11px;color:var(--muted);font-weight:500}.wkd.on{border-color:var(--accent)}
+.wkb{min-height:44px;width:100%;padding:0;border:0;background:none;display:flex;align-items:center;justify-content:center}
+.wkc{width:34px;height:34px;border-radius:8px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex-direction:column;position:relative}
+.wkc small{font-size:11px;line-height:1;font-weight:700}
+.wkc.done{background:#1d3a6e;color:#fff}.wkc.done svg{width:14px;height:14px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.wkc.part{border:1.5px solid #1d3a6e;background:linear-gradient(0deg,#1d3a6e 30%,transparent 30%);color:var(--ink);justify-content:flex-start;padding-top:5px}
+.wkc.none,.wkc.unknown{border:1.5px dashed #b9c3d4;color:var(--muted)}.wkc.miss{border:2.5px solid #1d3a6e;color:var(--ink)}.wkc.miss::after{content:'';width:12px;height:2px;background:#1d3a6e}.wkc.rest,.wkc.fut{border:0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .wkc.done{background:#9db8ec;color:#0f1726}:root:not([data-theme="light"]) .wkc.done svg{stroke:#0f1726}:root:not([data-theme="light"]) .wkc.part{border-color:#9db8ec;background:linear-gradient(0deg,#9db8ec 30%,transparent 30%)}:root:not([data-theme="light"]) .wkc.miss{border-color:#9db8ec}:root:not([data-theme="light"]) .wkc.miss::after{background:#9db8ec}:root:not([data-theme="light"]) .wkc.none{border-color:#4a5870}}
+:root[data-theme="dark"] .wkc.done{background:#9db8ec;color:#0f1726}:root[data-theme="dark"] .wkc.done svg{stroke:#0f1726}:root[data-theme="dark"] .wkc.part{border-color:#9db8ec;background:linear-gradient(0deg,#9db8ec 30%,transparent 30%)}:root[data-theme="dark"] .wkc.miss{border-color:#9db8ec}:root[data-theme="dark"] .wkc.none{border-color:#4a5870}

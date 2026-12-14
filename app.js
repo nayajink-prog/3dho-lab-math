@@ -439,7 +439,7 @@ function finishRun() {
   save();
   syncProg(p); // 진단·단원 확인·복습·빠른 점검·오늘의 문제가 끝나면 진도 줄
   if (!side) setTimeout(() => sendState(p, r.res.some(x => x && x.wr) ? '서술형 제출' : '공부 끝'), 0); // 관리 앱 「아이 화면 보기」가 최신이 되게
-  app.innerHTML = head('home') + `${r.kind === 'daily' ? `<div class="card hl" style="text-align:center;border-width:3px"><p style="font-size:1.15rem;font-weight:800;margin:0 0 10px">✅ 답 입력 끝! 마지막 1단계 남았어요</p><button class="primary" id="bPaper" style="width:100%;font-size:1.25rem;padding:18px">📷 풀이 사진 찍고 결과 보내기</button>${alreadyBtn()}<p class="sub" style="margin:8px 0 0">종이에 푼 연습지를 찍어 결과와 함께 가족 단톡방(아빠)에 보내면 오늘 공부 끝이에요.</p></div>` : ''}<div class="card hl" style="text-align:center">${charSvg(badge || full === total ? 'yay' : 'cheer', 110)}<h1>${title}</h1>${badge ? `<div class="badge">🏅</div><p><b>${U(badge).title}</b></p>` : ''}<p>${msg}</p>${rvMsg}
+  app.innerHTML = head('home') + `${r.kind === 'daily' ? `<div class="card hl" style="text-align:center;border-width:3px"><p style="font-size:1.15rem;font-weight:800;margin:0 0 10px">✅ 답 입력 끝! 마지막 1단계 남았어요</p><button class="primary" id="bPaper" style="width:100%;font-size:1.25rem;padding:18px">${lic(ICON.cam)}풀이 사진 찍고 결과 보내기</button>${alreadyBtn()}<p class="sub" style="margin:8px 0 0">종이에 푼 연습지를 찍어 결과와 함께 가족 단톡방(아빠)에 보내면 오늘 공부 끝이에요.</p></div>` : ''}<div class="card hl" style="text-align:center">${charSvg(badge || full === total ? 'yay' : 'cheer', 110)}<h1>${title}</h1>${badge ? `<div class="badge">🏅</div><p><b>${U(badge).title}</b></p>` : ''}<p>${msg}</p>${rvMsg}
     <div class="stat"><div><b>${full}</b>혼자 맞힘</div><div><b>${half}</b>힌트로 맞힘</div><div><b>${total - full - half}</b>다시 볼 문제</div></div>${extra}</div>
     ${badge ? `<div class="card"><h2>✏️ 내가 선생님</h2><p>${cname()}에게 「${U(badge).title}」을 그림으로 설명해 줄래요?</p><button class="primary" id="bTeach" style="width:100%">그림 그리러 가기</button></div>` : ''}
     <div class="row"><button class="ghost" id="bDad">${r.kind === 'daily' ? '📨 결과 글만 보내기' : '📨 아빠에게 보내기'}</button><button class="${r.kind === 'daily' ? 'ghost' : 'primary'}" data-go="home">홈으로</button></div>
@@ -677,7 +677,7 @@ function vHome() {
     if (set && (!(u && p.units[u.id].st === 'open') || set.u !== u.id)) {
       const su = U(set.u);
       main += `<div class="card hl"><h2>📅 오늘의 문제 · ${set.label}</h2><p class="sub">${su.no}. ${su.title}${set.items.some(x => x.wi) ? ` · 🔁 복습 ${set.items.filter(x => x.wi).length}개 포함` : ''}</p>
-      ${set.done && !set.photo ? `<p style="font-weight:800">거의 끝! 풀이 사진을 찍어 결과와 함께 가족 단톡방(아빠)에 보내요.</p><button class="primary" id="bPaper" style="width:100%">📷 풀이 사진 찍고 결과 보내기</button>${alreadyBtn()}`
+      ${set.done && !set.photo ? `<p style="font-weight:800">거의 끝! 풀이 사진을 찍어 결과와 함께 가족 단톡방(아빠)에 보내요.</p><button class="primary" id="bPaper" style="width:100%">${lic(ICON.cam)}풀이 사진 찍고 결과 보내기</button>${alreadyBtn()}`
       : set.done ? `<p style="font-weight:800">${wrapOf(p).fed ? '오늘 공부 끝! 내일 또 만나요 🎉' : '답 입력·사진 끝! 위에서 1분 마무리를 해요 🌙'}</p><button class="ghost" id="bAgain" style="width:100%">한 번 더 풀어 보기</button>` : `<p>모두 <b>${set.items.length}문제</b>. <b>종이에 연필로 풀이를 쓰면서</b> 풀고, 다 풀면 답을 입력해요. 끝나면 풀이 사진을 아빠에게 보내요.</p>
       ${NP_ON() ? `<button class="primary" id="bNoPrint" style="width:100%;margin-bottom:8px">🖨️ 프린터 없이 하기</button>` : ''}<div class="row"><button class="ghost" id="bPrint">🖨️ 연습지 출력</button><button class="primary" id="bDaily">✏️ 풀기·답 입력</button></div>
       <button class="ghost" id="bMom" style="width:100%;margin-top:8px">👩 엄마에게 출력 부탁하기</button>`}
@@ -969,7 +969,7 @@ const NEWS_RV = { t: '🔁 복습 날이 생겼어', b: ['단원 확인을 통�
 NEWS.unshift(NEWS_RV);
 const NEWS_RV_ID = '2026-12-11-rv';
 // 🎯 집중 연습: 방학 동안 규칙을 한 번에 안내(1번)
-const NEWS_FC = { t: '🎯 방학 동안 이렇게 해요', b: ['홈에 「🎯 집중 연습」이 생겼어. 오늘의 문제와 따로, 한 세트에 5문제야.', '첫 코스는 ⭕ 원이야. 3일 동안 80% 넘게 맞히면 통과! 그다음 코스는 네가 골라.', '하루에 몇 세트 할지도 네가 정해. 일주일에 4번 이상만 해 줘.', '⏱️ 시간 재기 코스는 10문제를 15분 안에 푸는 연습이야. 처음 일주일은 시간만 보여 줄게.', '방학 동안(1월 말까지) 이 규칙은 그대로야.'] };
+const NEWS_FC = { t: '방학 동안 이렇게 해요', b: ['홈에 「집중 연습」이 생겼어. 오늘의 문제와 따로, 한 세트에 5문제야.', '첫 코스는 원이야. 3일 동안 80% 넘게 맞히면 통과! 그다음 코스는 네가 골라.', '하루에 몇 세트 할지도 네가 정해. 일주일에 4번 이상만 해 줘.', '시간 재기 코스는 10문제를 15분 안에 푸는 연습이야. 처음 일주일은 시간만 보여 줄게.', '방학 동안(1월 말까지) 이 규칙은 그대로야.'] };
 const NEWS_FC_ID = '2026-12-14-fc';
 const fcNewsSeen = () => { try { return localStorage.getItem('m3dho-news-fc') === NEWS_FC_ID; } catch (e) { return true; } };
 const rvNewsSeen = () => { try { return localStorage.getItem('m3dho-news-rv') === NEWS_RV_ID; } catch (e) { return true; } };
@@ -1321,19 +1321,22 @@ function askHomeHtml(p) {
    시간 재기: 처음 7일은 시간만 보여 주고, 그 뒤엔 15분 안 + 80% 이상이어야 그날 통과(15분이 지나도 끊지 않음)
    방학 동안(~2월 말) 규칙·화면 고정(1월 10일 전후 점검 때 문항만 추가). 기록: 시트 '집중 연습' 줄, 설명 쓰기는 '생각 문제' 줄(아빠 검토) */
 const FOCUS_C = {
-  circle: { name: '⭕ 원', calc: [['u12', 'cpi'], ['u12', 'ccd'], ['u12', 'ccr'], ['u12', 'cdc'], ['u12', 'cad'], ['u12', 'car'], ['u12', 'cra']], ex: ['u12'] },
-  ratio: { name: '🍬 비례배분', calc: [['u15', 'rsh'], ['u15', 'rmap'], ['u15', 'rrev'], ['u15', 'mid']], ex: ['u15'] },
-  div: { name: '➗ 나눗셈', calc: [['u9', 'dnf'], ['u9', 'dff'], ['u10', 'drd']], ex: ['u10', 'u9'] },
-  explain: { name: '✍️ 설명 쓰기', calc: null, ex: ['u12', 'u15', 'u10', 'u9'] },
-  timed: { name: '⏱️ 시간 재기', calc: null, ex: ['u12', 'u15', 'u10', 'u9'], timed: true }
+  circle: { name: '원', calc: [['u12', 'cpi'], ['u12', 'ccd'], ['u12', 'ccr'], ['u12', 'cdc'], ['u12', 'cad'], ['u12', 'car'], ['u12', 'cra']], ex: ['u12'] },
+  ratio: { name: '비례배분', calc: [['u15', 'rsh'], ['u15', 'rmap'], ['u15', 'rrev'], ['u15', 'mid']], ex: ['u15'] },
+  div: { name: '나눗셈', calc: [['u9', 'dnf'], ['u9', 'dff'], ['u10', 'drd']], ex: ['u10', 'u9'] },
+  explain: { name: '설명 쓰기', calc: null, ex: ['u12', 'u15', 'u10', 'u9'] },
+  timed: { name: '시간 재기', calc: null, ex: ['u12', 'u15', 'u10', 'u9'], timed: true }
 };
+// 코스 선 아이콘(이모지 대신)
+const FOCUS_IC = { circle: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 12h8"/></svg>', ratio: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M4 16h16M15 5v6M11 13v6"/></svg>', div: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><circle cx="12" cy="7" r="1.2"/><circle cx="12" cy="17" r="1.2"/></svg>', explain: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16zM14 6l3 3"/></svg>', timed: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 13V9M10 3h4"/></svg>', skip: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6l7 6-7 6zM13 6l7 6-7 6"/></svg>' };
+const lic = svg => `<span class="lic">${svg}</span>`;
 const FOCUS_ORDER = ['circle', 'ratio', 'div', 'explain', 'timed'], FOCUS_END = '2027-02-28', FOCUS_MIN = 15; // 방학 규칙 고정: 중학교 입학 전(2월 말)까지
 const FOCUS_T = {
-  card: '🎯 집중 연습', sub: '방학 동안 · 진도와 따로', now: c => `지금 코스: ${c}`, prog: n => `통과까지 3일 중 ${n}일`, go: n => n ? '5문제 한 세트 더' : '5문제 시작', goT: '10문제 15분 시작', today: n => `오늘 ${n}세트 했어요`,
-  pick: '다음 코스를 골라요', passed: '통과한 코스', allDone: '모든 코스 통과! 🎉 원하는 코스를 다시 골라도 돼요.',
-  finOk: '오늘 이 코스 통과 조건을 채웠어요 👍', finNo: '좋아요! 한 세트 더 해도 되고, 내일 다시 해도 돼요.', pass: c => `${c} 코스 통과! 🎉 다음 코스를 골라요.`,
-  time: (m, sec) => `⏱️ ${m}:${String(sec).padStart(2, '0')} / ${FOCUS_MIN}:00`, timeUp: '시간 끝 — 남은 문제도 풀어 봐요', skip: '⏭️ 건너뛰기 (나중에 다시)',
-  reach: '뒤쪽 설명 문제까지 왔어요! 👏'
+  card: '집중 연습', sub: '방학 동안 · 진도와 따로', now: c => `지금 코스: ${c}`, prog: n => `통과까지 3일 중 ${n}일`, go: n => n ? '5문제 한 세트 더' : '5문제 시작', goT: '10문제 15분 시작', today: n => `오늘 ${n}세트 했어요`,
+  pick: '다음 코스를 골라요', passed: '통과한 코스', allDone: '모든 코스 통과! 원하는 코스를 다시 골라도 돼요.',
+  finOk: '오늘 이 코스 통과 조건을 채웠어요', finNo: '좋아요! 한 세트 더 해도 되고, 내일 다시 해도 돼요.', pass: c => `${c} 코스 통과! 다음 코스를 골라요.`,
+  time: (m, sec) => `${m}:${String(sec).padStart(2, '0')} / ${FOCUS_MIN}:00`, timeUp: '시간 끝 — 남은 문제도 풀어 봐요', skip: '건너뛰기 (나중에 다시)',
+  reach: '뒤쪽 설명 문제까지 왔어요!'
 };
 function focusSt(p) { p.focus = p.focus || { cur: 'circle', done: [], hist: {}, start: {}, sets: {} }; return p.focus; }
 const focusOn = p => !VIEW && p && p.diag && today() <= FOCUS_END;
@@ -1362,8 +1365,8 @@ function focusFinish(p, r, score, total, secs) {
   day.n += total; day.ok += score; if (!r.focus.timed || r.focus.grace || mins <= FOCUS_MIN) day.inTime = true;
   const good = x => x.n && x.ok / x.n >= 0.8 && (!FOCUS_C[c].timed || x.inTime);
   const last3 = Object.keys(H0).sort().slice(-3), passNow = last3.length === 3 && last3.every(k => good(H0[k]));
-  let title = '집중 연습 끝! 💪', msg = good(day) ? FOCUS_T.finOk : FOCUS_T.finNo, extra = `<p class="sub">${FOCUS_T.now(FOCUS_C[c].name)} · ${FOCUS_T.prog(focusStreak(F0, c))}</p>`;
-  if (r.focus.timed) extra = `<p style="font-weight:800">${FOCUS_T.reach}</p><p class="sub">${FOCUS_T.time(Math.floor(mins), Math.round((mins % 1) * 60))}</p>` + extra;
+  let title = '집중 연습 끝!', msg = good(day) ? FOCUS_T.finOk : FOCUS_T.finNo, extra = `<p class="sub">${FOCUS_T.now(FOCUS_C[c].name)} · ${FOCUS_T.prog(focusStreak(F0, c))}</p>`;
+  if (r.focus.timed) extra = `<p style="font-weight:800">${FOCUS_T.reach}</p><p class="sub">${lic(FOCUS_IC.timed)}${FOCUS_T.time(Math.floor(mins), Math.round((mins % 1) * 60))}</p>` + extra;
   if (passNow && !F0.done.includes(c)) { F0.done.push(c); F0.cur = null; msg = FOCUS_T.pass(FOCUS_C[c].name); }
   save(); return { title, msg, extra };
 }
@@ -1372,9 +1375,9 @@ function focusCardHtml(p) {
   if (!focusOn(p)) return '';
   const F0 = focusSt(p), n = F0.sets[today()] || 0;
   if (!F0.cur) { const left = FOCUS_ORDER.filter(x => !F0.done.includes(x)), list = left.length ? left : FOCUS_ORDER;
-    return `<div class="card focus"><h2>${FOCUS_T.card} <span class="sub">${FOCUS_T.sub}</span></h2><p style="font-weight:800;margin:0 0 8px">${left.length ? FOCUS_T.pick : FOCUS_T.allDone}</p><div class="fpick">${list.map(x => `<button class="ghost" data-fc="${x}">${FOCUS_C[x].name}</button>`).join('')}</div>${F0.done.length ? `<p class="sub" style="margin:8px 0 0">${FOCUS_T.passed}: ${F0.done.map(x => FOCUS_C[x].name).join(' · ')}</p>` : ''}</div>`; }
+    return `<div class="card focus"><h2>${lic(ICON.focus)}${FOCUS_T.card} <span class="sub">${FOCUS_T.sub}</span></h2><p style="font-weight:800;margin:0 0 8px">${left.length ? FOCUS_T.pick : FOCUS_T.allDone}</p><div class="fpick">${list.map(x => `<button class="ghost" data-fc="${x}">${lic(FOCUS_IC[x])}${FOCUS_C[x].name}</button>`).join('')}</div>${F0.done.length ? `<p class="sub" style="margin:8px 0 0">${FOCUS_T.passed}: ${F0.done.map(x => FOCUS_C[x].name).join(' · ')}</p>` : ''}</div>`; }
   const C = FOCUS_C[F0.cur];
-  return `<div class="card focus"><h2>${FOCUS_T.card} <span class="sub">${FOCUS_T.sub}</span></h2><p style="font-weight:800;margin:0">${FOCUS_T.now(C.name)}</p><p class="sub" style="margin:2px 0 8px">${FOCUS_T.prog(focusStreak(F0, F0.cur))}${n ? ' · ' + FOCUS_T.today(n) : ''}</p>
+  return `<div class="card focus"><h2>${lic(ICON.focus)}${FOCUS_T.card} <span class="sub">${FOCUS_T.sub}</span></h2><p style="font-weight:800;margin:0">${lic(FOCUS_IC[F0.cur])}${FOCUS_T.now(C.name)}</p><p class="sub" style="margin:2px 0 8px">${FOCUS_T.prog(focusStreak(F0, F0.cur))}${n ? ' · ' + FOCUS_T.today(n) : ''}</p>
   <button class="${n ? 'ghost' : 'primary'}" id="bFocus" style="width:100%">${C.timed ? FOCUS_T.goT : FOCUS_T.go(n)}</button></div>`;
 }
 function focusWire(p) {
@@ -1390,7 +1393,7 @@ function focusTimerUi(it) {
     el.textContent = FOCUS_T.time(m, s2 % 60) + (!RUN.focus.grace && m >= FOCUS_MIN ? ' · ' + FOCUS_T.timeUp : ''); const bar = $('#ftbar'); if (bar) bar.style.width = Math.min(100, s2 / (FOCUS_MIN * 60) * 100) + '%'; };
   setTimeout(tick, 0); FTIMER = setInterval(tick, 1000);
   const canSkip = !it.th && RUN.i < RUN.items.length - 1;
-  return `<div class="ftime"><span id="ftime"></span><i><b id="ftbar"></b></i>${canSkip ? `<button class="ghost sm" id="bSkip">${FOCUS_T.skip}</button>` : ''}</div>`;
+  return `<div class="ftime">${lic(FOCUS_IC.timed)}<span id="ftime"></span><i><b id="ftbar"></b></i>${canSkip ? `<button class="ghost sm" id="bSkip">${lic(FOCUS_IC.skip)}${FOCUS_T.skip}</button>` : ''}</div>`;
 }
 /* ===== 📋 오늘 할 일(겨울방학, Rev1.0) — 홈 맨 위 =====
    매일 3칸: 수학 오늘의 문제 · 국어 구몬 2장(+사진) · 영어 문장 쓰기 Day 1개. 집중 연습은 「이번 주 n/4」만. 「이번 주 n/6일」(일요일 쉼, 세 칸 모두 완료한 날)
