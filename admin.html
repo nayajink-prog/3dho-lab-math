@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><script src="ui.js"></script>
 <!-- 3Dho 관리 (아빠용) v1.0 (2026-12-09) — 보호자 안내(guide.html)와 같은 디자인(lab.css).
      ① 아이 화면 그대로 보기(시트 '상태' 줄 스냅샷 → index.html?view=admin, 저장·전송 없음) ② 시험 모드(index.html?view=test, 별도 저장 키)
      ③ 오류 목록(시트 '오류' 줄 묶음) ④ 보호자 화면(guide.html?admin=1). 데이터: GET 시트 주소?admin=관리자코드 (코드는 이 기기에만 g3-admin) -->
@@ -21,7 +21,7 @@
 .wkc small{font-size:11px;line-height:1;font-weight:700}
 .wkc.done{background:#1d3a6e;color:#fff}.wkc.done svg{width:14px;height:14px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .wkc.part{border:1.5px solid #1d3a6e;background:linear-gradient(0deg,#1d3a6e 30%,transparent 30%);color:var(--ink);justify-content:flex-start;padding-top:5px}
-.wkc.none{border:1.5px dashed #b9c3d4;color:var(--muted)}.wkc.miss{border:2.5px solid #1d3a6e;color:var(--ink)}.wkc.miss::after{content:'';width:12px;height:2px;background:#1d3a6e}.wkc.rest,.wkc.fut{border:0}
+.wkc.none,.wkc.unknown{border:1.5px dashed #b9c3d4;color:var(--muted)}.wkc.miss{border:2.5px solid #1d3a6e;color:var(--ink)}.wkc.miss::after{content:'';width:12px;height:2px;background:#1d3a6e}.wkc.rest,.wkc.fut{border:0}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .wkc.done{background:#9db8ec;color:#0f1726}:root:not([data-theme="light"]) .wkc.done svg{stroke:#0f1726}:root:not([data-theme="light"]) .wkc.part{border-color:#9db8ec;background:linear-gradient(0deg,#9db8ec 30%,transparent 30%)}:root:not([data-theme="light"]) .wkc.miss{border-color:#9db8ec}:root:not([data-theme="light"]) .wkc.miss::after{background:#9db8ec}:root:not([data-theme="light"]) .wkc.none{border-color:#4a5870}}
 :root[data-theme="dark"] .wkc.done{background:#9db8ec;color:#0f1726}:root[data-theme="dark"] .wkc.done svg{stroke:#0f1726}:root[data-theme="dark"] .wkc.part{border-color:#9db8ec;background:linear-gradient(0deg,#9db8ec 30%,transparent 30%)}:root[data-theme="dark"] .wkc.miss{border-color:#9db8ec}:root[data-theme="dark"] .wkc.none{border-color:#4a5870}
 .phone{width:100%;max-width:420px;height:min(78vh,760px);border:1px solid var(--line);border-radius:18px;background:var(--surface);display:block}
@@ -62,7 +62,7 @@
 <iframe class="phone" id="testFrame" title="시험 모드"></iframe></div></section>
 <section data-r="guide"><iframe class="phone" id="guideFrame" title="보호자 화면" style="max-width:100%;height:min(82vh,900px)"></iframe></section>
 <section data-r="report"><div id="rptFrame"></div></section>
-<section data-r="settings"><div class="panel"><h2>설정</h2>
+<section data-r="settings"><div class="panel"><h2>설정</h2><div><h3 style="margin:0 0 6px;font-size:15px">글자 크기</h3><div id="fzBox"></div></div>
 <div class="kv"><span>관리자 코드</span><span class="row"><span id="setCode"></span><button type="button" id="delCode">지우기</button></span>
 <span>자료</span><span id="setData"></span>
 <span>화면 테마</span><div class="seg" role="group" aria-label="화면 테마" style="max-width:300px"><button type="button" data-th="system">시스템</button><button type="button" data-th="light">라이트</button><button type="button" data-th="dark">다크</button></div></div>
@@ -292,7 +292,7 @@ const WK_LIVE='2027-01-04',WK_END='2027-02-28';let WK_OFF=0,WK_SEL='';
 const wkMon=off=>{const t=new Date();t.setDate(t.getDate()-((t.getDay()+6)%7)+off*7);return PROG.ymd(t)};
 const wkRows=()=>RESP&&Array.isArray(RESP.rec)?RESP.rec.slice(1).filter(r=>Array.isArray(r)):[];
 const wkGrid=off=>PROG.dayGrid(wkRows(),wkMon(off),new Date(),d=>d>=WK_LIVE&&d<=WK_END);
-const WK_ST={done:'완료',part:'일부',none:'안 함',rest:'쉬는 날',miss:'보고 안 옴','':''};
+const WK_ST={done:'완료',part:'일부',none:'안 함',rest:'쉬는 날',miss:'보고 안 옴',unknown:'확인 불가','':''};
 const wkCell=(st,txt)=>`<span class="wkc ${st||'fut'}" title="${esc(WK_ST[st]||'')}">${st==='done'?'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>':''}${txt?`<small>${esc(txt)}</small>`:''}</span>`;
 function weekHomeHtml(){if(!RESP)return'';const g=wkGrid(0),full=g.filter(x=>!x.sun&&x.math==='done'&&x.gumon==='done'&&x.eng==='done').length,foc=g.filter(x=>x.focus>0).length,miss=g.filter(x=>x.report==='miss').length;
   return `<div class="panel"><h2>📋 이번 주</h2><p style="margin:0">이번 주 <b>${full}/6일</b> · 집중 연습 <b>${foc}/4</b>${miss?` · 보고 안 옴 <b>${miss}일</b>`:''}</p><div><a class="btn" href="#week">주간 표 →</a></div></div>`}
@@ -336,5 +336,8 @@ setInterval(()=>{if(document.visibilityState==='visible'&&LS('g3-admin')&&RESP)l
 route();load(true);
 if(typeof CHANGELOG!=='undefined')UPD.auto({cur:CHANGELOG[0].v,mount:()=>document.querySelector('main.wrap')});
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+
+// 글자 크기(ui.js): 설정 화면 3단
+(function(){const b=document.getElementById('fzBox');if(b&&typeof UI!=='undefined'){b.innerHTML=UI.html('fzseg');UI.wire(b)}})();
 </script>
 </body></html>

@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><script src="ui.js"></script>
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -20,7 +20,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink)}
 body{font:17px/1.6 -apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
-#app{max-width:620px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 16px 40px}
+#app{max-width:620px;margin:0 auto;padding:4px 16px calc(40px + env(safe-area-inset-bottom,0px))}
 .vw-admin #app,.vw-test #app{padding-left:8px;padding-right:8px}
 :root{--td:#1d3a6e;--tdSoft:#e9eef7;--tdLine:#c7d1e3;--tdMute:#5b6678}
 @media (prefers-color-scheme:dark){:root{--td:#9db8ec;--tdSoft:#1c2638;--tdLine:#3a4860;--tdMute:#a7b0bf}}
@@ -47,7 +47,12 @@ body{font:17px/1.6 -apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-seri
 .focus .fpick{display:grid;grid-template-columns:1fr 1fr;gap:8px}.focus .fpick button{min-height:48px;font-weight:700}.ftime{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:800;margin:0 0 6px}.ftime i{flex:1;min-width:80px;height:8px;border-radius:4px;background:var(--line,#dde);overflow:hidden}.ftime i b{display:block;height:100%;width:0;background:#1f66d1}
 .askb{font-weight:800}.ask .askq{font-size:1.1rem;line-height:1.6;margin:0}.ask .askst{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ask .askst button{min-height:48px;font-size:1rem;font-weight:700}.ask .askst button.sel{outline:3px solid #1f66d1;background:#e8f1fd;color:#0d2b5c}.ask .askbig{font-weight:800;font-size:1.05rem;background:#e8f1fd;color:#0d2b5c;border-radius:10px;padding:10px 12px}
 .nphow .npl{font-size:1.05rem;line-height:1.7;white-space:pre-wrap}.npi{display:grid;gap:8px}.npq{font-size:1.25rem;line-height:1.7}.npn{display:inline-block;font-size:1.9rem;font-weight:900;margin-right:6px;vertical-align:-2px;color:var(--accent,#1f66d1)}.npf{margin:0;font-size:.95rem;opacity:.85}.npc{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:1.15rem}.npx{border:1px dashed var(--line,#ccd);border-radius:10px;padding:8px 10px}.npr{font-size:1.1rem;line-height:1.7}.nph{border-top:1px dashed var(--line,#ccd);padding-top:8px;font-size:1.1rem}.npa{transform:rotate(180deg);font-size:1rem;line-height:1.7}
-header.top{display:flex;align-items:center;gap:10px;margin:0 0 14px}
+header.top{display:flex;align-items:center;gap:10px;margin:0 0 14px;position:sticky;top:0;z-index:30;background:var(--bg);padding:calc(6px + env(safe-area-inset-top,0px)) 0 8px}
+/* 화면 규칙(상시, CLAUDE.md): 확대·축소 막기 · 글자 크기는 설정(--fz) · 입력칸 16px 이상 · 상단 고정 + 홈 막대 여백 */
+html{touch-action:pan-x pan-y;zoom:var(--fz,1)}body{touch-action:pan-x pan-y}
+button,a,input,select,textarea,label,summary{touch-action:manipulation}
+input,textarea,select{font-size:max(16px,1em)}
+.fzseg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.fzseg button{min-height:48px;font-weight:700}.fzseg button[aria-pressed="true"]{outline:3px solid var(--acc);background:var(--acc);color:#fff}
 header.top .logo{font-weight:900;font-size:1.05rem;letter-spacing:-.3px}
 header.top .logo b{color:var(--acc)}
 header.top .sp{flex:1}

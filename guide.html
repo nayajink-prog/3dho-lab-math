@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><script src="ui.js"></script>
 <!-- 3Dho 보호자 안내 v3.0 (2026-12-08) — 메뉴별 화면·해시 라우팅. 디자인은 3dho-lab 메인 앱과 같은 변수·상단 바·서랍 메뉴·테마·패널, 폭만 1100px.
      업데이트 내역은 changelog.js, 공부 현황은 guide-data.enc.json(보호자 코드로 해독) -->
 <title>3Dho 보호자</title>
@@ -136,7 +136,7 @@
 <p class="muted small">크롬·사파리 전체 항상 허용은 추천하지 않아요. 아이 폰 종류를 알려 주면 다시 안내할게요.</p></div>
 </div></section>
 
-<section data-r="settings"><div class="panel"><h2>설정</h2>
+<section data-r="settings"><div class="panel"><h2>설정</h2><div><h3 style="margin:0 0 6px;font-size:15px">글자 크기</h3><div id="fzBox"></div></div>
 <div class="kv"><span>보호자 코드</span><span class="row"><span id="setCode"></span><button type="button" id="delCode">지우기</button></span>
 <span>앱 비밀 코드</span><span class="row"><span id="setKey"></span><button type="button" id="delKey">지우기</button></span>
 <span>현황 자료</span><span id="setData"></span>
@@ -433,5 +433,8 @@ route();sendState();loadData();
 // 새 버전 카드(관리 앱 안의 보호자 화면에서는 띄우지 않음)
 if(!EMBED&&typeof CHANGELOG!=='undefined')UPD.auto({cur:CHANGELOG[0].v,mount:()=>document.querySelector('main.wrap')});
 if(!EMBED&&'serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+
+// 글자 크기(ui.js): 설정 화면 3단
+(function(){const b=document.getElementById('fzBox');if(b&&typeof UI!=='undefined'){b.innerHTML=UI.html('fzseg');UI.wire(b)}})();
 </script>
 </body></html>

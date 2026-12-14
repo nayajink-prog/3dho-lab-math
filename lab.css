@@ -119,3 +119,9 @@ b.k{background:var(--sunk);padding:0 6px;border-radius:5px;font-weight:600}
 .rptf{display:block;width:100%;height:calc(100dvh - 92px);border:1px solid var(--line);border-radius:10px;background:#fff}
 section[data-r=report]{margin-top:8px}
 @media (max-width:600px){.rptf{height:calc(100dvh - 84px);border-radius:8px}section[data-r=report]{margin-left:-10px;margin-right:-10px}}
+/* 화면 규칙(상시, CLAUDE.md): 확대·축소 막기(touch-action) · 글자 크기는 앱 안 설정(--fz) · 입력칸 16px 이상(iOS 자동 확대 방지) · 상단 헤더 고정 + 홈 막대 여백 */
+html{touch-action:pan-x pan-y;zoom:var(--fz,1)}body{touch-action:pan-x pan-y;padding-bottom:env(safe-area-inset-bottom,0px)}
+button,a,input,select,textarea,label,summary{touch-action:manipulation}
+input,textarea,select{font-size:max(16px,1em)}
+.fzseg{display:inline-flex;gap:6px}.fzseg button{min-height:44px;min-width:64px}.fzseg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+

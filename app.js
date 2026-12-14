@@ -862,6 +862,7 @@ function vSettings() {
   <div class="card"><h2>✨ 새로 바뀐 점</h2><button class="ghost" id="sNews" style="width:100%">새로 바뀐 점 다시 보기</button></div>
   <div class="card"><h2>🔄 앱 업데이트</h2><p class="sub" style="margin:0 0 8px">지금 버전 <b>${APP_VER}</b> · 기록과 진도는 그대로 남아요.</p><button class="ghost" id="sUpd" style="width:100%">🔄 최신 버전으로 업데이트</button>
   <details style="margin-top:10px"><summary style="font-weight:800;cursor:pointer">📋 업데이트 내역</summary>${changelogHtml()}<button class="ghost sm" type="button" onclick="this.closest('details').open=false" style="width:100%;margin-top:6px">접기 ▴</button></details></div>
+  <div class="card"><h2>글자 크기</h2>${typeof UI !== 'undefined' ? UI.html('fzseg') : ''}</div>
   <div class="card"><div class="switch"><span>🖨️ 프린터 없이 하기</span><button class="ghost sm" id="sNp">${NP_ON() ? '켜짐' : '꺼짐'}</button></div></div>
   <div class="card"><h2>읽어주기</h2><div class="switch"><span>소리 내어 읽기</span><button class="ghost sm" id="sTts">${S.set.tts ? '켜짐 🔊' : '꺼짐 🔇'}</button></div>
   <div class="switch"><span>읽는 속도</span><span class="row" style="flex:none;gap:6px"><button class="ghost sm ${S.set.rate < 0.95 ? 'primary' : ''}" data-r="0.85">천천히</button><button class="ghost sm ${S.set.rate >= 0.95 ? 'primary' : ''}" data-r="1">보통</button></span></div>
@@ -877,6 +878,7 @@ function vSettings() {
   wire();
   $('#sTts').onclick = () => { S.set.tts = !S.set.tts; save(); vSettings(); };
   $('#sNp').onclick = () => { S.set.noprint = !NP_ON(); save(); vSettings(); };
+  if (typeof UI !== 'undefined') UI.wire(app);
   app.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { S.set.rate = +b.dataset.r; save(); vSettings(); });
   $('#sTest').onclick = () => tts('분모가 다른 분수는 먼저 통분해요. 2분의 1은 6분의 3이에요.', true);
   const sv = $('#sVoice'); if (sv) sv.onchange = () => { S.set.voice = sv.value; save(); pickVoice(); tts('이 목소리로 문제를 읽어 줄게요. 2분의 1 더하기 3분의 1은 얼마일까요?', true); };
@@ -1398,7 +1400,7 @@ function focusTimerUi(it) {
 const TODAY_FROM = '2026-12-31', TODAY_LIVE = '2027-01-04', TODAY_END = '2027-02-28', REPORT_HOUR = 20;
 const TD_T = {
   title: '오늘 할 일', math: '수학', mathSub: '오늘의 문제', gumon: '국어', gumonSub: '구몬 2장 + 사진', eng: '영어', engSub: '문장 쓰기 Day 1개',
-  st: { done: '완료', part: '일부', none: '안 함', rest: '쉬는 날', star: '완료 ★' },
+  st: { done: '완료', part: '일부', none: '안 함', rest: '쉬는 날', star: '완료 ★', unknown: '확인 불가' },
   week: (n) => `이번 주 ${n}/6일`, focus: (n) => `집중 연습 이번 주 ${n}/4`, sunday: '일요일은 쉬어요',
   pages: '오늘 한 장 수', p3: '3장 이상', photo: '구몬 사진 찍기', photoOk: '구몬 사진 찍었어요', engNone: '영어 앱에서 아직 시작 안 했어요',
   report: '오늘 보고 보내기', reported: '오늘 보고를 보냈어요', late: '오늘 보고를 아직 안 보냈어요',
@@ -1418,8 +1420,11 @@ const tdLive = () => today() >= TODAY_LIVE || !!window.__TD_FORCE;
 const isSun = d => new Date(d + 'T00:00:00').getDay() === 0;
 function tdLog(p) { p.today = p.today || {}; const ks = Object.keys(p.today).sort(); while (ks.length > 21) delete p.today[ks.shift()]; return p.today; }
 const tdDay = (p, d) => { const L = tdLog(p); return L[d] || (L[d] = {}); };
-// 영어 문장 쓰기 앱(같은 오리진) 기록: localStorage 'eng-write' = {"v":1,"log":{"YYYY-MM-DD":{"day":3,"state":"done"|"part"}}}. 다른 모양이면 조용히 '안 함'
-function engOf(d) { try { const j = JSON.parse(localStorage.getItem('eng-write') || 'null'); const e = j && j.log && j.log[d]; if (!e) return { state: 'none' }; return { state: e.state === 'done' ? 'done' : 'part', day: e.day != null ? e.day : '' }; } catch (e) { return { state: 'none' }; } }
+// 영어 문장 쓰기 앱(같은 오리진) 기록 — 영어 세션 확정 형식 v2:
+// localStorage 'eng-write' = {"v":2,"log":{"YYYY-MM-DD":{"date","day":1~8,"status":"partial"|"done","at"}},"days":{…},"wrong":{…}}
+// 그날 = log[오늘]. 없으면 시작 전(안 함). v가 2가 아니면(형식이 바뀜) '확인 불가'로 표시하고 넘어감
+function engOf(d) { try { const raw = localStorage.getItem('eng-write'); if (!raw) return { state: 'none' }; const j = JSON.parse(raw); if (!j || j.v !== 2) return { state: 'unknown' };
+  const e = j.log && j.log[d]; if (!e) return { state: 'none' }; return { state: e.status === 'done' ? 'done' : 'part', day: e.day != null ? e.day : '' }; } catch (e) { return { state: 'unknown' }; } }
 function mathOf(p, d) { const s0 = p.sets && p.sets.daily; if (s0 && s0.date === d) return { state: s0.done && s0.photo ? 'done' : s0.done || (RUN && RUN.kind === 'daily') ? 'part' : 'none', label: s0.label };
   return { state: p.log[d] ? 'done' : 'none' }; }
 function gumonOf(p, d) { const g = (tdLog(p)[d] || {}).gumon || {}; const n = g.n || 0; return { state: n >= 2 ? 'done' : n === 1 ? 'part' : 'none', n, photo: !!g.photo, star: n >= 3 }; }
@@ -1431,7 +1436,7 @@ const cell = (st, label) => `<span class="tdc ${st}" aria-label="${hx(label)}">$
 function todayCardHtml(p) {
   if (!tdOn()) return '';
   const d = today(), sun = isSun(d), m = mathOf(p, d), g = gumonOf(p, d), e = engOf(d), rep = (tdLog(p)[d] || {}).report, late = tdLive() && !sun && !rep && new Date().getHours() >= REPORT_HOUR;
-  const row = (k, name, sub, st, extra) => `<div class="tdr"><span class="tdi">${ICON[k]}</span><span class="tdn"><b>${name}</b><small>${sub}</small></span><span class="tds">${hx(TD_T.st[st === 'done' && k === 'gumon' && g.star ? 'star' : st])}</span>${cell(sun ? 'rest' : st, `${name} ${TD_T.st[st]}`)}${extra || ''}</div>`;
+  const row = (k, name, sub, st, extra) => `<div class="tdr"><span class="tdi">${ICON[k]}</span><span class="tdn"><b>${name}</b><small>${sub}</small></span><span class="tds">${hx(TD_T.st[st === 'done' && k === 'gumon' && g.star ? 'star' : st])}</span>${cell(sun ? 'rest' : st === 'unknown' ? 'none' : st, `${name} ${TD_T.st[st]}`)}${extra || ''}</div>`;
   return `<section class="card tdcard${late ? ' late' : ''}" aria-label="${TD_T.title}"><div class="tdh"><h2>${TD_T.title}</h2><span class="tdw">${sun ? TD_T.sunday : TD_T.week(weekFull(p, d))}</span></div>
   ${late ? `<p class="tdlate">${TD_T.late}</p>` : ''}
   ${row('math', TD_T.math, m.label ? `${TD_T.mathSub} ${m.label}` : TD_T.mathSub, m.state)}
