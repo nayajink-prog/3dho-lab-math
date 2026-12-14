@@ -1400,12 +1400,12 @@ function focusTimerUi(it) {
 const TODAY_FROM = '2026-12-31', TODAY_LIVE = '2027-01-04', TODAY_END = '2027-02-28', REPORT_HOUR = 20;
 const TD_T = {
   title: '오늘 할 일', math: '수학', mathSub: '오늘의 문제', gumon: '국어', gumonSub: '구몬 2장 + 사진', eng: '영어', engSub: '문장 쓰기 Day 1개',
-  st: { done: '완료', part: '일부', none: '안 함', rest: '쉬는 날', star: '완료 ★', unknown: '확인 불가' },
+  st: { done: '완료', part: '일부', none: '안 함', rest: '쉬는 날', star: '완료 · 3장 이상', unknown: '확인 불가' },
   week: (n) => `이번 주 ${n}/6일`, focus: (n) => `집중 연습 이번 주 ${n}/4`, sunday: '일요일은 쉬어요',
   pages: '오늘 한 장 수', p3: '3장 이상', photo: '구몬 사진 찍기', photoOk: '구몬 사진 찍었어요', engNone: '영어 앱에서 아직 시작 안 했어요',
   report: '오늘 보고 보내기', reported: '오늘 보고를 보냈어요', late: '오늘 보고를 아직 안 보냈어요',
-  rTitle: '오늘 보고 보내기', r1: '① 오늘 한 일 글 보내기', r2: '② 사진 보내기', rMath: '수학 풀이 사진 고르기', rGumon: '구몬 사진 고르기', rDone: '단톡방에 글과 사진이 올라갔으면 눌러요 👇', rOk: '보냈어요 ✔',
-  rOne: '이 기기는 사진을 한 번에 못 보내요. 사진을 한 장씩 보내요.', rSaved: '오늘 보고를 보냈어요! 수고했어요 🌙'
+  rTitle: '오늘 보고 보내기', r1: '① 오늘 한 일 글 보내기', r2: '② 사진 보내기', rMath: '수학 풀이 사진 고르기', rGumon: '구몬 사진 고르기', rDone: '단톡방에 글과 사진이 올라갔으면 아래를 눌러요', rOk: '보냈어요',
+  picked: '고름', rOne: '이 기기는 사진을 한 번에 못 보내요. 사진을 한 장씩 보내요.', rSaved: '오늘 보고를 보냈어요. 수고했어요'
 };
 const ICON = {
   math: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h6M8 4v6M14 7h5M5 17h6M14 15l5 5M19 15l-5 5"/></svg>',
@@ -1473,7 +1473,7 @@ function todayReport(p) {
     const fs0 = [TD_FILES.math, TD_FILES.gumon].filter(Boolean), multi = fs0.length > 1 && navigator.canShare && navigator.canShare({ files: fs0 });
     sheet(`<div class="tdsheet"><h2>${TD_T.rTitle}</h2><pre class="tdtxt">${hx(todayText(p, d))}</pre>
     <button class="primary" id="trTxt" style="width:100%">${TD_T.r1}</button>
-    <div class="row" style="margin-top:8px"><button class="ghost" id="trM">${ICON.cam} ${TD_FILES.math ? '✓ ' : ''}${TD_T.rMath}</button><button class="ghost" id="trG">${ICON.cam} ${TD_FILES.gumon ? '✓ ' : ''}${TD_T.rGumon}</button></div>
+    <div class="row" style="margin-top:8px"><button class="ghost" id="trM" aria-pressed="${!!TD_FILES.math}">${ICON.cam} ${TD_T.rMath}${TD_FILES.math ? ` · ${TD_T.picked}` : ''}</button><button class="ghost" id="trG" aria-pressed="${!!TD_FILES.gumon}">${ICON.cam} ${TD_T.rGumon}${TD_FILES.gumon ? ` · ${TD_T.picked}` : ''}</button></div>
     <button class="primary" id="trImg" style="width:100%;margin-top:8px" ${fs0.length ? '' : 'disabled'}>${TD_T.r2}</button>${fs0.length > 1 && !multi ? `<p class="sub">${TD_T.rOne}</p>` : ''}
     <div id="trDoneBox" hidden><p class="sub" style="margin:10px 0 4px;text-align:center">${TD_T.rDone}</p><button class="primary" id="trDone" style="width:100%">${TD_T.rOk}</button></div></div>`);
     $('#trTxt').onclick = () => { shareText(todayText(p, d)); $('#trDoneBox').hidden = false; };
