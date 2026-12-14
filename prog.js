@@ -86,13 +86,17 @@
   const SKIP = ['연결 시험', '연습지', '개선요청', '풀이 사진', '계획', '약속체크', '🤔', '진도', '상태', '오류', '검토', '복습 날', '질문', '하루 요약'];
   const kindOf = r => String(r[3] || '').trim(), dateOf = r => dKey(r[1]) || dKey(r[0]);
   // 중복 줄 하나로: 받은 시각이 같거나, 같은 날·종류·단원·번호·점수(연습지는 같은 날·번호)
+  // 중복 줄 없애기: '받은 시각'만으로 판단하면 한 번에 보낸 여러 줄(같은 초에 기록됨)이 사라진다 → 시각 + 종류 + 단원 + 번호 + 메모로 판단
+  // 공부 줄(오늘의 문제 등)은 몇 초 뒤 두 번 눌러 생긴 같은 결과(날짜·종류·단원·번호·점수)도 하나로. 연습지는 날짜·번호로 하나
   function dedupe(rows) {
     const seen = new Set(), out = [];
     rows.forEach(r => {
       const k = kindOf(r), t = String(r[0] || ''), d = dateOf(r);
-      const key = k === '연습지' ? `${d}|${k}|${r[5]}` : ['진도', '상태', '오류', '계획', '약속체크', '🤔', '개선요청', '복습 날', '질문', '하루 요약'].includes(k) ? `t|${t}` : `${d}|${k}|${r[4]}|${r[5]}|${r[9]}`;
-      if ((t && seen.has('t|' + t)) || seen.has(key)) return;
-      if (t) seen.add('t|' + t); seen.add(key); out.push(r);
+      const keys = [`row|${t}|${k}|${r[4]}|${r[5]}|${r[13]}`];
+      if (k === '연습지') keys.push(`${d}|${k}|${r[5]}`);
+      else if (!['진도', '상태', '오류', '계획', '약속체크', '🤔', '개선요청', '복습 날', '질문', '하루 요약', '서술형', '생각 문제'].includes(k)) keys.push(`${d}|${k}|${r[4]}|${r[5]}|${r[9]}`);
+      if (keys.some(x => seen.has(x))) return;
+      keys.forEach(x => seen.add(x)); out.push(r);
     });
     return out;
   }
@@ -201,7 +205,7 @@
     const essays = rec.filter(r => kind(r) === '서술형' && date(r) >= from).map(r => ({ date: date(r), label: String(r[5] || ''), ok: /답 맞음/.test(String(r[13] || '')), chk: Number(r[9]) || 0, stage: (String(r[13] || '').match(/(\d단계[^·]*)/) || [])[1] || '', photo: photos.some(p => date(p) === date(r)) })).reverse();
     const nr = study[study.length - 1];
     return { live: true, essays, dayRows: (() => { const k5 = new Date(now); k5.setDate(k5.getDate() - 35); const f5 = ymd(k5); // 주간 표용: dedupe(받은 시각이 같으면 버림)를 쓰지 않고 원본 줄 그대로(관리 앱과 같은 값)
-      return (Array.isArray(j.rec) ? j.rec.slice(1) : []).filter(r => Array.isArray(r) && ['오늘의 문제', '풀이 사진', '하루 요약', '집중 연습'].includes(kindOf(r)) && dateOf(r) >= f5); })(), focusWeek: (() => { const ds = new Set(rec.filter(r => kind(r) === '집중 연습' && date(r) >= from).map(r => date(r))); return { days: ds.size, sets: rec.filter(r => kind(r) === '집중 연습' && date(r) >= from).length, goal: 4 }; })(), asks: asksOf(rec, j.reviews).filter(a => a.date >= from), writes: writes.filter(w => w.date >= from).reverse(), reviewPending, today2: todayOf(study, rec, now), updated: '', nick: nr ? String(nr[2] || '') : '', progress, unit, firms, streak, recent, weakTypes, requests, hint, units: outUnits, plan: PLAN };
+      return (Array.isArray(j.rec) ? j.rec.slice(1) : []).filter(r => Array.isArray(r) && ['오늘의 문제', '풀이 사진', '하루 요약', '집중 연습'].includes(kindOf(r)) && dateOf(r) >= f5).map(r => r.map((v, i) => i === 2 ? '' : v)); })(), /* 별명 칸은 비움 */ focusWeek: (() => { const ds = new Set(rec.filter(r => kind(r) === '집중 연습' && date(r) >= from).map(r => date(r))); return { days: ds.size, sets: rec.filter(r => kind(r) === '집중 연습' && date(r) >= from).length, goal: 4 }; })(), asks: asksOf(rec, j.reviews).filter(a => a.date >= from), writes: writes.filter(w => w.date >= from).reverse(), reviewPending, today2: todayOf(study, rec, now), updated: '', nick: nr ? String(nr[2] || '') : '', progress, unit, firms, streak, recent, weakTypes, requests, hint, units: outUnits, plan: PLAN };
   }
   // 다지는 중 한 줄: "1단원 · 크기 비교(분모가 같을 때), 분수로 나타내기"
   const firmLine = f => `${f.no}단원${f.firm.types && f.firm.types.length ? ' · ' + f.firm.types.join(', ') : ''}`;

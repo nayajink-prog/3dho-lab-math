@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// build_summary.mjs v1.2 (2026-12-10) — 관리자 응답(?admin= 결과 JSON)으로 보호자 요약(summary.json)을 만든다.
+// build_summary.mjs v1.3 (2026-12-10) — 관리자 응답(?admin= 결과 JSON)으로 보호자 요약(summary.json)을 만든다.
 // 사용: node tools/build_summary.mjs adm.json > summary.json
 //       node tools/build_summary.mjs adm.json --check   → 아침 점검용 {errors24h, errTop, openedYesterday, lastStateAt, lastVer, errLevels, newErrors, errAlert}
 // 오류 판정은 errnotes.js(관리 앱과 같은 규칙): errLevels {ok,watch,act,new} = 단계별 오류 줄 수, newErrors = 설명 없는 새 오류 "[출처] 문구"(최대 5개), errSources = 출처(아이 앱·보호자 앱·관리 앱)별 오류 줄 수
@@ -32,6 +32,7 @@ const out = {
   nick: s.nick, reviewPending: s.reviewPending, progress: s.progress, unit: s.unit, firms: s.firms, streak: s.streak,
   recent: s.recent.map(({ t, ...r }) => r), weakTypes: s.weakTypes, requests: s.requests, hint: s.hint, units: s.units,
   plan: { start: PROG.PLAN.start, startDone: PROG.PLAN.startDone, goal: PROG.PLAN.goal, total: PROG.PLAN.total },
+  dayRows: s.dayRows, // 보호자 앱 주간 표(암호화 파일로 열 때도)
   ...errJudge(errRows)
 };
 process.stdout.write(JSON.stringify(out, null, 1) + '\n');
