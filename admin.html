@@ -72,7 +72,7 @@ const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){return null}};
 const normCode=c=>String(c||'').toUpperCase().replace(/[^0-9A-Z]/g,'');
 const SHEET_URL='https://script.google.com/macros/s/AKfycbwRlINQhM3iQJ7LNaBxaE5-kQNvwWnZOuUxF4GslGtlgZ86mlL4i3nY2K2wp0yyLIs6/exec';
-const ADMIN_VER='v1.3';
+const ADMIN_VER='v1.4';
 // 오류 자동 기록(errlog.js): 출처 "관리 앱". 이 기기에 앱 비밀 코드(아이 앱 설정·보호자 앱 g3-key)가 있으면 기존 기록 경로 {key,rows},
 // 없으면 관리자 코드로 {admin, action:'log', rows} (Apps Script에 같은 분기가 있어야 기록됨)
 const appKey=()=>{try{return (JSON.parse(localStorage.getItem('m3dho-v1')||'{}').set||{}).key||''}catch(e){return''}};
@@ -198,8 +198,10 @@ const sentAll=()=>{try{return JSON.parse(sessionStorage.getItem(SENT_KEY))||{}}c
 const sentOf=rid=>sentAll()[rid]||null;
 function writesAll(){if(!RESP)return[];const rows=(Array.isArray(RESP.rec)?RESP.rec.slice(1):[]).filter(r=>Array.isArray(r));const rv=(RESP.reviews||[]).map(r=>({...r,marks:typeof r.marks==='string'?(()=>{try{return JSON.parse(r.marks)}catch(e){return[]}})():r.marks}));return PROG.writesOf(rows,rv).reverse()}
 const MK={1:'○',0.5:'△',0:'✕'};
-function childAns(w,k){const c=w.cols[k]||'';if(w.kind==='서술형'){if(/^①/.test(c))return w.a['1'];if(/^②/.test(c))return w.a['2'];if(/^③/.test(c))return '(종이에 씀)';if(/^④/.test(c))return w.auto==null?'':w.auto===1?'자동 채점 맞음':w.auto===0.5?'힌트 보고 맞음':'자동 채점 틀림';if(/^⑤/.test(c))return w.a['5']}
-  if(c==='답')return w.auto===1?'자동 채점 맞음':w.auto===0.5?'힌트 보고 맞음':'자동 채점 틀림';return w.a.r||''}
+function childAns(w,k){const c=w.cols[k]||'';if(w.kind==='서술형'){if(/^①/.test(c))return w.a['1'];if(/^②/.test(c))return w.a['2'];if(/^③/.test(c))return '(종이에 씀)';if(/^④/.test(c))return w.auto==null?'':autoTxt('④ 답 칸',w.auto);if(/^⑤/.test(c))return w.a['5']}
+  if(c==='답')return autoTxt('답 칸',w.auto);return w.a.r||''}
+/* 무엇을 자동 채점했는지 보이게: 앱은 답 칸(입력·고르기)만 채점하고 이유·풀이는 사람이 본다 */
+function autoTxt(what,a){return what+' 자동 채점: '+(a===1?'맞음':a===0.5?'힌트 보고 맞음':'틀림')}
 function geminiPrompt(w){
   const rows=w.cols.map((c,k)=>`- ${c}\n  모범 답안: ${plain(w.m[k])}\n  아이 답: ${plain(childAns(w,k))}\n  아이 자기체크: ${MK[w.s[k]]||'-'}`).join('\n');
   return `초등 6학년 아이의 수학 ${w.kind} 답을 확인해 주세요.\n칸마다 ○(맞음)·△(조금 부족)·✕(틀림)으로 판정하고, 아이 눈높이로 칭찬을 먼저 한 줄 쓴 뒤 고칠 점을 짧게 알려 주세요.\n계산 실수와 개념 오해는 나눠서 말해 주세요.\n\n문제: ${plain(w.q)}\n\n${rows}\n\n마지막에 "칸별 판정: ○△…"과 "아빠 한마디(2문장 이내)"를 써 주세요.`;
