@@ -9,3 +9,8 @@
 - **업데이트 내역 공개 범위** (2026-12-10 차장님 지시): 보호자 앱(guide.html)에는 모든 항목을 보여 준다. 아이 앱 「📋 업데이트 내역」에는 아이가 알아야 하는 공부 방식 변화(문제 수·진도 규칙·새 화면 사용법 등)만 보여 준다. changelog 항목에 `kid: true`를 붙인 것만 아이 앱에 나온다. 초안을 보낼 때 kid 여부도 함께 적는다.
 - **기능이 바뀌면 안내도 같이** (2026-12-10 차장님 지시): 아이용 「새로 바뀐 점」 카드와 보호자용 안내 표를 업데이트 내역과 함께 초안으로 올려 승인받은 뒤 넣는다.
 - **화면 규칙(상시, 모든 앱)** (2026-12-14 차장님 지시): 상단·하단 메뉴는 항상 고정(sticky/fixed + safe-area 여백, 본문이 가려지지 않게). 손가락 확대·축소·더블탭 확대는 막는다(viewport `maximum-scale=1,user-scalable=no` + CSS `touch-action: pan-x pan-y`, 버튼은 `manipulation` + iOS gesture 이벤트 막기 — `ui.js`). 대신 앱 설정에 「글자 크기」(작게·보통·크게, `ui.js`의 `--fz`). 입력칸 글자는 16px 이상(iOS 자동 확대 방지). 새 화면·새 앱도 같은 규칙을 따른다.
+
+## 개발 도구 (12/17 개발실, 팀 설치분에서 가져옴)
+- 커밋 검사 훅 `.claude/hooks/guard_commit.py` Rev1.0: 커밋에 휴대폰·주민번호·Gmail·API 키·Apps Script/시트 주소·카드번호 형식이나 xlsx·csv·pdf가 새로 들어가면 막는다. 이름은 저장소에 적지 않고 환경 변수 FAMILY_GUARD_WORDS로만. 끄기 = `.claude/settings.json` hooks 삭제.
+- 스킬 `diagnosing-bugs`(원인 모를 오류: 재현 명령 → 가설 3~5개 → 하나씩), `prototype`(화면 A/B안을 버릴 코드로 먼저 보여 주기). MIT, mattpocock/skills 61703f8.
+- 에이전트 `blind-reviewer`: 내기 전에 결과물 경로와 원래 요청 한 줄만 주고 맥락 없이 다시 보게 한다.
