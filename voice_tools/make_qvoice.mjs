@@ -38,8 +38,8 @@ for (const u of G.UNITS) {
   for (const lv of ['easy', 'mid', 'hard']) for (let i = 0; i < 60000; i++) {
     const p = G.make(u.id, lv, (i * 2654435761) >>> 0);
     // u16 보통·어려움 문제 글은 그래프 비율 조합이 끝없이 늘어나 녹음하지 않는다(기기 음성)
-    // 문장 틀(p.tpl>0, 12/21~)로 바뀐 문제 글도 조합이 많아 녹음하지 않는다(기기 음성). 원래 문장(틀 0번)만 녹음
-    first.push(...(u.id === 'u16' && lv !== 'easy' ? [] : p.tpl > 0 ? [] : [p.q]), p.easy, '힌트. ' + p.hint1); p.steps.forEach(s => later.push(s.say));
+    // 문제 글(p.q)은 녹음하지 않는다(12/21 차장님: 문제 글 읽어 주기 기본 끔). 녹음 = 쉬운 말 + 힌트 + 그림 풀이 단계
+    first.push(p.easy, '힌트. ' + p.hint1); p.steps.forEach(s => later.push(s.say));
   }
   first.forEach(add); later.forEach(add);
 }

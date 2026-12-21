@@ -250,6 +250,8 @@ function todaySet(p) {
 /* ===== 풀기 ===== */
 let RUN = null;
 const KIND = { udiag: '단원 진단', diag: '10분 진단', preview: '미리보기', daily: '오늘의 문제', check: '단원 확인', review: '3일 뒤 복습', similar: '비슷한 문제', extra: '추가 연습', quick: '빠른 점검', focus: '집중 연습' };
+// 문제 글 읽어 주기(🔊·처음 자동 읽기): 기본 끔(12/21 차장님). 문제 글은 성우 녹음 범위에서 빠짐. 나중에 저학년 모드에서만 S.set.readQ = true
+const readQ = () => S.set.readQ === true;
 function startRun(kind, uid, items, label) {
   RUN = { kind, u: uid, label: label || '', items: items.map(x => ({ ...x })), i: 0, res: [], words: new Set(), t0: Date.now() };
   go('run');
@@ -269,7 +271,7 @@ function routeRun() {
     ${pr.es ? `<div class="esb">✍️ 서술형 · ${ES_STAGE[pr.es.stage]}<br><span>종이에 ① 구하는 것 ② 식 ③ 계산 ④ 답(단위) ⑤ 이유를 써요. 여기에는 ④ 답을 넣고, 이어서 ①·②·⑤를 옮겨 써요.</span></div>` : ''}${pr.th ? `<div class="esb thb">🧠 생각 문제 · ${U(it.u).no}단원 ${U(it.u).title}<br><span>답만이 아니라 왜 그런지 내 말로 써요. 종이에 먼저 쓰고 앱 칸에 옮겨 써요.</span></div>` : ''}
     <div class="qbox" id="q">${H(pr.q)}</div>${pr.qfig ? `<div class="qfig">${pr.qfig}</div>` : ''}
     <p class="fmt">📝 ${G.fmtOf(pr)}${pr.es && pr.es.unit ? ` · 단위 ${H(pr.es.unit)}` : ''}</p>
-    <div class="helpers">${noHelp ? `<span class="sub">${RUN.kind === 'quick' ? '빠른 점검은' : RUN.kind === 'udiag' ? '새 단원 시험은' : '진단은'} 힌트 없이 풀어요.${RUN.kind === 'udiag' ? ' 9개 맞히면 통과!' : ''} 몰라도 괜찮아요!</span>` : `${askBtnHtml()}<button id="bEasy">🗣️ 무슨 말이야?</button><button id="bPic">🖼️ 그림으로 보여줘</button>`}<button id="bSpk">🔊</button></div>
+    <div class="helpers">${noHelp ? `<span class="sub">${RUN.kind === 'quick' ? '빠른 점검은' : RUN.kind === 'udiag' ? '새 단원 시험은' : '진단은'} 힌트 없이 풀어요.${RUN.kind === 'udiag' ? ' 9개 맞히면 통과!' : ''} 몰라도 괜찮아요!</span>` : `${askBtnHtml()}<button id="bEasy">🗣️ 무슨 말이야?</button><button id="bPic">🖼️ 그림으로 보여줘</button>`}${readQ() ? '<button id="bSpk">🔊</button>' : ''}</div>
     <div class="easy" id="easy" hidden>${H(pr.easy)}</div>
     <div id="pl"></div>
     <div id="inp">${inputHtml(pr)}</div>
@@ -279,8 +281,7 @@ function routeRun() {
   wire();
   const fb = $('#fb'), acts = $('#acts');
   const sk = $('#bSkip'); if (sk) sk.onclick = () => { const x = RUN.items.splice(RUN.i, 1)[0]; RUN.items.splice(RUN.items.length - RUN.items.filter(y => y.th).length, 0, x); routeRun(); };
-  speak(pr.q);
-  $('#bSpk').onclick = () => speak(pr.q, true);
+  if (readQ()) { speak(pr.q); $('#bSpk').onclick = () => speak(pr.q, true); }
   if (!noHelp) {
     $('#bEasy').onclick = () => { const e = $('#easy'); e.hidden = !e.hidden; bindWords(e); if (!e.hidden) speak(pr.easy, true); };
     $('#bPic').onclick = () => { st.hint = true; showPlayer(); };
