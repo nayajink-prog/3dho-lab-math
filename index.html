@@ -47,6 +47,7 @@ body{font:17px/1.6 -apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-seri
 .lic{display:inline-flex;vertical-align:-4px;margin-right:6px}.lic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.focus h2 .lic svg,.focus p .lic svg{stroke:var(--td)}.ftime .lic{margin:0}
 .focus .fpick{display:grid;grid-template-columns:1fr 1fr;gap:8px}.focus .fpick button{min-height:48px;font-weight:700}.ftime{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:800;margin:0 0 6px}.ftime i{flex:1;min-width:80px;height:8px;border-radius:4px;background:var(--line,#dde);overflow:hidden}.ftime i b{display:block;height:100%;width:0;background:#1f66d1}
 .askb{font-weight:800}.ask .askq{font-size:1.1rem;line-height:1.6;margin:0}.ask .askst{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ask .askst button{min-height:48px;font-size:1rem;font-weight:700}.ask .askst button.sel{outline:3px solid #1f66d1;background:#e8f1fd;color:#0d2b5c}.ask .askbig{font-weight:800;font-size:1.05rem;background:#e8f1fd;color:#0d2b5c;border-radius:10px;padding:10px 12px}
+.npck{display:flex;align-items:center;gap:8px;font-size:1.1rem;padding:6px 0}.npck input{width:22px;height:22px}
 .nphow .npl{font-size:1.05rem;line-height:1.7;white-space:pre-wrap}.npi{display:grid;gap:8px}.npq{font-size:1.25rem;line-height:1.7}.npn{display:inline-block;font-size:1.9rem;font-weight:900;margin-right:6px;vertical-align:-2px;color:var(--accent,#1f66d1)}.npf{margin:0;font-size:.95rem;opacity:.85}.npc{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:1.15rem}.npx{border:1px dashed var(--line,#ccd);border-radius:10px;padding:8px 10px}.npr{font-size:1.1rem;line-height:1.7}.nph{border-top:1px dashed var(--line,#ccd);padding-top:8px;font-size:1.1rem}.npa{transform:rotate(180deg);font-size:1rem;line-height:1.7}
 header.top{display:flex;align-items:center;gap:10px;margin:0 0 14px;position:sticky;top:0;z-index:30;background:var(--bg);padding:calc(6px + env(safe-area-inset-top,0px)) 0 8px}
 /* 화면 규칙(상시, CLAUDE.md): 확대·축소 막기 · 글자 크기는 설정(--fz) · 입력칸 16px 이상 · 상단 고정 + 홈 막대 여백 */
@@ -194,6 +195,7 @@ label.f{display:block;font-weight:700;margin:12px 0 6px}
 .ph{display:grid;grid-template-columns:1fr 1fr;gap:3mm}
 .ph>div{border:1px dashed #aaa;border-radius:3mm;padding:2mm 3mm;break-inside:avoid;font-size:11pt}
 .ph .fig{max-height:27mm}
+.pmark{display:flex;gap:8mm;justify-content:center;margin-top:3mm;font-size:12.5pt;font-weight:800;break-inside:avoid}
 .pnext{margin-top:3mm;padding-top:2mm;border-top:1px dashed #999;text-align:center;font-size:12pt;font-weight:800;break-inside:avoid}
 /* 복습이 붙어 10문제를 넘는 날: 한 장에 들어가도록 칸을 촘촘하게 */
 .pq.dense{gap:1.5mm;grid-template-columns:1fr 1fr 1fr}.pq.dense>div{min-height:15mm;padding:1.2mm 2.2mm;font-size:11pt}.pq.dense .pbox{height:7mm}

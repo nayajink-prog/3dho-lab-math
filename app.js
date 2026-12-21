@@ -150,12 +150,34 @@ function itemsFor(p, kind, uid) {
 function uniq(items) {
   const seen = new Set();
   items.forEach(it => {
-    for (let k = 0; k < 30; k++) { const q = G.make(it.u, it.lv, it.seed, it.es, it.th).q; if (!seen.has(q)) { seen.add(q); break; } it.seed = (Math.imul(it.seed, 31) + 7) >>> 0; }
+    for (let k = 0; k < 30; k++) { const pr = G.make(it.u, it.lv, it.seed, it.es, it.th), q = pr.q; if (!seen.has(q) && (!it.wt || k === 29 || pr.t === it.wt)) { seen.add(q); break; } /* wt: 유형 지정 복습은 같은 유형으로만 바꾼다 */ it.seed = (Math.imul(it.seed, 31) + 7) >>> 0; }
   });
   return items;
 }
 // 단원 확인 도전이 열리는 오늘의 문제 일수(2 → 4: 단원당 5~6일, 개념을 충분히 다지고 넘어가기)
 const CHECK_DAYS = 4;
+/* ===== 다지는 중 → 다음 단원 (12/21 승인) =====
+   '다지는 중' 단원에서 오늘의 문제를 연속 2번 90% 이상(혼자 맞힘 기준) + 힌트 0개로 끝내면 그 단원은 완료로 보고 다음 단원으로 넘어간다.
+   '연속'은 오늘의 문제를 푼 날 기준(일요일 쉬는 날이 끼어도 끊기지 않음). 조건을 못 채운 날이 있으면 0부터 다시.
+   안전장치: 그 단원에서 헷갈렸던 유형(빠른 점검 firm.types) 2개까지를 복습 목록(p.wrong, 유형 지정 t)에 넣어 다음 오늘의 문제에 섞는다. */
+const FIRM_PASS = { days: 2, rate: 0.9 };
+function firmAdvance(p, uid, rate, hints, d) {
+  const U0 = p.units[uid];
+  if (PROG.unitState(U0) !== '다지기') return null;
+  const ok = rate >= FIRM_PASS.rate && hints === 0, fs = U0.fstreak || { n: 0 };
+  if (fs.last === d) return { n: fs.n, passed: false }; // 같은 날 두 번 세지 않는다
+  U0.fstreak = { n: ok ? fs.n + 1 : 0, last: d };
+  if (U0.fstreak.n < FIRM_PASS.days) return { n: U0.fstreak.n, passed: false };
+  const types = ((U0.firm && U0.firm.types) || []).slice(0, 2);
+  types.forEach(t => p.wrong.push({ id: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), u: uid, lv: lvForType(uid, t), t, stage: 0, due: addDays(d, 1), firm: 1 }));
+  U0.st = 'done'; U0.viaDiag = false; U0.badge = false; U0.firmPass = { date: d, types }; delete U0.firm; delete U0.reopened; delete U0.fstreak;
+  if (!curUnit(p)) { const nx = G.UNITS.find(u => p.units[u.id].st === 'locked'); if (nx) p.units[nx.id].st = 'open'; }
+  return { n: FIRM_PASS.days, passed: true, next: curUnit(p) };
+}
+// 유형마다 나오는 난이도가 정해져 있어(예: 1단원 '분모가 다를 때'는 어려움에서만) 그 유형이 나오는 난이도를 찾는다. 보통 → 쉬움 → 어려움 순
+function lvForType(u, t) { for (const lv of ['mid', 'easy', 'hard']) for (let k = 1; k < 60; k++) if (G.make(u, lv, Math.imul(k, 2654435761) >>> 0).t === t) return lv; return 'mid'; }
+// 복습 목록에 유형(t)이 정해진 문제: 그 유형이 나오는 씨앗을 찾는다(못 찾으면 원래 씨앗)
+function seedForType(u, lv, t, s0) { if (!t) return s0; let s = s0; for (let k = 0; k < 80; k++) { if (G.make(u, lv, s).t === t) return s; s = (Math.imul(s, 31) + 7) >>> 0; } return s0; }
 // 지난 단원: 통과(복습 대기)했거나 배지를 받은 단원(진단으로 건너뛴 단원 포함). 지금 단원은 빼고.
 const pastUnits = (p, cur) => G.UNITS.filter(u => u.id !== cur && (p.units[u.id].badge || ['review', 'done'].includes(p.units[u.id].st)));
 // 추가 연습지 10문제: 지난 단원 4(보통) + 이번 단원 보통 3·어려움 3. 지난 단원이 없으면 이번 단원 보통 5·어려움 5.
@@ -185,7 +207,7 @@ function todaySet(p) {
   const u = curUnit(p); if (!u || p.units[u.id].st !== 'learn') return null;
   const day = p.units[u.id].days + 1;
   const items = [];
-  p.wrong.filter(w => w.due <= d).slice(0, 3).forEach((w, i) => items.push({ u: w.u, lv: w.lv, seed: H32(`${p.id}|w|${d}|${i}`), wi: w.id }));
+  p.wrong.filter(w => w.due <= d).slice(0, 3).forEach((w, i) => items.push({ u: w.u, lv: w.lv, seed: seedForType(w.u, w.lv, w.t, H32(`${p.id}|w|${d}|${i}`)), wi: w.id, ...(w.t ? { wt: w.t } : {}) }));
   // 10문제(쉬움3·보통5·어려움2). 전날 90% 이상이면 어려움 +1(쉬움부터 뺌), 60% 이하면 어려움 -1(쉬움으로).
   const adj = p.lvAdj || 0, hardN = Math.max(0, Math.min(5, 2 + adj)), easyN = adj < 0 ? 3 - adj : Math.max(0, 3 - adj), midN = 10 - easyN - hardN;
   const plan = [...Array(easyN).fill('easy'), ...Array(midN).fill('mid'), ...Array(hardN).fill('hard')];
@@ -397,7 +419,10 @@ function finishRun() {
     const rate = total ? score / total : 0;
     p.lvAdj = Math.max(-2, Math.min(3, (p.lvAdj || 0) + (rate >= 0.9 ? 1 : rate <= 0.6 ? -1 : 0)));
     title = '거의 끝! 📷 풀이 사진만 보내면 돼요'; msg = `종이에 푼 연습지를 찍어서 아빠에게 보내면 오늘 공부 끝이에요. ${streak(p)}일째 이어서 하고 있어요.`;
-    if (U0.days >= CHECK_DAYS && U0.st === 'learn') extra = `<p class="sub">이제 「단원 확인 도전」을 할 수 있어요. (10문제 중 8개)</p>`;
+    const fa = firmAdvance(p, r.u, total ? full / total : 0, hints, d); r.fa = fa;
+    if (fa && fa.passed) extra = `<p><b>🎉 다지기 끝!</b> 2번 연속 90% 넘게, 힌트 없이 맞혔어요. 「${U(r.u).title}」${G.josaOf(U(r.u).title, '은').slice(U(r.u).title.length)} 완료!${fa.next ? ` 이제 ${fa.next.no}. ${G.josaOf(fa.next.title, '으로')} 넘어가요.` : ''}</p><p class="sub">헷갈렸던 유형은 다음 오늘의 문제에 1~2문제 섞어서 한 번 더 볼게요.</p>`;
+    else if (fa) extra = `<p class="sub">🔧 다지기: 90% 이상·힌트 0개로 ${fa.n}/${FIRM_PASS.days}번 → ${FIRM_PASS.days}번 연속이면 다음 단원으로 넘어가요.</p>`;
+    else if (U0.days >= CHECK_DAYS && U0.st === 'learn') extra = `<p class="sub">이제 「단원 확인 도전」을 할 수 있어요. (10문제 중 8개)</p>`;
     else if (U0.st === 'learn') extra = `<p class="sub">「단원 확인 도전」까지 오늘의 문제 ${CHECK_DAYS - U0.days}일 더 (${U0.days}/${CHECK_DAYS}일)</p>`;
   } else if (r.kind === 'check') {
     const U0 = p.units[r.u]; U0.tries++;
@@ -421,7 +446,7 @@ function finishRun() {
       title = '이 단원은 조금 더 다져요'; msg = `「${U(r.u).title}」에서 ${types.length ? G.josaOf(types.map(t => PROG.typeName(r.u, t)).join(', '), '을') + ' ' : ''}다시 다져요. 그림 설명과 미리보기부터 해요. 지금 단원은 그대로 남아 있어요.`; }
   } else { title = '복습 끝! 👍'; msg = '한 번 더 풀어 보는 게 진짜 실력이에요.'; }
   save();
-  const row = { date: d, nick: p.nick, kind: KIND[r.kind], unit: r.kind === 'focus' && r.focus ? FOCUS_C[r.focus.c].name : r.u ? U(r.u).title : '전체', label: r.label, correct: full, half, total, score, hints, mins: Math.round(secs / 60 * 10) / 10, words: [...r.words].join(','), note: title.replace(/[^\p{L}\p{N}\s!]/gu, '').trim() + (sc.some(x => x.fixed) ? ` · 약분 안 한 정답 ${sc.filter(x => x.fixed).length}개` : '') + (r.kind === 'quick' && p.units[r.u].firm && p.units[r.u].firm.date === d && p.units[r.u].st !== 'done' ? ` · 다지는 중 · ${p.units[r.u].firm.types.map(t => PROG.typeName(r.u, t)).join(', ')}` : '') };
+  const row = { date: d, nick: p.nick, kind: KIND[r.kind], unit: r.kind === 'focus' && r.focus ? FOCUS_C[r.focus.c].name : r.u ? U(r.u).title : '전체', label: r.label, correct: full, half, total, score, hints, mins: Math.round(secs / 60 * 10) / 10, words: [...r.words].join(','), note: title.replace(/[^\p{L}\p{N}\s!]/gu, '').trim() + (sc.some(x => x.fixed) ? ` · 약분 안 한 정답 ${sc.filter(x => x.fixed).length}개` : '') + (r.kind === 'daily' && r.fa ? (r.fa.passed ? ` · 다지기 통과 → 다음 단원${r.fa.next ? ' ' + r.fa.next.title : ''}` : ` · 다지기 ${r.fa.n}/${FIRM_PASS.days}`) : '') + (r.kind === 'quick' && p.units[r.u].firm && p.units[r.u].firm.date === d && p.units[r.u].st !== 'done' ? ` · 다지는 중 · ${p.units[r.u].firm.types.map(t => PROG.typeName(r.u, t)).join(', ')}` : '') };
   sendRow(row);
   { const t1 = new Date(), t0 = new Date(r.t0); actLog(p, { k: 'study', a: mt(t0.getHours() * 60 + t0.getMinutes()), b: mt(t1.getHours() * 60 + t1.getMinutes()), kind: r.kind }); }
   RUN.summary = row;
@@ -671,7 +696,7 @@ function vHome() {
     main += askHomeHtml(p);
     main += focusCardHtml(p);
     G.UNITS.filter(x => PROG.unitState(p.units[x.id]) === '다지기').forEach(x => { const f = p.units[x.id].firm || {}, ts = (f.types || []).map(t => PROG.typeName(x.id, t)), o = p.units[x.id];
-      main += `<div class="card firm"><h2>🔧 다지는 중 · ${x.no}. ${x.title}</h2><p style="margin:0 0 4px">${ts.length ? `「${ts.join('」, 「')}」${G.josaOf(ts[ts.length - 1], '을').slice(ts[ts.length - 1].length)} 한 번 더 단단하게 해요.` : '빠른 점검에서 헷갈린 곳을 한 번 더 단단하게 해요.'}</p><p class="sub" style="margin:0">${o.st === 'open' ? '그림 설명 보고 다지기 문제 5개' : `오늘의 문제로 다지기 ${o.days || 0}/${CHECK_DAYS}일 → 단원 확인`} · 진도는 그대로예요</p>${o.st === 'open' ? `<button class="primary" data-firm="${x.id}" style="width:100%;margin-top:10px">그림 설명 보고 다지기</button>` : ''}</div>`; });
+      main += `<div class="card firm"><h2>🔧 다지는 중 · ${x.no}. ${x.title}</h2><p style="margin:0 0 4px">${ts.length ? `「${ts.join('」, 「')}」${G.josaOf(ts[ts.length - 1], '을').slice(ts[ts.length - 1].length)} 한 번 더 단단하게 해요.` : '빠른 점검에서 헷갈린 곳을 한 번 더 단단하게 해요.'}</p><p class="sub" style="margin:0">${o.st === 'open' ? '그림 설명 보고 다지기 문제 5개' : `오늘의 문제 90% 이상·힌트 0개 ${(o.fstreak && o.fstreak.n) || 0}/${FIRM_PASS.days}번 연속 → 다음 단원`} · 진도는 그대로예요</p>${o.st === 'open' ? `<button class="primary" data-firm="${x.id}" style="width:100%;margin-top:10px">그림 설명 보고 다지기</button>` : ''}</div>`; });
     if (u && p.units[u.id].st === 'open' && PROG.unitState(p.units[u.id]) !== '다지기') main += `<div class="card hl"><h2>${u.icon} 새 단원 · ${u.no}. ${u.title}</h2><p>${H(u.intro)}</p><p class="sub">그림 설명 + 미리보기 5문제(10분 안팎)를 끝내면 오늘의 문제와 🖨️ 연습지 출력이 열려요. 독서실 가기 전에 집에서 먼저 해요.</p><button class="primary" id="bLesson" style="width:100%">그림 설명 보고 시작하기</button></div>`;
     // 오늘 연습지가 이미 있으면(빠른 점검으로 앞 단원이 다시 열린 날 포함) 그 연습지 카드는 계속 보여 준다
     if (set && (!(u && p.units[u.id].st === 'open') || set.u !== u.id)) {
@@ -1169,6 +1194,9 @@ function vPromise() {
 }
 
 /* ===== 출력 연습지 ===== */
+// 표기 체크 2개(12/21 승인): 연습지 끝에 고정. 분자·분모를 거꾸로 쓰는 실수, 약분 안 한 정답이 잦아서
+const MARK_CHK = ['분자를 위(앞)에 썼나', '약분했나'];
+const markChkP = () => `<div class="pmark">${MARK_CHK.map(t => `<span>☐ ${t}</span>`).join('')}</div>`;
 function printSet(set) {
   const p = P();
   const ex = set.extra ? { ...set.extra, date: set.date, u: set.u, dv: set.dv } : null;
@@ -1190,7 +1218,7 @@ function essayPage(set, p, pr, no, tk) {
   <div class="esx"><div class="esh">📖 예시 답안 (이렇게 써요)</div><p>${hx2(ex.q)}</p>${filled(ex)}</div>
   <div class="esq"><div class="esh">${no} 오늘의 서술형 · ${ES_STAGE[st]}</div><p>${hx2(pr.q)}</p><p class="pfmt">(${G.fmtOf(pr)}${e.unit ? ` · 단위 ${hx2(e.unit)}` : ''})${st === 1 ? ' · 위 예시처럼 따라 써요' : ''}</p>${blankRows}</div>
   ${tk ? `<div class="esq thq"><div class="esh">${tk.no} 🧠 생각 문제 · ${U(tk.pr.u).no}단원 ${U(tk.pr.u).title}</div><p>${hx2(tk.pr.q)}</p><p class="pfmt">(${G.fmtOf(tk.pr)})</p>${tk.pr.inp === 'choice' ? `<div class="pch">${tk.pr.choices.map(c => `<span>○ ${hx2(c)}</span>`).join('')}</div>` : tk.pr.inp === 'none' ? '' : '<div class="pfmt">바르게 고친 답: ______________</div>'}<div class="pwhy">까닭:</div><div class="pline"></div><div class="pline"></div><div class="pline"></div></div>` : ''}
-  <p class="pnext">다 쓰면: 앱에 ④ 답${tk ? '·생각 문제 답' : ''} → 쓴 것 옮겨 쓰기 → 모범 답안 보고 ○/△ → 📷 풀이 사진 · 막히면 마지막 장 힌트</p></div>`;
+  ${markChkP()}<p class="pnext">다 쓰면: 앱에 ④ 답${tk ? '·생각 문제 답' : ''} → 쓴 것 옮겨 쓰기 → 모범 답안 보고 ○/△ → 📷 풀이 사진 · 막히면 마지막 장 힌트</p></div>`;
 }
 function printPages(set, p, extra) {
   const prs = set.items.map(it => G.make(it.u, it.lv, it.seed, it.es, it.th));
@@ -1206,7 +1234,7 @@ function printPages(set, p, extra) {
   <div style="display:flex;gap:4mm;align-items:center;border:1.5px solid #000;border-radius:3mm;padding:2.5mm 4mm;margin:0 0 4mm;font-size:12pt"><b style="white-space:nowrap">엄마 확인 ☐</b><span style="white-space:nowrap">칭찬 한마디:</span><span style="flex:1;border-bottom:1px solid #000;height:6mm"></span></div>
   ${side ? `<p class="pside">${side} ${ti >= 0 ? '🧠 생각 문제와 ' : ''}✍️ 서술형은 <b>맨 앞 장</b>에 있어요</p>` : ''}
   <div class="pq${dense ? ' dense' : ''}${xdense ? ' xdense' : ''}${tl > 600 || prs.filter(x => !x.es && !x.th).length > 10 ? ' plong' : ''}">${prs.map((pr, i) => pr.es || pr.th ? '' : `<div${pr.th ? ' class="pth"' : ''}><span class="n">${circ[i]}</span>${set.items[i].wi ? '🔁 ' : ''}${pr.th ? '🧠 <b>생각 문제</b> · ' : ''}${H(pr.q).replace(/class="w"/g, 'style="font-weight:800"')}<div class="pfmt">(${G.fmtOf(pr)})</div><div class="peasy">💡 쉽게 말하면: ${H(pr.easy).replace(/class="w"/g, 'style="font-weight:700"')}</div>${pr.askQ ? '<div class="pask">✏️ 구하는 것: ______________ <span>(조건에 밑줄 긋기)</span></div>' : ''}${pr.th ? `${pr.inp === 'none' ? '' : blank(pr)}<div class="pwhy">까닭:</div><div class="pline"></div><div class="pline"></div><div class="pline"></div>` : blank(pr)}</div>`).join('')}</div>
-  <p class="pnext">${extra ? '다 풀면: 앱 「➕ 추가 연습지 답 입력」(선택)' : '다 풀면: 앱에 답 입력 → 📷 사진 찍어 아빠에게'}</p></div>`;
+  ${markChkP()}<p class="pnext">${extra ? '다 풀면: 앱 「➕ 추가 연습지 답 입력」(선택)' : '다 풀면: 앱에 답 입력 → 📷 사진 찍어 아빠에게'}</p></div>`;
 }
 // 힌트·정답 한 장: 집 프린터는 양면이 안 돼서, 모든 그림 힌트(서술형·생각 문제·오늘의 문제·추가 연습지)를 마지막 한 장에 모은다. 정답은 맨 아래 거꾸로
 function hintPage(parts, label) {
@@ -1521,6 +1549,7 @@ function vNoPrint() {
   <div class="card hl nphow"><h2>공책 쓰는 법</h2><div class="npl">① 4/5 ○ 3/7 ← 번호와 문제 그대로</div><div class="npl"> 풀이: 통분하면 28/35, 15/35 → 4/5가 커요</div><div class="npl">⑩ 서술형: 「①구하는 것 ②식 ③계산 ④답 ⑤이유」 칸 이름을 공책에 먼저 쓰고 채워요</div></div>
   <button class="primary npgo" style="width:100%;margin-bottom:12px">✏️ 답 입력하러 가기</button>
   ${prs.map(one).join('')}
+  <div class="card npchk"><h2>다 쓰고 확인해요</h2>${MARK_CHK.map(t => `<label class="npck"><input type="checkbox"> ${t}</label>`).join('')}</div>
   <div class="card"><div class="sub"><b>오늘 ${set.label} 정답 (거꾸로)</b></div><div class="npa">${ans}</div></div>
   <button class="primary npgo" style="width:100%">✏️ 답 입력하러 가기</button>`;
   wire();
