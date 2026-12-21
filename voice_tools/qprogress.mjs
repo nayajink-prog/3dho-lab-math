@@ -22,7 +22,7 @@ else {
     for (const lv of ['easy', 'mid', 'hard']) for (let i = 0; i < 60000; i++) {
       const p = G.make(u.id, lv, (i * 2654435761) >>> 0);
       if (lv !== 'hard') c.diag.add(key(p.q));
-      c.q.add(key(p.q)); c.easy.add(key(p.easy)); c.hint.add(key('힌트. ' + p.hint1)); p.steps.forEach(s => c.say.add(key(s.say)));
+      if (!(p.tpl > 0)) c.q.add(key(p.q)); /* 문장 틀 문제 글은 기기 음성 */ c.easy.add(key(p.easy)); c.hint.add(key('힌트. ' + p.hint1)); p.steps.forEach(s => c.say.add(key(s.say)));
     }
     cats[u.id] = Object.fromEntries(Object.entries(c).map(([k, v]) => [k, [...v]]));
   }
