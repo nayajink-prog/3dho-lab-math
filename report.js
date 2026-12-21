@@ -5,12 +5,13 @@
 (function (root) {
   const ub = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
   const norm = c => String(c || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
-  let cache = null; // {which, code, data}
-  async function open(which, code, onErr) {
+  const cache = {}; // file → {which, code, data}
+  async function open(which, code, onErr, file) {
+    file = file || 'report.enc.json';
     code = norm(code); if (!code) return null;
-    if (cache && cache.which === which && cache.code === code) return cache.data;
+    const c0 = cache[file]; if (c0 && c0.which === which && c0.code === code) return c0.data;
     let f;
-    try { const r = await fetch('report.enc.json', { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); f = await r.json(); }
+    try { const r = await fetch(file, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); f = await r.json(); }
     catch (e) { if (onErr && navigator.onLine) onErr('학습 계획 보고서 받기 실패: ' + (e && e.message ? e.message : e)); return null; }
     const env = f && f.v === 2 && f[which];
     if (!env) { if (onErr) onErr('학습 계획 보고서 형식 오류: ' + (f ? 'v' + f.v + ' ' + which + ' 없음' : '빈 파일')); return null; }
@@ -20,7 +21,7 @@
       const d = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ub(env.iv) }, key, ub(env.ct))));
       if (!d || typeof d.html !== 'string') throw new Error('내용 없음');
       d.rev = d.rev || f.rev || '';
-      cache = { which, code, data: d }; return d;
+      cache[file] = { which, code, data: d }; return d;
     } catch (e) { if (onErr) onErr('학습 계획 보고서 해독 실패(' + which + '): ' + (e && e.name === 'OperationError' ? '코드 불일치' : e && e.message ? e.message : e)); return null; }
   }
   // 보기: iframe에 sandbox(빈 값 = 스크립트·폼·팝업 모두 막음) + srcdoc
