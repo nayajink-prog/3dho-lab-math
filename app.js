@@ -269,7 +269,7 @@ function routeRun() {
     ${pr.es ? `<div class="esb">✍️ 서술형 · ${ES_STAGE[pr.es.stage]}<br><span>종이에 ① 구하는 것 ② 식 ③ 계산 ④ 답(단위) ⑤ 이유를 써요. 여기에는 ④ 답을 넣고, 이어서 ①·②·⑤를 옮겨 써요.</span></div>` : ''}${pr.th ? `<div class="esb thb">🧠 생각 문제 · ${U(it.u).no}단원 ${U(it.u).title}<br><span>답만이 아니라 왜 그런지 내 말로 써요. 종이에 먼저 쓰고 앱 칸에 옮겨 써요.</span></div>` : ''}
     <div class="qbox" id="q">${H(pr.q)}</div>${pr.qfig ? `<div class="qfig">${pr.qfig}</div>` : ''}
     <p class="fmt">📝 ${G.fmtOf(pr)}${pr.es && pr.es.unit ? ` · 단위 ${H(pr.es.unit)}` : ''}</p>
-    <div class="helpers">${noHelp ? `<span class="sub">${RUN.kind === 'quick' ? '빠른 점검은' : '진단은'} 힌트 없이 풀어요.${RUN.kind === 'udiag' ? ' 10문제 중 9개면 통과!' : ''} 몰라도 괜찮아요!</span>` : `${askBtnHtml()}<button id="bEasy">🗣️ 무슨 말이야?</button><button id="bPic">🖼️ 그림으로 보여줘</button>`}<button id="bSpk">🔊</button></div>
+    <div class="helpers">${noHelp ? `<span class="sub">${RUN.kind === 'quick' ? '빠른 점검은' : RUN.kind === 'udiag' ? '새 단원 시험은' : '진단은'} 힌트 없이 풀어요.${RUN.kind === 'udiag' ? ' 9개 맞히면 통과!' : ''} 몰라도 괜찮아요!</span>` : `${askBtnHtml()}<button id="bEasy">🗣️ 무슨 말이야?</button><button id="bPic">🖼️ 그림으로 보여줘</button>`}<button id="bSpk">🔊</button></div>
     <div class="easy" id="easy" hidden>${H(pr.easy)}</div>
     <div id="pl"></div>
     <div id="inp">${inputHtml(pr)}</div>
@@ -327,7 +327,7 @@ function routeRun() {
     RUN.res[RUN.i] = { u: it.u, lv: it.lv, t: pr.t, wi: it.wi, extra: !!it.extra, sc, fixed: !!fixed, hint: st.hint, secs: Math.round((Date.now() - st.t) / 1000), q: G.speech(pr.q) };
     if (write) fb.innerHTML = fbc('ok', 'cheer', '좋아요! 이제 종이에 쓴 까닭을 아래 칸에 옮겨 써요.');
     else if (ok) { const msg = sc === 1 ? pick(['정답! 최고예요 🎉', '맞았어요! 👍', '와, 정확해요 ✨']) : '정답! 힌트를 보고 해냈어요 👍'; fb.innerHTML = fbc('ok', 'yay', `${msg}${note ? '<br><span style="font-weight:600">' + H(note) + '</span>' : ''}`); bindWords(fb); speak(msg.replace(/[🎉👍✨]/g, '') + (note ? ' ' + note : '')); }
-    else if (noHelp) { fb.innerHTML = fbc('tip', 'cheer', RUN.kind === 'quick' ? '괜찮아요. 잊은 곳을 찾는 점검이에요. 다음으로 가요!' : '진단은 맞고 틀리고보다 "어디부터 할지" 찾는 거예요. 다음으로 가요!'); }
+    else if (noHelp) { fb.innerHTML = fbc('tip', 'cheer', RUN.kind === 'quick' ? '괜찮아요. 잊은 곳을 찾는 점검이에요. 다음으로 가요!' : RUN.kind === 'udiag' ? '괜찮아요. 다음 문제로 가요!' : '진단은 맞고 틀리고보다 "어디부터 할지" 찾는 거예요. 다음으로 가요!'); }
     else { fb.innerHTML += `<div class="fb tip">정답: ${H(pr.ansT)}</div>`; }
     const nextBtn = `<button class="primary" id="bNext">${RUN.i + 1 >= RUN.items.length ? '결과 보기 ▶' : '다음 문제 ▶'}</button>`;
     // 서술형·생각 문제: 종이에 쓴 것을 앱 칸에 옮겨 쓰기 → 모범 답안 보고 칸별 ○/△ → 제출(제출해야 다음 문제)
@@ -450,8 +450,8 @@ function finishRun() {
   } else if (r.kind === 'udiag') {
     const U0 = p.units[r.u]; U0.ud = { date: d, score: full, total }; p.udLog = (p.udLog || []).concat(d).slice(-30);
     if (full >= UD.pass) { U0.st = 'done'; U0.viaDiag = true; U0.badge = true; U0.qc = { date: d, score: full, via: 'ud' }; openNext(p, r.u); badge = null;
-      title = '단원 진단 통과! ✨'; msg = `「${U(r.u).title}」${G.josaOf(U(r.u).title, '은').slice(U(r.u).title.length)} 이미 알고 있어요. ${total}문제 중 ${full}개!`; extra = `<p class="sub">서술형은 아빠가 읽고 확인해 줘요. 다음 단원 진단은 내일 할 수 있어요.</p>`; }
-    else { title = '좋아요, 이 단원은 같이 연습해요'; msg = `${total}문제 중 ${full}개 (${UD.pass}개면 통과). 그림 설명과 미리보기부터 차근차근 해요.`; extra = `<p class="sub">서술형은 아빠가 읽고 확인해 줘요.</p>`; }
+      title = '새 단원 시험 통과! ✨'; msg = `「${U(r.u).title}」${G.josaOf(U(r.u).title, '은').slice(U(r.u).title.length)} 이미 알고 있어요. ${total}문제 중 ${full}개!`; extra = `<p class="sub">서술형은 아빠가 읽어 줘요. 다음 단원 시험은 내일 볼 수 있어요.</p>`; }
+    else { title = '좋아요, 이 단원은 같이 연습해요'; msg = `${total}문제 중 ${full}개 (${UD.pass}개면 통과). 그림 설명과 미리보기부터 차근차근 해요.`; extra = `<p class="sub">서술형은 아빠가 읽어 줘요.</p>`; }
   } else if (r.kind === 'quick') {
     // 진단으로 건너뛴 단원 빠른 점검: 힌트 없이 5문제 중 4개 이상이면 그대로, 3개 이하면 그림 설명·미리보기부터 다시
     const U0 = p.units[r.u]; U0.qc = { date: d, score: full };
@@ -712,7 +712,7 @@ function vHome() {
     main += focusCardHtml(p);
     G.UNITS.filter(x => PROG.unitState(p.units[x.id]) === '다지기').forEach(x => { const f = p.units[x.id].firm || {}, ts = (f.types || []).map(t => PROG.typeName(x.id, t)), o = p.units[x.id];
       main += `<div class="card firm"><h2>🔧 다지는 중 · ${x.no}. ${x.title}</h2><p style="margin:0 0 4px">${ts.length ? `「${ts.join('」, 「')}」${G.josaOf(ts[ts.length - 1], '을').slice(ts[ts.length - 1].length)} 한 번 더 단단하게 해요.` : '빠른 점검에서 헷갈린 곳을 한 번 더 단단하게 해요.'}</p><p class="sub" style="margin:0">${o.st === 'open' ? '그림 설명 보고 다지기 문제 5개' : `오늘의 문제 90% 이상·힌트 0개 ${(o.fstreak && o.fstreak.n) || 0}/${FIRM_PASS.days}번 연속 → 다음 단원`} · 진도는 그대로예요</p>${o.st === 'open' ? `<button class="primary" data-firm="${x.id}" style="width:100%;margin-top:10px">그림 설명 보고 다지기</button>` : ''}</div>`; });
-    if (udOffer(p, u)) main += `<div class="card hl udc"><h2>${u.icon} 새 단원 · ${u.no}. ${u.title}</h2><p>${H(u.intro)}</p><p style="margin:0 0 4px"><b>아는 단원이면 진단 한 번으로 통과할 수 있어요.</b></p><p class="sub" style="margin:0 0 10px">단원 진단 10문제(서술형 1개 포함, 힌트 없음) · 9개 맞히면 통과 · 못 넘어도 괜찮아요, 그림 설명부터 같이 해요.</p>${udToday(p) >= UD.perDay ? `<p class="sub" style="margin:0"><b>단원 진단은 하루 1단원까지예요. 내일 해요!</b></p>` : `<button class="primary" id="bUD" style="width:100%">단원 진단 시작</button>`}</div>`;
+    if (udOffer(p, u)) main += `<div class="card hl udc"><h2>${u.icon} 새 단원 · ${u.no}. ${u.title}</h2><p>${H(u.intro)}</p><p style="margin:0 0 4px"><b>먼저 새 단원 시험 10문제를 봐요. 9개 맞히면 바로 통과!</b></p><p class="sub" style="margin:0 0 10px">힌트는 없어요. 못 넘어도 괜찮아요. 그림 설명부터 같이 해요.</p>${udToday(p) >= UD.perDay ? `<p class="sub" style="margin:0"><b>새 단원 시험은 하루에 1번만 볼 수 있어요. 내일 봐요!</b></p>` : `<button class="primary" id="bUD" style="width:100%">새 단원 시험 보기</button>`}</div>`;
     else if (u && p.units[u.id].st === 'open' && PROG.unitState(p.units[u.id]) !== '다지기') main += `<div class="card hl"><h2>${u.icon} 새 단원 · ${u.no}. ${u.title}</h2><p>${H(u.intro)}</p><p class="sub">그림 설명 + 미리보기 5문제(10분 안팎)를 끝내면 오늘의 문제와 🖨️ 연습지 출력이 열려요. 독서실 가기 전에 집에서 먼저 해요.</p><button class="primary" id="bLesson" style="width:100%">그림 설명 보고 시작하기</button></div>`;
     // 오늘 연습지가 이미 있으면(빠른 점검으로 앞 단원이 다시 열린 날 포함) 그 연습지 카드는 계속 보여 준다
     if (set && (!(u && p.units[u.id].st === 'open') || set.u !== u.id)) {
@@ -754,7 +754,7 @@ function vHome() {
   if (NEWVER) UPD.bind(app, () => doUpdate(true), NEWVER); // [업데이트] / [나중에]·✕(이번 실행에서만 숨김)
   on('#bDiag', () => startRun('diag', null, itemsFor(p, 'diag')));
   on('#bLesson', () => go('lesson/' + u.id));
-  on('#bUD', () => startRun('udiag', u.id, itemsFor(p, 'udiag', u.id), `${u.no}단원 진단`));
+  on('#bUD', () => startRun('udiag', u.id, itemsFor(p, 'udiag', u.id), `${u.no}단원 시험`));
   on('#bDaily', () => startRun('daily', set.u, set.items, set.label));
   on('#bAgain', () => startRun('similar', set.u, set.items.map(x => ({ ...x, seed: (x.seed ^ 0x51ed27) >>> 0, wi: undefined })), set.label));
   on('#bPrint', () => { extraSet(p, set); printSet(set); });
@@ -1015,15 +1015,21 @@ const NEWS_FC = { t: '방학 동안 이렇게 해요', b: ['홈에 「집중 연
 const NEWS_FC_ID = '2026-12-14-fc';
 const fcNewsSeen = () => { try { return localStorage.getItem('m3dho-news-fc') === NEWS_FC_ID; } catch (e) { return true; } };
 const rvNewsSeen = () => { try { return localStorage.getItem('m3dho-news-rv') === NEWS_RV_ID; } catch (e) { return true; } };
+// 1월 안내(12/21 차장님 문구 그대로 · 쉬운 말, 한 줄에 한 가지) — 카드 2장
+const NEWS_J1 = { t: '1월 4일부터 진짜 시작!', b: ['지금은 연습이야. 편하게 해.', '12월 31일~1월 3일은 미리 해 보는 날이야.', '1월 4일부터 진짜 시작. 월~토는 공부, 일요일은 쉬어.', '저녁 8시 전에 「오늘 보고 보내기」를 한 번 눌러 줘.'] };
+const NEWS_J2 = { t: '이렇게 바뀌어', b: ['힌트 없이 거의 다 맞히는 날이 2번 이어지면 다음 단원으로 가.', '5단원부터는 새 단원 시험 10문제를 먼저 봐. 9개 맞히면 바로 통과!', '이 시험은 하루에 1번만 볼 수 있어.', '연습지 끝에서 2가지를 꼭 확인해. 분자를 위에 썼니? 약분했니?', '영어를 했는데 표시가 안 되면 「영어 Day 했어요」를 눌러.', '문제를 읽어 주는 목소리가 곧 생겨.'] };
+const NEWS_J1_ID = '2026-12-21-j1', NEWS_J2_ID = '2026-12-21-j2';
+const seenK = (k, id) => () => { try { return localStorage.getItem(k) === id; } catch (e) { return true; } };
+const j1Seen = seenK('m3dho-news-j1', NEWS_J1_ID), j2Seen = seenK('m3dho-news-j2', NEWS_J2_ID);
 const NEWS_NP_ID = '2026-12-11-np';
 const npNewsSeen = () => { try { return localStorage.getItem('m3dho-news-np') === NEWS_NP_ID; } catch (e) { return true; } };
-const newsSeen = () => { try { return localStorage.getItem('m3dho-news') === NEWS_ID && npNewsSeen() && rvNewsSeen() && fcNewsSeen(); } catch (e) { return true; } };
+const newsSeen = () => { try { return localStorage.getItem('m3dho-news') === NEWS_ID && npNewsSeen() && rvNewsSeen() && fcNewsSeen() && j1Seen() && j2Seen(); } catch (e) { return true; } };
 function showNews(i) {
   if (!$('#sheetIn')) return;
   // 12월 10일 카드를 이미 본 아이에게는 새 프린터 카드 1장만
   // 12월 10일 카드를 이미 본 아이에게는 아직 안 본 새 카드(복습 날·프린터)만 한 장씩
   const oldSeen = (() => { try { return localStorage.getItem('m3dho-news') === NEWS_ID; } catch (e) { return false; } })();
-  const extras = [[NEWS_FC, 'm3dho-news-fc', NEWS_FC_ID, fcNewsSeen], [NEWS_RV, 'm3dho-news-rv', NEWS_RV_ID, rvNewsSeen], [NEWS_NP, 'm3dho-news-np', NEWS_NP_ID, npNewsSeen]].filter(x => !x[3]());
+  const extras = [[NEWS_J1, 'm3dho-news-j1', NEWS_J1_ID, j1Seen], [NEWS_J2, 'm3dho-news-j2', NEWS_J2_ID, j2Seen], [NEWS_FC, 'm3dho-news-fc', NEWS_FC_ID, fcNewsSeen], [NEWS_RV, 'm3dho-news-rv', NEWS_RV_ID, rvNewsSeen], [NEWS_NP, 'm3dho-news-np', NEWS_NP_ID, npNewsSeen]].filter(x => !x[3]());
   if (!i && oldSeen && extras.length) { const [c, key, id] = extras[0], b = t => hx(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'), more = extras.length > 1;
     sheet(`<div class="news"><div class="hello">${charSvg('yay', 64)}<h2 style="margin:0">${hx(c.t)}</h2></div>${c.b.map(x => `<p>${b(x)}</p>`).join('')}<div class="row" style="margin-top:12px"><button class="primary" id="nNext">${more ? '다음 ▶' : '알겠어! 시작하기'}</button></div></div>`);
     $('#shClose').hidden = true; $('#nNext').onclick = () => { try { localStorage.setItem(key, id); } catch (e) { } if (more) showNews(0); else closeSheet(); }; return; }
