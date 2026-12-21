@@ -144,6 +144,7 @@ function itemsFor(p, kind, uid) {
   if (kind === 'preview') ['easy', 'easy', 'mid', 'mid', 'hard'].forEach((lv, i) => mk(uid, lv, 'p' + i));
   if (kind === 'check') ['easy', 'easy', 'easy', 'easy', 'mid', 'mid', 'mid', 'mid', 'hard', 'hard'].forEach((lv, i) => mk(uid, lv, 'c' + i));
   if (kind === 'review') ['easy', 'easy', 'mid', 'mid', 'hard'].forEach((lv, i) => mk(uid, lv, 'r' + i + today()));
+  if (kind === 'udiag') { ['easy', 'easy', 'easy', 'mid', 'mid', 'mid', 'hard', 'hard', 'hard', 'mid'].forEach((lv, i) => mk(uid, lv, 'ud' + i)); L[9].es = essayStage(p); }
   return uniq(L);
 }
 // 한 묶음 안에 같은 문제가 두 번 나오지 않게
@@ -174,6 +175,15 @@ function firmAdvance(p, uid, rate, hints, d) {
   if (!curUnit(p)) { const nx = G.UNITS.find(u => p.units[u.id].st === 'locked'); if (nx) p.units[nx.id].st = 'open'; }
   return { n: FIRM_PASS.days, passed: true, next: curUnit(p) };
 }
+/* ===== 단원 진단 (12/21 승인, B안) =====
+   u5~u16은 단원이 열리면 「단원 진단」 10문제(쉬움 3·보통 3·어려움 3 계산 + 서술형 1)를 먼저 푼다. 힌트 없음.
+   혼자 맞힘 9개 이상(서술형 ④ 답 포함)이면 '진단 통과'로 완료하고 다음 단원을 연다(빠른 점검은 다시 하지 않음).
+   못 넘으면 지금처럼 그림 설명 → 미리보기 → 오늘의 문제(연습) → 단원 확인. 서술형은 통과·불통과 모두 아빠 검토로 보낸다.
+   하루 1단원까지(통과해서 열린 다음 단원 진단은 내일). 다지는 중 규칙(firmAdvance)과는 대상이 달라 겹치지 않는다. */
+const UD = { from: 5, pass: 9, perDay: 1 };
+const udUnit = u => !!u && u.no >= UD.from;
+function udOffer(p, u) { const o = u && p.units[u.id]; return !!(o && udUnit(u) && o.st === 'open' && !o.ud && PROG.unitState(o) !== '다지기'); }
+const udToday = p => (p.udLog || []).filter(x => x === today()).length;
 // 유형마다 나오는 난이도가 정해져 있어(예: 1단원 '분모가 다를 때'는 어려움에서만) 그 유형이 나오는 난이도를 찾는다. 보통 → 쉬움 → 어려움 순
 function lvForType(u, t) { for (const lv of ['mid', 'easy', 'hard']) for (let k = 1; k < 60; k++) if (G.make(u, lv, Math.imul(k, 2654435761) >>> 0).t === t) return lv; return 'mid'; }
 // 복습 목록에 유형(t)이 정해진 문제: 그 유형이 나오는 씨앗을 찾는다(못 찾으면 원래 씨앗)
@@ -239,7 +249,7 @@ function todaySet(p) {
 
 /* ===== 풀기 ===== */
 let RUN = null;
-const KIND = { diag: '10분 진단', preview: '미리보기', daily: '오늘의 문제', check: '단원 확인', review: '3일 뒤 복습', similar: '비슷한 문제', extra: '추가 연습', quick: '빠른 점검', focus: '집중 연습' };
+const KIND = { udiag: '단원 진단', diag: '10분 진단', preview: '미리보기', daily: '오늘의 문제', check: '단원 확인', review: '3일 뒤 복습', similar: '비슷한 문제', extra: '추가 연습', quick: '빠른 점검', focus: '집중 연습' };
 function startRun(kind, uid, items, label) {
   RUN = { kind, u: uid, label: label || '', items: items.map(x => ({ ...x })), i: 0, res: [], words: new Set(), t0: Date.now() };
   go('run');
@@ -251,7 +261,7 @@ function routeRun() {
   const pr = G.make(it.u, it.lv, it.seed, it.es, it.th);
   const st = { tries: 0, hint: false, sol: false, done: false, t: Date.now(), sel: null };
   const scored = RUN.items.filter(x => !x.extra);
-  const noHelp = RUN.kind === 'diag' || RUN.kind === 'quick';
+  const noHelp = RUN.kind === 'diag' || RUN.kind === 'quick' || RUN.kind === 'udiag';
   app.innerHTML = head('home') + `
   ${focusTimerUi(it)}<div class="prog">${RUN.items.map((x, i) => `<i class="${i < RUN.i ? (RUN.res[i] ? (RUN.res[i].sc === 1 ? 'ok' : RUN.res[i].sc > 0 ? 'half' : 'no') : '') : i === RUN.i ? 'cur' : ''}"></i>`).join('')}</div>
   <p class="sub">${KIND[RUN.kind]}${RUN.label ? ' · ' + RUN.label : ''} · ${it.extra ? '연습' : `문제 ${RUN.items.slice(0, RUN.i + 1).filter(x => !x.extra).length} (전체 ${scored.length}개)`}${it.wi ? ' · 🔁 복습' : ''}${it.rv ? ` · ${KIND.review}` : ''} · ${U(it.u).title}</p>${it.wi && !P().wiIntro ? (() => { const q = P(); if (!VIEW) { q.wiIntro = true; save(); } return '<p class="sub wiintro" style="font-weight:700">🔁는 전에 틀린 문제가 새 숫자로 돌아온 거야. 3번 맞히면 졸업!</p>'; })() : ''}
@@ -259,7 +269,7 @@ function routeRun() {
     ${pr.es ? `<div class="esb">✍️ 서술형 · ${ES_STAGE[pr.es.stage]}<br><span>종이에 ① 구하는 것 ② 식 ③ 계산 ④ 답(단위) ⑤ 이유를 써요. 여기에는 ④ 답을 넣고, 이어서 ①·②·⑤를 옮겨 써요.</span></div>` : ''}${pr.th ? `<div class="esb thb">🧠 생각 문제 · ${U(it.u).no}단원 ${U(it.u).title}<br><span>답만이 아니라 왜 그런지 내 말로 써요. 종이에 먼저 쓰고 앱 칸에 옮겨 써요.</span></div>` : ''}
     <div class="qbox" id="q">${H(pr.q)}</div>${pr.qfig ? `<div class="qfig">${pr.qfig}</div>` : ''}
     <p class="fmt">📝 ${G.fmtOf(pr)}${pr.es && pr.es.unit ? ` · 단위 ${H(pr.es.unit)}` : ''}</p>
-    <div class="helpers">${noHelp ? `<span class="sub">${RUN.kind === 'quick' ? '빠른 점검은' : '진단은'} 힌트 없이 풀어요. 몰라도 괜찮아요!</span>` : `${askBtnHtml()}<button id="bEasy">🗣️ 무슨 말이야?</button><button id="bPic">🖼️ 그림으로 보여줘</button>`}<button id="bSpk">🔊</button></div>
+    <div class="helpers">${noHelp ? `<span class="sub">${RUN.kind === 'quick' ? '빠른 점검은' : '진단은'} 힌트 없이 풀어요.${RUN.kind === 'udiag' ? ' 10문제 중 9개면 통과!' : ''} 몰라도 괜찮아요!</span>` : `${askBtnHtml()}<button id="bEasy">🗣️ 무슨 말이야?</button><button id="bPic">🖼️ 그림으로 보여줘</button>`}<button id="bSpk">🔊</button></div>
     <div class="easy" id="easy" hidden>${H(pr.easy)}</div>
     <div id="pl"></div>
     <div id="inp">${inputHtml(pr)}</div>
@@ -395,7 +405,7 @@ function finishRun() {
   // 틀린 유형 → 복습 목록
   sc.forEach(x => {
     if (x.wi) { const w = p.wrong.find(w => w.id === x.wi); if (!w) return; if (x.sc === 1) { w.stage++; if (w.stage >= 3) p.wrong = p.wrong.filter(z => z !== w); else w.due = addDays(d, [1, 3, 7][w.stage]); } else { w.stage = 0; w.due = addDays(d, 1); } }
-    else if (x.sc < 1 && !['diag', 'extra', 'quick', 'focus'].includes(r.kind)) p.wrong.push({ id: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), u: x.u, lv: x.lv, stage: 0, due: addDays(d, 1) });
+    else if (x.sc < 1 && !['diag', 'extra', 'quick', 'focus', 'udiag'].includes(r.kind)) p.wrong.push({ id: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), u: x.u, lv: x.lv, stage: 0, due: addDays(d, 1) });
   });
   let title = '', msg = '', extra = '', badge = null, rvMsg = '', passCard = null;
   if (r.kind === 'diag') {
@@ -437,6 +447,11 @@ function finishRun() {
   } else if (r.kind === 'extra') {
     const ds = p.sets.daily; if (ds && ds.extra) ds.extra.done = true;
     title = '추가 연습 끝! 💪'; msg = '스스로 더 해낸 만큼 실력이 단단해져요. 진도와는 따로 기록해 둘게요.';
+  } else if (r.kind === 'udiag') {
+    const U0 = p.units[r.u]; U0.ud = { date: d, score: full, total }; p.udLog = (p.udLog || []).concat(d).slice(-30);
+    if (full >= UD.pass) { U0.st = 'done'; U0.viaDiag = true; U0.badge = true; U0.qc = { date: d, score: full, via: 'ud' }; openNext(p, r.u); badge = null;
+      title = '단원 진단 통과! ✨'; msg = `「${U(r.u).title}」${G.josaOf(U(r.u).title, '은').slice(U(r.u).title.length)} 이미 알고 있어요. ${total}문제 중 ${full}개!`; extra = `<p class="sub">서술형은 아빠가 읽고 확인해 줘요. 다음 단원 진단은 내일 할 수 있어요.</p>`; }
+    else { title = '좋아요, 이 단원은 같이 연습해요'; msg = `${total}문제 중 ${full}개 (${UD.pass}개면 통과). 그림 설명과 미리보기부터 차근차근 해요.`; extra = `<p class="sub">서술형은 아빠가 읽고 확인해 줘요.</p>`; }
   } else if (r.kind === 'quick') {
     // 진단으로 건너뛴 단원 빠른 점검: 힌트 없이 5문제 중 4개 이상이면 그대로, 3개 이하면 그림 설명·미리보기부터 다시
     const U0 = p.units[r.u]; U0.qc = { date: d, score: full };
@@ -451,7 +466,7 @@ function finishRun() {
   { const t1 = new Date(), t0 = new Date(r.t0); actLog(p, { k: 'study', a: mt(t0.getHours() * 60 + t0.getMinutes()), b: mt(t1.getHours() * 60 + t1.getMinutes()), kind: r.kind }); }
   RUN.summary = row;
   if (r.kind === 'daily' && p.sets.daily) { p.sets.daily.row = row; save(); } // 홈에서 사진을 나중에 보낼 때도 같은 결과 글을 쓰도록
-  if (r.kind === 'daily' || r.kind === 'focus') r.res.forEach(x => { if (!x || !x.wr || !(x.es || x.th)) return; // 집중 연습 설명 쓰기도 아빠 검토(관리 앱, 폰에서)로
+  if (r.kind === 'daily' || r.kind === 'focus' || r.kind === 'udiag') r.res.forEach(x => { if (!x || !x.wr || !(x.es || x.th)) return; // 집중 연습 설명 쓰기도 아빠 검토(관리 앱, 폰에서)로
     const kind = x.es ? '서술형' : '생각 문제', rid = `${d}#${r.label}#${x.es ? 'es' : 'th'}`, mk = v => v === 1 ? '○' : '△', it = r.items[r.res.indexOf(x)], pr = G.make(it.u, it.lv, it.seed, it.es, it.th);
     if (x.es) { p.essay = p.essay || { days: [] }; if (!p.essay.days.includes(d)) p.essay.days.push(d); }
     p.reviewLog = p.reviewLog || {}; p.reviewLog[rid] = { kind, d, cols: x.wr.cols, self: x.wr.self };
@@ -697,7 +712,8 @@ function vHome() {
     main += focusCardHtml(p);
     G.UNITS.filter(x => PROG.unitState(p.units[x.id]) === '다지기').forEach(x => { const f = p.units[x.id].firm || {}, ts = (f.types || []).map(t => PROG.typeName(x.id, t)), o = p.units[x.id];
       main += `<div class="card firm"><h2>🔧 다지는 중 · ${x.no}. ${x.title}</h2><p style="margin:0 0 4px">${ts.length ? `「${ts.join('」, 「')}」${G.josaOf(ts[ts.length - 1], '을').slice(ts[ts.length - 1].length)} 한 번 더 단단하게 해요.` : '빠른 점검에서 헷갈린 곳을 한 번 더 단단하게 해요.'}</p><p class="sub" style="margin:0">${o.st === 'open' ? '그림 설명 보고 다지기 문제 5개' : `오늘의 문제 90% 이상·힌트 0개 ${(o.fstreak && o.fstreak.n) || 0}/${FIRM_PASS.days}번 연속 → 다음 단원`} · 진도는 그대로예요</p>${o.st === 'open' ? `<button class="primary" data-firm="${x.id}" style="width:100%;margin-top:10px">그림 설명 보고 다지기</button>` : ''}</div>`; });
-    if (u && p.units[u.id].st === 'open' && PROG.unitState(p.units[u.id]) !== '다지기') main += `<div class="card hl"><h2>${u.icon} 새 단원 · ${u.no}. ${u.title}</h2><p>${H(u.intro)}</p><p class="sub">그림 설명 + 미리보기 5문제(10분 안팎)를 끝내면 오늘의 문제와 🖨️ 연습지 출력이 열려요. 독서실 가기 전에 집에서 먼저 해요.</p><button class="primary" id="bLesson" style="width:100%">그림 설명 보고 시작하기</button></div>`;
+    if (udOffer(p, u)) main += `<div class="card hl udc"><h2>${u.icon} 새 단원 · ${u.no}. ${u.title}</h2><p>${H(u.intro)}</p><p style="margin:0 0 4px"><b>아는 단원이면 진단 한 번으로 통과할 수 있어요.</b></p><p class="sub" style="margin:0 0 10px">단원 진단 10문제(서술형 1개 포함, 힌트 없음) · 9개 맞히면 통과 · 못 넘어도 괜찮아요, 그림 설명부터 같이 해요.</p>${udToday(p) >= UD.perDay ? `<p class="sub" style="margin:0"><b>단원 진단은 하루 1단원까지예요. 내일 해요!</b></p>` : `<button class="primary" id="bUD" style="width:100%">단원 진단 시작</button>`}</div>`;
+    else if (u && p.units[u.id].st === 'open' && PROG.unitState(p.units[u.id]) !== '다지기') main += `<div class="card hl"><h2>${u.icon} 새 단원 · ${u.no}. ${u.title}</h2><p>${H(u.intro)}</p><p class="sub">그림 설명 + 미리보기 5문제(10분 안팎)를 끝내면 오늘의 문제와 🖨️ 연습지 출력이 열려요. 독서실 가기 전에 집에서 먼저 해요.</p><button class="primary" id="bLesson" style="width:100%">그림 설명 보고 시작하기</button></div>`;
     // 오늘 연습지가 이미 있으면(빠른 점검으로 앞 단원이 다시 열린 날 포함) 그 연습지 카드는 계속 보여 준다
     if (set && (!(u && p.units[u.id].st === 'open') || set.u !== u.id)) {
       const su = U(set.u);
@@ -738,6 +754,7 @@ function vHome() {
   if (NEWVER) UPD.bind(app, () => doUpdate(true), NEWVER); // [업데이트] / [나중에]·✕(이번 실행에서만 숨김)
   on('#bDiag', () => startRun('diag', null, itemsFor(p, 'diag')));
   on('#bLesson', () => go('lesson/' + u.id));
+  on('#bUD', () => startRun('udiag', u.id, itemsFor(p, 'udiag', u.id), `${u.no}단원 진단`));
   on('#bDaily', () => startRun('daily', set.u, set.items, set.label));
   on('#bAgain', () => startRun('similar', set.u, set.items.map(x => ({ ...x, seed: (x.seed ^ 0x51ed27) >>> 0, wi: undefined })), set.label));
   on('#bPrint', () => { extraSet(p, set); printSet(set); });
@@ -1433,7 +1450,7 @@ const TD_T = {
   title: '오늘 할 일', math: '수학', mathSub: '오늘의 문제', gumon: '국어', gumonSub: '구몬 2장 + 사진', eng: '영어', engSub: '문장 쓰기 Day 1개',
   st: { done: '완료', part: '일부', none: '안 함', rest: '쉬는 날', star: '완료 · 3장 이상', unknown: '확인 불가' },
   week: (n) => `이번 주 ${n}/6일`, focus: (n) => `집중 연습 이번 주 ${n}/4`, sunday: '일요일은 쉬어요',
-  pages: '오늘 한 장 수', p3: '3장 이상', photo: '구몬 사진 찍기', photoOk: '구몬 사진 찍었어요', engNone: '영어 앱에서 아직 시작 안 했어요',
+  pages: '오늘 한 장 수', p3: '3장 이상', photo: '구몬 사진 찍기', photoOk: '구몬 사진 찍었어요', engNone: '영어 앱에서 아직 시작 안 했어요', engOpen: '영어 문장 쓰기 열기', engSelf: '영어 Day 했어요', engUndo: '직접 체크 취소', engSelfSub: '직접 체크',
   report: '오늘 보고 보내기', reported: '오늘 보고를 보냈어요', late: '오늘 보고를 아직 안 보냈어요',
   rTitle: '오늘 보고 보내기', r1: '① 오늘 한 일 글 보내기', r2: '② 사진 보내기', rMath: '수학 풀이 사진 고르기', rGumon: '구몬 사진 고르기', rDone: '단톡방에 글과 사진이 올라갔으면 아래를 눌러요', rOk: '보냈어요',
   picked: '고름', rOne: '이 기기는 사진을 한 번에 못 보내요. 사진을 한 장씩 보내요.', rSaved: '오늘 보고를 보냈어요. 수고했어요'
@@ -1456,17 +1473,22 @@ const tdDay = (p, d) => { const L = tdLog(p); return L[d] || (L[d] = {}); };
 // 그날 = log[오늘]. 없으면 시작 전(안 함). v가 2가 아니면(형식이 바뀜) '확인 불가'로 표시하고 넘어감
 function engOf(d) { try { const raw = localStorage.getItem('eng-write'); if (!raw) return { state: 'none' }; const j = JSON.parse(raw); if (!j || j.v !== 2) return { state: 'unknown' };
   const e = j.log && j.log[d]; if (!e) return { state: 'none' }; return { state: e.status === 'done' ? 'done' : 'part', day: e.day != null ? e.day : '' }; } catch (e) { return { state: 'unknown' }; } }
+// 영어 대비책(12/21): 아이폰 홈 화면 앱은 저장 공간이 사파리·다른 아이콘과 따로일 수 있어 eng-write를 못 읽을 수 있다.
+// 자동으로 못 읽으면(none·unknown) 아이가 「영어 Day 했어요」를 직접 눌러 대신한다(하루 요약에 '직접 체크'). 자동으로 읽히면 버튼은 숨긴다.
+const ENG_URL = '../3dho-lab-english/write.html';
+function engEff(p, d) { const a = engOf(d); if (a.state === 'done' || a.state === 'part') return { ...a, src: 'auto' };
+  const D = (tdLog(p)[d] || {}); return D.engSelf ? { state: 'done', day: '', src: 'self', auto: a.state } : { ...a, src: 'none' }; }
 function mathOf(p, d) { const s0 = p.sets && p.sets.daily; if (s0 && s0.date === d) return { state: s0.done && s0.photo ? 'done' : s0.done || (RUN && RUN.kind === 'daily') ? 'part' : 'none', label: s0.label };
   return { state: p.log[d] ? 'done' : 'none' }; }
 function gumonOf(p, d) { const g = (tdLog(p)[d] || {}).gumon || {}; const n = g.n || 0; return { state: n >= 2 ? 'done' : n === 1 ? 'part' : 'none', n, photo: !!g.photo, star: n >= 3 }; }
-const tdState = (p, d) => isSun(d) ? { math: 'rest', gumon: 'rest', eng: 'rest' } : { math: mathOf(p, d).state, gumon: gumonOf(p, d).state, eng: engOf(d).state };
+const tdState = (p, d) => isSun(d) ? { math: 'rest', gumon: 'rest', eng: 'rest' } : { math: mathOf(p, d).state, gumon: gumonOf(p, d).state, eng: engEff(p, d).state };
 function weekDays(d) { const t = new Date(d + 'T00:00:00'), mon = new Date(t); mon.setDate(t.getDate() - ((t.getDay() + 6) % 7)); return [...Array(7)].map((_, i) => { const x = new Date(mon); x.setDate(mon.getDate() + i); return ds(x); }); }
 function weekFull(p, d) { return weekDays(d).filter(x => x <= d && !isSun(x)).filter(x => { const s0 = tdState(p, x); return s0.math === 'done' && s0.gumon === 'done' && s0.eng === 'done'; }).length; }
 function weekFocus(p, d) { const F0 = p.focus; if (!F0) return 0; return weekDays(d).filter(x => x <= d && (F0.sets[x] || 0) > 0).length; }
 const cell = (st, label) => `<span class="tdc ${st}" aria-label="${hx(label)}">${st === 'done' ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>' : ''}</span>`;
 function todayCardHtml(p) {
   if (!tdOn()) return '';
-  const d = today(), sun = isSun(d), m = mathOf(p, d), g = gumonOf(p, d), e = engOf(d), rep = (tdLog(p)[d] || {}).report, late = tdLive() && !sun && !rep && new Date().getHours() >= REPORT_HOUR;
+  const d = today(), sun = isSun(d), m = mathOf(p, d), g = gumonOf(p, d), e = engEff(p, d), rep = (tdLog(p)[d] || {}).report, late = tdLive() && !sun && !rep && new Date().getHours() >= REPORT_HOUR;
   const row = (k, name, sub, st, extra) => `<div class="tdr"><span class="tdi">${ICON[k]}</span><span class="tdn"><b>${name}</b><small>${sub}</small></span><span class="tds">${hx(TD_T.st[st === 'done' && k === 'gumon' && g.star ? 'star' : st])}</span>${cell(sun ? 'rest' : st === 'unknown' ? 'none' : st, `${name} ${TD_T.st[st]}`)}${extra || ''}</div>`;
   return `<section class="card tdcard${late ? ' late' : ''}" aria-label="${TD_T.title}"><div class="tdh"><h2>${TD_T.title}</h2><span class="tdw">${sun ? TD_T.sunday : TD_T.week(weekFull(p, d))}</span></div>
   ${late ? `<p class="tdlate">${TD_T.late}</p>` : ''}
@@ -1474,7 +1496,8 @@ function todayCardHtml(p) {
   <details class="tdg"${g.state === 'done' && g.photo ? '' : ' open'}><summary>${row('gumon', TD_T.gumon, TD_T.gumonSub + (g.n ? ` · ${g.n >= 3 ? '3장+' : g.n + '장'}` : ''), g.state)}</summary>
     <div class="tdgb"><span class="tdl">${TD_T.pages}</span><div class="tdseg" role="group" aria-label="${TD_T.pages}">${[[1, '1장'], [2, '2장'], [3, TD_T.p3]].map(([v, l]) => `<button type="button" data-gn="${v}" aria-pressed="${g.n === v || (v === 3 && g.n >= 3) ? 'true' : 'false'}">${l}</button>`).join('')}</div>
     <button type="button" class="ghost tdph" id="tdGPhoto">${ICON.cam}<span>${g.photo ? TD_T.photoOk : TD_T.photo}</span></button></div></details>
-  ${row('eng', TD_T.eng, e.day !== '' && e.day != null ? `Day ${e.day}` : TD_T.engSub, e.state)}
+  ${row('eng', TD_T.eng, e.src === 'self' ? TD_T.engSelfSub : e.day !== '' && e.day != null ? `Day ${e.day}` : TD_T.engSub, e.state)}
+  ${sun ? '' : `<div class="tdeb"><a class="ghost sm tdel" href="${ENG_URL}" id="tdEngOpen">${TD_T.engOpen}</a>${e.src === 'auto' ? '' : e.src === 'self' ? `<button type="button" class="ghost sm" id="tdEngSelf" aria-pressed="true">${TD_T.engUndo}</button>` : `<button type="button" class="ghost sm" id="tdEngSelf" aria-pressed="false">${TD_T.engSelf}</button>`}</div>`}
   <div class="tdf"><span class="tdi">${ICON.focus}</span><span>${TD_T.focus(weekFocus(p, d))}</span></div>
   <button type="button" class="${rep ? 'ghost' : 'primary'} tdrep" id="tdReport">${ICON.send}<span>${rep ? TD_T.reported : TD_T.report}</span></button></section>`;
 }
@@ -1484,15 +1507,16 @@ function todayWire(p) {
   const d = today();
   app.querySelectorAll('[data-gn]').forEach(b => b.onclick = () => { const D = tdDay(p, d); D.gumon = D.gumon || {}; D.gumon.n = +b.dataset.gn; save(); vHome(); });
   const gp = $('#tdGPhoto'); if (gp) gp.onclick = () => pickFile('image/*', f => { TD_FILES.gumon = f; const D = tdDay(p, d); D.gumon = D.gumon || {}; D.gumon.photo = true; save(); vHome(); });
+  const es = $('#tdEngSelf'); if (es) es.onclick = () => { const D = tdDay(p, d); if (D.engSelf) delete D.engSelf; else D.engSelf = new Date().toISOString(); save(); vHome(); };
   const rb = $('#tdReport'); if (rb) rb.onclick = () => todayReport(p);
 }
 function pickFile(accept, cb) { const f = document.createElement('input'); f.type = 'file'; f.accept = accept; f.onchange = () => { const x = f.files && f.files[0]; if (x) cb(x); }; f.click(); }
 function todayText(p, d) {
-  const m = mathOf(p, d), g = gumonOf(p, d), e = engOf(d), s0 = p.sets && p.sets.daily, row = s0 && s0.date === d && s0.row;
+  const m = mathOf(p, d), g = gumonOf(p, d), e = engEff(p, d), s0 = p.sets && p.sets.daily, row = s0 && s0.date === d && s0.row;
   const lines = [`[3Dho 오늘 보고] ${p.nick} ${md(d)}`,
     `수학: ${TD_T.st[m.state]}${row ? ` · ${row.label} 혼자 ${row.correct} / 힌트 ${row.half} / 전체 ${row.total}` : ''}`,
     `국어 구몬: ${g.n ? (g.n >= 3 ? '3장 이상' : g.n + '장') : TD_T.st.none}${g.photo ? ' · 사진 있음' : ''}`,
-    `영어 문장 쓰기: ${e.day !== '' && e.day != null ? `Day ${e.day} ` : ''}${TD_T.st[e.state]}`,
+    `영어 문장 쓰기: ${e.day !== '' && e.day != null ? `Day ${e.day} ` : ''}${TD_T.st[e.state]}${e.src === 'self' ? ' (직접 체크)' : ''}`,
     `집중 연습: 오늘 ${(p.focus && p.focus.sets[d]) || 0}세트 · 이번 주 ${weekFocus(p, d)}/4`,
     `이번 주 ${weekFull(p, d)}/6일`];
   return lines.join('\n');
@@ -1518,10 +1542,10 @@ function todayReport(p) {
       $('#trDoneBox').hidden = false;
     };
     $('#trDone').onclick = () => {
-      const D = tdDay(p, d), m = mathOf(p, d), g = gumonOf(p, d), e = engOf(d);
+      const D = tdDay(p, d), m = mathOf(p, d), g = gumonOf(p, d), e = engEff(p, d);
       D.report = { at: new Date().toISOString() }; save();
-      const sum = { d, math: m.state, label: m.label || '', gumon: g.n, gumonPhoto: g.photo, eng: e.state, engDay: e.day != null ? e.day : '', focus: (p.focus && p.focus.sets[d]) || 0, mathPhoto: !!TD_FILES.math, week: weekFull(p, d), focusWeek: weekFocus(p, d), trial: !tdLive() };
-      sendRow({ date: d, nick: p.nick, kind: '하루 요약', unit: '', label: d, correct: '', half: '', total: '', score: '', hints: '', mins: '', words: '', note: `수학 ${TD_T.st[m.state]} · 구몬 ${g.n}장 · 영어 ${TD_T.st[e.state]} · 집중 ${sum.focus}세트 ⟦${JSON.stringify(sum)}⟧` });
+      const sum = { d, math: m.state, label: m.label || '', gumon: g.n, gumonPhoto: g.photo, eng: e.state, engDay: e.day != null ? e.day : '', ...(e.src === 'self' ? { engSelf: true } : {}), focus: (p.focus && p.focus.sets[d]) || 0, mathPhoto: !!TD_FILES.math, week: weekFull(p, d), focusWeek: weekFocus(p, d), trial: !tdLive() };
+      sendRow({ date: d, nick: p.nick, kind: '하루 요약', unit: '', label: d, correct: '', half: '', total: '', score: '', hints: '', mins: '', words: '', note: `수학 ${TD_T.st[m.state]} · 구몬 ${g.n}장 · 영어 ${TD_T.st[e.state]}${e.src === 'self' ? '(직접 체크)' : ''} · 집중 ${sum.focus}세트 ⟦${JSON.stringify(sum)}⟧` });
       closeSheet(); toast(TD_T.rSaved); if ((location.hash.slice(1) || 'home') === 'home') vHome(); else go('home');
     };
   };
