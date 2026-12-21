@@ -1057,7 +1057,7 @@ const fcNewsSeen = () => { try { return localStorage.getItem('m3dho-news-fc') ==
 const rvNewsSeen = () => { try { return localStorage.getItem('m3dho-news-rv') === NEWS_RV_ID; } catch (e) { return true; } };
 // 1월 안내(12/21 차장님 문구 그대로 · 쉬운 말, 한 줄에 한 가지) — 카드 2장
 const NEWS_J1 = { t: '1월 4일부터 진짜 시작!', b: ['지금은 연습이야. 편하게 해.', '12월 31일~1월 3일은 미리 해 보는 날이야.', '1월 4일부터 진짜 시작. 월~토는 공부, 일요일은 쉬어.', '저녁 8시 전에 「오늘 보고 보내기」를 한 번 눌러 줘.'] };
-const NEWS_J2 = { t: '이렇게 바뀌어', b: ['힌트 없이 거의 다 맞히는 날이 2번 이어지면 다음 단원으로 가.', '5단원부터는 새 단원 시험 10문제를 먼저 봐. 9개 맞히면 바로 통과!', '이 시험은 하루에 1번만 볼 수 있어.', '연습지 끝에서 2가지를 꼭 확인해. 분자를 위에 썼니? 약분했니?', '영어를 했는데 표시가 안 되면 「영어 Day 했어요」를 눌러.', '문제를 읽어 주는 목소리가 곧 생겨.'] };
+const NEWS_J2 = { t: '이렇게 바뀌어', b: ['힌트 없이 거의 다 맞히는 날이 2번 이어지면 다음 단원으로 가.', '5단원부터는 새 단원 시험 10문제를 먼저 봐. 9개 맞히면 바로 통과!', '이 시험은 하루에 1번만 볼 수 있어.', '연습지 끝에서 2가지를 꼭 확인해. 분자를 위에 썼니? 약분했니?', '영어를 했는데 표시가 안 되면 「영어 Day 했어요」를 눌러.', '풀이를 설명해 주는 목소리가 곧 생겨.'] };
 const NEWS_J1_ID = '2026-12-21-j1', NEWS_J2_ID = '2026-12-21-j2';
 const seenK = (k, id) => () => { try { return localStorage.getItem(k) === id; } catch (e) { return true; } };
 const j1Seen = seenK('m3dho-news-j1', NEWS_J1_ID), j2Seen = seenK('m3dho-news-j2', NEWS_J2_ID);
