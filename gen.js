@@ -341,38 +341,38 @@ const G = (() => {
       if (rd === 1) steps.push({ fig: bars(Array.from({ length: rn }, () => ({ n: L, f: 'a'.repeat(L) })).slice(0, 3)), say: `{${N}/${L}}은 막대 ${rn}개 전체! 답은 ${rn} 🎉` });
       else if (g > 1 || (rn >= rd && rd > 1)) steps.push({ fig: bars([{ n: rd, f: fill(rd, Math.min(rn, rd)), lab: rn > rd ? '' : [rn, rd] }].concat(rn > rd ? [{ n: rd, f: fill(rd, rn - rd) }] : [])), say: `${g > 1 ? `[[약분]]하면 {${rn}/${rd}}. ` : ''}${rn >= rd && rd > 1 ? `통째 막대 ${Math.floor(rn / rd)}개와 {${rn % rd}/${rd}} → {${Math.floor(rn / rd)} ${rn % rd}/${rd}}` : ''} 🎉` });
       else steps[steps.length - 1].say += ' 🎉';
-      return { t: op === '+' ? 'add' : 'sub', q: `{${a}/${b}} ${sym} {${c}/${d}} = ?`, easy: op === '+' ? `막대 과자 {${a}/${b}}만큼이랑 {${c}/${d}}만큼을 합치면 얼마가 될까?` : `막대 과자 {${a}/${b}}만큼 있는데 {${c}/${d}}만큼 먹으면 얼마가 남을까?`,
+      return { t: op === '+' ? 'add' : 'sub', v: { F1: `{${a}/${b}}`, F2: `{${c}/${d}}`, le1: N <= L }, q: `{${a}/${b}} ${sym} {${c}/${d}} = ?`, easy: op === '+' ? `막대 과자 {${a}/${b}}만큼이랑 {${c}/${d}}만큼을 합치면 얼마가 될까?` : `막대 과자 {${a}/${b}}만큼 있는데 {${c}/${d}}만큼 먹으면 얼마가 남을까?`,
         inp: 'mixed', ans: { n: N, d: L }, rule: 'any', ansT, hint1: sameD ? `조각 크기가 같으니 위 숫자끼리만 ${op === '+' ? '더해요' : '빼요'}. 아래 숫자는 그대로!` : `먼저 [[통분]]해서 조각 크기를 똑같이 맞춰요. 공통분모는 ${L}이에요.`, steps };
     },
     u5(R, lv) {
       const toImp = lv === 'easy' ? R() < 0.6 : R() < 0.5;
       const w = lv === 'hard' ? ri(R, 2, 3) : ri(R, 1, 2), d = ri(R, 2, lv === 'easy' ? 5 : 8), n = ri(R, 1, d - 1), N = w * d + n;
       const rows = []; for (let i = 0; i < w; i++) rows.push({ n: d, f: 'a'.repeat(d), lab: i === 0 ? `${w}개` : '' }); rows.push({ n: d, f: fill(d, n, 'b'), lab: [n, d] });
-      if (toImp) return { t: 'toImp', q: `[[대분수]] {${w} ${n}/${d}}을 [[가분수]]로 나타내면?`, easy: `통째 막대 ${w}개와 {${n}/${d}}만큼이 있어요. 전부 ${d}조각짜리로 자르면 모두 몇 조각인지 세어 보자는 뜻이에요.`,
+      if (toImp) return { t: 'toImp', v: { M: `{${w} ${n}/${d}}` }, q: `[[대분수]] {${w} ${n}/${d}}을 [[가분수]]로 나타내면?`, easy: `통째 막대 ${w}개와 {${n}/${d}}만큼이 있어요. 전부 ${d}조각짜리로 자르면 모두 몇 조각인지 세어 보자는 뜻이에요.`,
         inp: 'frac', ans: { n: N, d }, rule: 'improper', ansT: `{${N}/${d}}`, hint1: `통째 막대 1개는 ${d}조각이에요. 통째 ${w}개는 몇 조각일까요?`,
         steps: [{ fig: bars(rows), say: `{${w} ${n}/${d}}은 통째 막대 ${w}개와 ${d}조각 중 ${n}조각이에요.` }, { fig: bars(rows.map(r => ({ ...r, lab: '' }))), say: `통째 막대 하나는 ${d}조각. ${w}개면 ${w}×${d} = ${w * d}조각이에요.` }, { fig: bars(rows.map(r => ({ ...r, lab: '' }))), say: `남은 ${n}조각까지 더하면 ${w * d} + ${n} = ${N}조각. 그래서 {${N}/${d}} 🎉` }] };
-      return { t: 'toMix', q: `[[가분수]] {${N}/${d}}을 [[대분수]]로 나타내면?`, easy: `${d}조각짜리 막대 조각이 ${N}개 있어요. ${d}조각씩 모아서 통째 막대가 몇 개 되고 몇 조각이 남는지 보자는 뜻이에요.`,
+      return { t: 'toMix', v: { I: `{${N}/${d}}` }, q: `[[가분수]] {${N}/${d}}을 [[대분수]]로 나타내면?`, easy: `${d}조각짜리 막대 조각이 ${N}개 있어요. ${d}조각씩 모아서 통째 막대가 몇 개 되고 몇 조각이 남는지 보자는 뜻이에요.`,
         inp: 'mixed', ans: { n: N, d }, rule: 'mixed', ansT: `{${w} ${n}/${d}}`, hint1: `${N}조각을 ${d}조각씩 묶어 봐요. ${N} ÷ ${d}의 몫이 통째 막대 수예요.`,
         steps: [{ fig: bars(rows.map(r => ({ ...r, lab: '' }))), say: `${d}조각짜리 조각이 모두 ${N}개 있어요.` }, { fig: bars(rows), say: `${d}조각씩 묶으면 통째 막대 ${w}개, 남는 조각은 ${n}개예요.` }, { fig: bars(rows), say: `통째 ${w}개와 {${n}/${d}} → {${w} ${n}/${d}} 🎉` }] };
     },
     u6(R, lv) {
       if (lv === 'easy') {
         const x = ri(R, 1, 9);
-        if (R() < 0.5) return { t: 'd2f', q: `소수 0.${x}을 [[분수]]로 나타내면?`, easy: `막대 과자를 10조각으로 부러뜨린 것 중 ${x}조각이 0.${x}이에요. 분수로 써 보자는 뜻이에요.`, inp: 'frac', ans: { n: x, d: 10 }, rule: 'any', ansT: `{${x}/10}`, hint1: `0.1은 10조각 중 1조각이에요. 0.${x}은 10조각 중 몇 조각일까요?`,
+        if (R() < 0.5) return { t: 'd2f', v: { S: `0.${x}` }, q: `소수 0.${x}을 [[분수]]로 나타내면?`, easy: `막대 과자를 10조각으로 부러뜨린 것 중 ${x}조각이 0.${x}이에요. 분수로 써 보자는 뜻이에요.`, inp: 'frac', ans: { n: x, d: 10 }, rule: 'any', ansT: `{${x}/10}`, hint1: `0.1은 10조각 중 1조각이에요. 0.${x}은 10조각 중 몇 조각일까요?`,
           steps: [{ fig: bars([{ n: 10, f: 'a', lab: '0.1' }]), say: `막대를 10조각으로 부러뜨리면 한 조각이 0.1이에요.` }, { fig: bars([{ n: 10, f: fill(10, x), lab: `0.${x}` }]), say: `0.${x}은 그런 조각 ${x}개예요.` }, { fig: bars([{ n: 10, f: fill(10, x), lab: [x, 10] }]), say: `10조각 중 ${x}조각 → {${x}/10} 🎉` }] };
-        return { t: 'f2d', q: `{${x}/10}을 [[소수]]로 나타내면?`, easy: `10조각 중 ${x}조각을 점(.)이 있는 수로 써 보자는 뜻이에요.`, inp: 'dec', ans: { n: x, d: 10 }, rule: 'dec', ansT: `0.${x}`, hint1: `10조각 중 1조각이 0.1이에요.`,
+        return { t: 'f2d', v: { F: `{${x}/10}` }, q: `{${x}/10}을 [[소수]]로 나타내면?`, easy: `10조각 중 ${x}조각을 점(.)이 있는 수로 써 보자는 뜻이에요.`, inp: 'dec', ans: { n: x, d: 10 }, rule: 'dec', ansT: `0.${x}`, hint1: `10조각 중 1조각이 0.1이에요.`,
           steps: [{ fig: bars([{ n: 10, f: fill(10, x), lab: [x, 10] }]), say: `10조각 중 ${x}조각이에요.` }, { fig: bars([{ n: 10, f: fill(10, x), lab: `0.${x}` }]), say: `한 조각이 0.1이니까 ${x}조각은 0.${x} 🎉` }] };
       }
       if (lv === 'mid') {
         const d = pick(R, [2, 5]), n = coprimeUnder(R, d), m = 10 / d, x = n * m;
-        return { t: 'f2d', q: `{${n}/${d}}을 [[소수]]로 나타내면?`, easy: `${d}조각 중 ${n}조각을, 10조각짜리 막대로 바꾸면 소수로 쓸 수 있어요.`, inp: 'dec', ans: { n: x, d: 10 }, rule: 'dec', ansT: `0.${x}`, hint1: `아래 숫자 ${d}를 10으로 만들려면 몇을 곱해야 할까요?`,
+        return { t: 'f2d', v: { F: `{${n}/${d}}` }, q: `{${n}/${d}}을 [[소수]]로 나타내면?`, easy: `${d}조각 중 ${n}조각을, 10조각짜리 막대로 바꾸면 소수로 쓸 수 있어요.`, inp: 'dec', ans: { n: x, d: 10 }, rule: 'dec', ansT: `0.${x}`, hint1: `아래 숫자 ${d}를 10으로 만들려면 몇을 곱해야 할까요?`,
           steps: [{ fig: bars([{ n: d, f: fill(d, n), lab: [n, d] }]), say: `${d}조각 중 ${n}조각이에요.` }, { fig: bars([{ n: d, f: fill(d, n), lab: [n, d] }, { n: 10, f: fill(10, x), lab: [x, 10] }]), say: `한 조각을 ${m}조각으로 자르면 10조각 중 ${x}조각 → {${x}/10}` }, { fig: bars([{ n: 10, f: fill(10, x), lab: `0.${x}` }]), say: `10조각 중 ${x}조각은 0.${x} 🎉` }] };
       }
       const opt = pick(R, [[1, 4], [3, 4], [1, 20], [3, 20], [1, 25], [2, 25], [7, 20], [9, 25]]);
       const [n, d] = opt, k = n * 100 / d, s = (k / 100).toFixed(2);
-      if (R() < 0.5) return { t: 'd2f', q: `소수 ${s}을 [[분수]]로 나타내면?`, easy: `초콜릿 판 100칸 중 ${k}칸이 ${s}이에요. 분수로 써 보자는 뜻이에요.`, inp: 'frac', ans: { n: k, d: 100 }, rule: 'any', ansT: `{${k}/100} = {${n}/${d}}`, hint1: `0.01은 100칸 중 1칸이에요. ${s}은 100칸 중 몇 칸일까요?`,
+      if (R() < 0.5) return { t: 'd2f', v: { S: s }, q: `소수 ${s}을 [[분수]]로 나타내면?`, easy: `초콜릿 판 100칸 중 ${k}칸이 ${s}이에요. 분수로 써 보자는 뜻이에요.`, inp: 'frac', ans: { n: k, d: 100 }, rule: 'any', ansT: `{${k}/100} = {${n}/${d}}`, hint1: `0.01은 100칸 중 1칸이에요. ${s}은 100칸 중 몇 칸일까요?`,
         steps: [{ fig: grid(k, `100칸 중 ${k}칸`), say: `초콜릿 판 100칸 중 1칸이 0.01이에요. ${s}은 ${k}칸이에요.` }, { fig: grid(k, `${k}칸 = 100분의 ${k}`), say: `100칸 중 ${k}칸 → {${k}/100}. [[약분]]하면 {${n}/${d}} 🎉` }] };
-      return { t: 'f2d', q: `{${n}/${d}}을 [[소수]]로 나타내면?`, easy: `아래 숫자를 100으로 바꾸면 초콜릿 판 100칸 중 몇 칸인지 알 수 있어요.`, inp: 'dec', ans: { n: k, d: 100 }, rule: 'dec', ansT: s, hint1: `아래 숫자 ${d}에 몇을 곱하면 100이 될까요? 위에도 똑같이 곱해요.`,
+      return { t: 'f2d', v: { F: `{${n}/${d}}` }, q: `{${n}/${d}}을 [[소수]]로 나타내면?`, easy: `아래 숫자를 100으로 바꾸면 초콜릿 판 100칸 중 몇 칸인지 알 수 있어요.`, inp: 'dec', ans: { n: k, d: 100 }, rule: 'dec', ansT: s, hint1: `아래 숫자 ${d}에 몇을 곱하면 100이 될까요? 위에도 똑같이 곱해요.`,
         steps: [{ fig: grid(0, '100칸짜리 초콜릿 판'), say: `{${n}/${d}}의 아래 숫자를 100으로 만들어 볼게요. ${d}×${100 / d} = 100` }, { fig: grid(k, `100칸 중 ${k}칸`), say: `위에도 ${100 / d}를 곱하면 {${k}/100}. 초콜릿 판 100칸 중 ${k}칸이에요.` }, { fig: grid(k, s), say: `100칸 중 ${k}칸은 ${s} 🎉` }] };
     },
     u7(R, lv) { // 약수와 배수
@@ -817,12 +817,69 @@ const G = (() => {
     if (p.inp === 'int') return '자연수로 답해요';
     return p.inp === 'mixed' ? '분수로 답해요 · 대분수도 돼요' : '분수로 답해요';
   }
+  /* ---------- 문장 틀 (12/21~, 같은 틀에 숫자만 바뀌어 틀을 외우는 것을 막기) ----------
+     숫자·정답·힌트·그림 풀이는 생성기가 그대로 만들고, 문제 글(q)만 생활 장면 틀 중에서 고른다.
+     원래 문장도 후보 0번으로 남긴다. 틀은 문제 씨앗과 다른 난수로 골라 기존 문제의 숫자는 바뀌지 않는다.
+     $F1·$F2(분수), $M(대분수), $I(가분수), $S(소수), $F(분수) 자리에 생성기 값(p.v)이 들어간다. c: 그 틀을 쓸 수 있는 조건 */
+  const TPL = {
+    u4: {
+      add: [
+        '물통에 물이 $F1 L 있어요. $F2 L를 더 부으면 모두 몇 L일까요?',
+        '아침에 $F1 km, 저녁에 $F2 km를 달렸어요. 모두 몇 km일까요?',
+        '밀가루 $F1 kg과 설탕 $F2 kg을 섞었어요. 모두 몇 kg일까요?',
+        '리본 $F1 m와 $F2 m를 겹치지 않게 이었어요. 모두 몇 m일까요?',
+        '피자를 $F1판 먹고 $F2판을 더 먹었어요. 모두 몇 판을 먹었을까요?',
+        { s: '용돈의 $F1로 책을, $F2로 간식을 샀어요. 쓴 돈은 용돈의 얼마일까요?', c: v => v.le1 },
+        { s: '숙제를 어제 전체의 $F1, 오늘 $F2만큼 했어요. 모두 전체의 얼마일까요?', c: v => v.le1 }],
+      sub: [
+        '주스 $F1 L 중에서 $F2 L를 마셨어요. 남은 주스는 몇 L일까요?',
+        '끈 $F1 m에서 $F2 m를 잘라 썼어요. 남은 끈은 몇 m일까요?',
+        '공원까지 $F1 km예요. $F2 km를 걸었다면 몇 km 남았을까요?',
+        '쌀 $F1 kg 중에서 $F2 kg으로 밥을 했어요. 남은 쌀은 몇 kg일까요?',
+        '책 한 권의 $F1만큼 읽기로 했어요. $F2만큼 읽었다면 얼마나 더 읽어야 할까요?',
+        '운동 시간 $F1시간 중 $F2시간 동안 줄넘기를 했어요. 남은 시간은 몇 시간일까요?'] },
+    u5: {
+      toImp: [
+        '리본이 $M m 있어요. 이 길이를 [[가분수]]로 나타내면 몇 m일까요?',
+        '물을 $M L 마셨어요. 마신 양을 [[가분수]]로 나타내면?',
+        '케이크가 $M개 남았어요. 남은 케이크를 [[가분수]]로 나타내면?',
+        '$M시간 동안 책을 읽었어요. 읽은 시간을 [[가분수]]로 나타내면 몇 시간일까요?',
+        '감자 $M kg을 [[가분수]]로 나타내면 몇 kg일까요?'],
+      toMix: [
+        '피자가 $I판만큼 있어요. [[대분수]]로 나타내면 몇 판일까요?',
+        '우유 $I L를 [[대분수]]로 나타내면 몇 L일까요?',
+        '$I시간을 [[대분수]]로 나타내면 몇 시간일까요?',
+        '끈 $I m를 [[대분수]]로 바꾸어 쓰면 몇 m일까요?',
+        '자전거로 $I km를 갔어요. 간 거리를 [[대분수]]로 나타내면?'] },
+    u6: {
+      d2f: [
+        '주스 $S L를 [[분수]]로 나타내면 몇 L일까요?',
+        '끈 $S m를 [[분수]]로 나타내면 몇 m일까요?',
+        '$S시간을 [[분수]]로 나타내면 몇 시간일까요?',
+        '설탕 $S kg을 [[분수]]로 쓰면 몇 kg일까요?',
+        '달리기에서 $S km를 뛰었어요. 뛴 거리를 [[분수]]로 나타내면?'],
+      f2d: [
+        '물 $F L를 [[소수]]로 나타내면 몇 L일까요?',
+        '리본 $F m를 [[소수]]로 쓰면 몇 m일까요?',
+        '밀가루 $F kg을 [[소수]]로 나타내면 몇 kg일까요?',
+        '$F시간 동안 공부했어요. 공부한 시간을 [[소수]]로 나타내면?',
+        '$F km를 걸었어요. 걸은 거리를 [[소수]]로 쓰면 몇 km일까요?'] }
+  };
+  function tplApply(p, unit, seed, force) {
+    const L = TPL[unit] && TPL[unit][p.t]; if (!L || !p.v) return p;
+    const ok = L.filter(x => typeof x === 'string' || !x.c || x.c(p.v));
+    const k = force != null ? force : Math.floor(rng((seed ^ 0x7a11c3) >>> 0)() * (ok.length + 1)); // 0 = 원래 문장
+    p.tpl = k; if (!k || !ok[k - 1]) return p;
+    p.q = (typeof ok[k - 1] === 'string' ? ok[k - 1] : ok[k - 1].s).replace(/\$(F1|F2|M|I|S|F)/g, (_, n) => p.v[n]);
+    return p;
+  }
   function make(unit, lv, seed, es, th) {
     if (th && (th === 2 ? THINK_F[unit] : THINK[unit])) { const e = think(unit, seed, th); e.u = unit; e.lv = lv; e.seed = seed; return e; }
     if (es) { const e = essay(unit, seed, es); e.u = unit; e.lv = lv; e.seed = seed; return e; }
     const R = rng(seed);
     const p = FOC[unit] && FOC[unit][lv] ? FOC[unit][lv](R) : GEN[unit](R, lv);
     p.u = unit; p.lv = lv; p.seed = seed;
+    if (!(FOC[unit] && FOC[unit][lv])) tplApply(p, unit, seed);
     wordMark(p);
     return p;
   }
@@ -861,5 +918,5 @@ const G = (() => {
     return { ok: true, note, fixed };
   }
 
-  return { rng, hash, gcd, lcm, html, speech, bars, pizzas, grid, multiples, UNITS, LATER, GLOSS, make, check, fmtOf, marked, josaOf, THINK_UNITS, FOCUS_TYPES: Object.fromEntries(Object.entries(FOC).map(([u, o]) => [u, Object.keys(o)])), THINK_F_UNITS: Object.keys(THINK_F) };
+  return { TPL, tplApply, rng, hash, gcd, lcm, html, speech, bars, pizzas, grid, multiples, UNITS, LATER, GLOSS, make, check, fmtOf, marked, josaOf, THINK_UNITS, FOCUS_TYPES: Object.fromEntries(Object.entries(FOC).map(([u, o]) => [u, Object.keys(o)])), THINK_F_UNITS: Object.keys(THINK_F) };
 })();
