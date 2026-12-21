@@ -298,7 +298,7 @@ const G = (() => {
       const k = lv === 'easy' ? pick(R, [2, 2, 3]) : lv === 'mid' ? pick(R, [2, 3, 4]) : pick(R, [3, 4, 5, 6]);
       let y, x; do { y = ri(R, 2, lv === 'easy' ? 5 : lv === 'mid' ? 6 : 8); x = coprimeUnder(R, y); } while (k * y > 24);
       const a = x * k, b = y * k;
-      return { t: 'reduce', q: `{${a}/${b}}을 [[약분]]해서 [[기약분수]]로 나타내면?`, easy: `${b}조각 중 ${a}조각을, 조각을 크게 묶어서 더 간단한 분수로 바꿔 보자는 뜻이에요.`,
+      return { t: 'reduce', v: { a, b, k, x, y }, q: `{${a}/${b}}을 [[약분]]해서 [[기약분수]]로 나타내면?`, easy: `${b}조각 중 ${a}조각을, 조각을 크게 묶어서 더 간단한 분수로 바꿔 보자는 뜻이에요.`,
         inp: 'frac', ans: { n: x, d: y }, rule: 'reduced', ansT: `{${x}/${y}}`, hint1: `${a}와 ${b}를 둘 다 나누어떨어지게 하는 수를 찾아요. ${a % 2 === 0 && b % 2 === 0 ? '둘 다 짝수니까 2로 먼저 나눠 볼까요?' : '3이나 5로 나눠 볼까요?'}`,
         steps: [{ fig: bars([{ n: b, f: fill(b, a), lab: [a, b] }]), say: `막대 ${b}조각 중 ${a}조각을 칠했어요.` }, { fig: bars([{ n: b, f: fill(b, a), lab: [a, b] }, { n: y, f: fill(y, x), lab: [x, y] }]), say: `${k}조각씩 한 묶음으로 묶으면, ${b}조각은 ${y}묶음, 칠한 ${a}조각은 ${x}묶음이 돼요.` }, { fig: bars([{ n: b, f: fill(b, a), lab: [a, b] }, { n: y, f: fill(y, x), lab: [x, y] }]), say: `위와 아래를 모두 ${k}로 나눴어요. 칠한 길이는 똑같죠? {${a}/${b}} = {${x}/${y}}` }, { fig: bars([{ n: y, f: fill(y, x), lab: [x, y] }]), say: `${x}와 ${y}는 더 묶을 수 없어요. 그래서 {${x}/${y}}이 [[기약분수]]예요 🎉` }] };
     },

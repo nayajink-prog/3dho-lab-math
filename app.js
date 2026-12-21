@@ -249,7 +249,7 @@ function todaySet(p) {
 
 /* ===== 풀기 ===== */
 let RUN = null;
-const KIND = { udiag: '단원 진단', diag: '10분 진단', preview: '미리보기', daily: '오늘의 문제', check: '단원 확인', review: '3일 뒤 복습', similar: '비슷한 문제', extra: '추가 연습', quick: '빠른 점검', focus: '집중 연습' };
+const KIND = { concept: '개념 카드', udiag: '단원 진단', diag: '10분 진단', preview: '미리보기', daily: '오늘의 문제', check: '단원 확인', review: '3일 뒤 복습', similar: '비슷한 문제', extra: '추가 연습', quick: '빠른 점검', focus: '집중 연습' };
 // 문제 글 읽어 주기(🔊·처음 자동 읽기): 기본 끔(12/21 차장님). 문제 글은 성우 녹음 범위에서 빠짐. 나중에 저학년 모드에서만 S.set.readQ = true
 const readQ = () => S.set.readQ === true;
 function startRun(kind, uid, items, label) {
@@ -400,13 +400,13 @@ function finishRun() {
   const score = sc.reduce((a, x) => a + x.sc, 0), hints = sc.filter(x => x.hint).length, secs = r.res.reduce((a, x) => a + (x ? x.secs : 0), 0);
   // 오늘 기록
   // 추가 연습은 선택 과제라 오늘 기록·연속 일수·복습 목록·진도에 넣지 않는다(시트에만 남김)
-  const side = r.kind === 'extra' || r.kind === 'focus'; // 추가 연습·집중 연습은 진도·연속 일수와 따로
+  const side = r.kind === 'extra' || r.kind === 'focus' || r.kind === 'concept'; // 추가 연습·집중 연습은 진도·연속 일수와 따로
   if (!side) { const lg = p.log[d] = p.log[d] || { n: 0, ok: 0, hint: 0, secs: 0, sets: 0 };
   lg.n += total; lg.ok += full + half; lg.hint += hints; lg.secs += secs; lg.sets++; }
   // 틀린 유형 → 복습 목록
   sc.forEach(x => {
     if (x.wi) { const w = p.wrong.find(w => w.id === x.wi); if (!w) return; if (x.sc === 1) { w.stage++; if (w.stage >= 3) p.wrong = p.wrong.filter(z => z !== w); else w.due = addDays(d, [1, 3, 7][w.stage]); } else { w.stage = 0; w.due = addDays(d, 1); } }
-    else if (x.sc < 1 && !['diag', 'extra', 'quick', 'focus', 'udiag'].includes(r.kind)) p.wrong.push({ id: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), u: x.u, lv: x.lv, stage: 0, due: addDays(d, 1) });
+    else if (x.sc < 1 && !['diag', 'extra', 'quick', 'focus', 'udiag', 'concept'].includes(r.kind)) p.wrong.push({ id: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), u: x.u, lv: x.lv, stage: 0, due: addDays(d, 1) });
   });
   let title = '', msg = '', extra = '', badge = null, rvMsg = '', passCard = null;
   if (r.kind === 'diag') {
@@ -460,6 +460,7 @@ function finishRun() {
     else { const wr = sc.filter(x => x.sc < 1), types = [...new Set(wr.map(x => x.t).filter(Boolean))];
       U0.st = 'open'; U0.badge = false; U0.viaDiag = false; U0.days = 0; U0.reopened = d; U0.firm = { date: d, types, n: wr.length }; // 진행률은 그대로, '다지는 중'
       title = '이 단원은 조금 더 다져요'; msg = `「${U(r.u).title}」에서 ${types.length ? G.josaOf(types.map(t => PROG.typeName(r.u, t)).join(', '), '을') + ' ' : ''}다시 다져요. 그림 설명과 미리보기부터 해요. 지금 단원은 그대로 남아 있어요.`; }
+  } else if (r.kind === 'concept') { title = '개념 카드 끝! 👏'; msg = full === total ? '혼자서 다 맞혔어요. 이제 오늘의 문제에서도 할 수 있어요.' : '틀린 건 괜찮아요. 그림으로 보기를 한 번 더 봐도 좋아요.';
   } else { title = '복습 끝! 👍'; msg = '한 번 더 풀어 보는 게 진짜 실력이에요.'; }
   save();
   const row = { date: d, nick: p.nick, kind: KIND[r.kind], unit: r.kind === 'focus' && r.focus ? FOCUS_C[r.focus.c].name : r.u ? U(r.u).title : '전체', label: r.label, correct: full, half, total, score, hints, mins: Math.round(secs / 60 * 10) / 10, words: [...r.words].join(','), note: title.replace(/[^\p{L}\p{N}\s!]/gu, '').trim() + (sc.some(x => x.fixed) ? ` · 약분 안 한 정답 ${sc.filter(x => x.fixed).length}개` : '') + (r.kind === 'daily' && r.fa ? (r.fa.passed ? ` · 다지기 통과 → 다음 단원${r.fa.next ? ' ' + r.fa.next.title : ''}` : ` · 다지기 ${r.fa.n}/${FIRM_PASS.days}`) : '') + (r.kind === 'quick' && p.units[r.u].firm && p.units[r.u].firm.date === d && p.units[r.u].st !== 'done' ? ` · 다지는 중 · ${p.units[r.u].firm.types.map(t => PROG.typeName(r.u, t)).join(', ')}` : '') };
@@ -786,6 +787,41 @@ function vLesson(uid) {
   setTimeout(() => speak(u.intro + ' ' + ex.steps[0].say), 50);
   $('#bPrev').onclick = () => startRun('preview', uid, itemsFor(p, 'preview', uid));
   const ab = $('#bAsk'); if (ab) ab.onclick = () => askOpen({ u: uid, label: `${u.no}단원 설명`, kind: 'lesson', q: `${u.title}: ${u.intro} (예시: ${ex.q})`, lv: 'easy', seed: 777 + u.no, es: 0, th: 0, tried: '' });
+}
+/* ===== 개념 카드 (시안 12/21) — ① 그림으로 보기 → ② 빈칸 따라 하기 → ③ 혼자 풀기 2문제
+   교재 대신 앱이 개념을 차근차근 맡는다. 그림·음성은 생성기의 steps(fig·say), 숫자도 생성기에서. 한 화면 글은 2줄 이내.
+   진도·연속 일수와 따로(side). 첫 대상: 2단원 약분 */
+const CONCEPT = {
+  u2: { title: '약분', lead: '분수를 더 간단하게 바꾸는 법이에요.', see: 'mid', solve: ['easy', 'mid'],
+    follow: pr => { const v = pr.v; return { top: `{${v.a}/${v.b}}을 [[약분]]해요.`, sub: '위와 아래를 같은 수로 나눠요.',
+      rows: [['똑같이 나눌 가장 큰 수', 'k', v.k], [`위: ${v.a} ÷ 나눌 수 =`, 'x', v.x], [`아래: ${v.b} ÷ 나눌 수 =`, 'y', v.y]],
+      hint: { k: `${v.a}와 ${v.b}를 둘 다 나눌 수 있는 수 중 가장 큰 수예요.`, x: `${v.a}을 나눌 수로 나눠요.`, y: `${v.b}를 나눌 수로 나눠요.` }, end: `{${v.a}/${v.b}} = {${v.x}/${v.y}} 🎉` }; } }
+};
+function vConcept(uid, step) {
+  const C = CONCEPT[uid], u = U(uid), p = P(); if (!C || !u) return go('home');
+  const seed = H32(`${p.id}|concept|${uid}|${today()}`), ex = G.make(uid, C.see, seed), fo = C.follow(G.make(uid, 'mid', (seed ^ 0x51ed) >>> 0));
+  const bar = k => `<div class="cstep">${['그림으로 보기', '따라 하기', '혼자 풀기'].map((t, i) => `<span class="${i === k ? 'on' : i < k ? 'done' : ''}">${i + 1} ${t}</span>`).join('')}</div>`;
+  if (step !== 'follow') {
+    app.innerHTML = head('home') + `<h1>${u.icon} 개념 카드 · ${C.title}</h1>${bar(0)}<p class="sub" style="margin:0 0 8px">${H(C.lead)}</p><div id="pl" class="player"></div>
+    <button class="primary" id="cGo" style="width:100%" hidden>다음: 따라 하기 ▶</button>`;
+    wire();
+    player($('#pl'), ex.steps, { endLabel: '이해했어요 ✓', onEnd: () => { $('#cGo').hidden = false; nudge($('#cGo')); } });
+    $('#cGo').onclick = () => go(`concept/${uid}/follow`);
+    return;
+  }
+  app.innerHTML = head('home') + `<h1>${u.icon} 개념 카드 · ${C.title}</h1>${bar(1)}
+  <div class="card cfol"><p class="cq">${H(fo.top)}</p><p class="sub" style="margin:0 0 10px">${H(fo.sub)}</p>
+  ${fo.rows.map(([lab, k]) => `<label class="crow"><span>${H(lab)}</span><input inputmode="numeric" autocomplete="off" data-k="${k}"></label><p class="chint" id="ch_${k}" hidden></p>`).join('')}
+  <p class="cend" id="cEnd" hidden>${H(fo.end)}</p></div>
+  <button class="primary" id="cChk" style="width:100%">확인</button>
+  <button class="primary" id="cSolve" style="width:100%" hidden>다음: 혼자 풀기 2문제 ▶</button>`;
+  wire();
+  const want = Object.fromEntries(fo.rows.map(r => [r[1], r[2]]));
+  $('#cChk').onclick = () => { let all = true;
+    app.querySelectorAll('.crow input').forEach(inp => { const k = inp.dataset.k, ok = +inp.value === want[k] && inp.value.trim() !== ''; inp.classList.toggle('ok', ok); inp.classList.toggle('no', !ok);
+      const h = $('#ch_' + k); h.hidden = ok; if (!ok) h.innerHTML = H(fo.hint[k]); if (!ok) all = false; });
+    if (all) { $('#cEnd').hidden = false; $('#cChk').hidden = true; $('#cSolve').hidden = false; nudge($('#cSolve')); speak(G.speech(fo.end)); } };
+  $('#cSolve').onclick = () => startRun('concept', uid, uniq(C.solve.map((lv, i) => ({ u: uid, lv, seed: H32(`${p.id}|cs|${uid}|${today()}|${i}`) }))), `${u.no}단원 개념`);
 }
 function vMap() {
   const p = P();
@@ -1643,6 +1679,7 @@ function route() {
   if (h === 'name') return vName();
   if (h === 'run') return routeRun();
   if (h.startsWith('lesson/')) return vLesson(h.split('/')[1]);
+  if (h.startsWith('concept/')) return vConcept(h.split('/')[1], h.split('/')[2]);
   if (h === 'map') return vMap();
   if (h === 'words') return vWords();
   if (h === 'gallery') return vGallery();
