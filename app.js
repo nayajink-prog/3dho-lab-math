@@ -797,13 +797,13 @@ function vLesson(uid) {
 const CONCEPT = {
   u2: { title: '약분', lead: '분수를 더 간단하게 바꾸는 법이에요.', see: 'mid', solve: ['easy', 'mid'],
     follow: pr => { const v = pr.v; return { top: `{${v.a}/${v.b}}을 [[약분]]해요.`, sub: '위와 아래를 같은 수로 나눠요.',
-      rows: [['똑같이 나눌 가장 큰 수', 'k', v.k], [`위: ${v.a} ÷ 나눌 수 =`, 'x', v.x], [`아래: ${v.b} ÷ 나눌 수 =`, 'y', v.y]],
-      hint: { k: `${v.a}와 ${v.b}를 둘 다 나눌 수 있는 수 중 가장 큰 수예요.`, x: `${v.a}을 나눌 수로 나눠요.`, y: `${v.b}를 나눌 수로 나눠요.` }, end: `{${v.a}/${v.b}} = {${v.x}/${v.y}} 🎉` }; } }
+      rows: [[`${v.a}과 ${v.b}를 똑같이 나눌 수 있는 가장 큰 수`, 'k', v.k], [`위: ${v.a} ÷ 나눌 수 =`, 'x', v.x], [`아래: ${v.b} ÷ 나눌 수 =`, 'y', v.y]],
+      hint: { k: `${v.a}와 ${v.b}를 둘 다 나눌 수 있는 수 중 가장 큰 수예요.`, x: `${v.a}을 나눌 수로 나눠요.`, y: `${v.b}를 나눌 수로 나눠요.` }, end: `{${v.a}/${v.b}} = {${v.x}/${v.y}} 🎉`, after: '더 나눌 수 없는 분수를 [[기약분수]]라고 해요.' }; } }
 };
 function vConcept(uid, step) {
   const C = CONCEPT[uid], u = U(uid), p = P(); if (!C || !u) return go('home');
   const seed = H32(`${p.id}|concept|${uid}|${today()}`), ex = G.make(uid, C.see, seed), fo = C.follow(G.make(uid, 'mid', (seed ^ 0x51ed) >>> 0));
-  const bar = k => `<div class="cstep">${['그림으로 보기', '따라 하기', '혼자 풀기'].map((t, i) => `<span class="${i === k ? 'on' : i < k ? 'done' : ''}">${i + 1} ${t}</span>`).join('')}</div>`;
+  const bar = k => `<div class="cstep">${['그림으로 보기', '따라 하기', '혼자 풀기'].map((t, i) => `<span class="${i === k ? 'on' : i < k ? 'done' : ''}">${'①②③'[i]} ${t}</span>`).join('')}</div>`;
   if (step !== 'follow') {
     app.innerHTML = head('home') + `<h1>${u.icon} 개념 카드 · ${C.title}</h1>${bar(0)}<p class="sub" style="margin:0 0 8px">${H(C.lead)}</p><div id="pl" class="player"></div>
     <button class="primary" id="cGo" style="width:100%" hidden>다음: 따라 하기 ▶</button>`;
@@ -815,7 +815,7 @@ function vConcept(uid, step) {
   app.innerHTML = head('home') + `<h1>${u.icon} 개념 카드 · ${C.title}</h1>${bar(1)}
   <div class="card cfol"><p class="cq">${H(fo.top)}</p><p class="sub" style="margin:0 0 10px">${H(fo.sub)}</p>
   ${fo.rows.map(([lab, k]) => `<label class="crow"><span>${H(lab)}</span><input inputmode="numeric" autocomplete="off" data-k="${k}"></label><p class="chint" id="ch_${k}" hidden></p>`).join('')}
-  <p class="cend" id="cEnd" hidden>${H(fo.end)}</p></div>
+  <div id="cEnd" hidden><p class="cend">${H(fo.end)}</p>${fo.after ? `<p class="sub" style="text-align:center;margin:6px 0 0">${H(fo.after)}</p>` : ''}</div></div>
   <button class="primary" id="cChk" style="width:100%">확인</button>
   <button class="primary" id="cSolve" style="width:100%" hidden>다음: 혼자 풀기 2문제 ▶</button>`;
   wire();
@@ -824,7 +824,9 @@ function vConcept(uid, step) {
     app.querySelectorAll('.crow input').forEach(inp => { const k = inp.dataset.k, ok = +inp.value === want[k] && inp.value.trim() !== ''; inp.classList.toggle('ok', ok); inp.classList.toggle('no', !ok);
       const h = $('#ch_' + k); h.hidden = ok; if (!ok) h.innerHTML = H(fo.hint[k]); if (!ok) all = false; });
     if (all) { $('#cEnd').hidden = false; $('#cChk').hidden = true; $('#cSolve').hidden = false; nudge($('#cSolve')); speak(G.speech(fo.end)); } };
-  $('#cSolve').onclick = () => startRun('concept', uid, uniq(C.solve.map((lv, i) => ({ u: uid, lv, seed: H32(`${p.id}|cs|${uid}|${today()}|${i}`) }))), `${u.no}단원 개념`);
+  // 혼자 풀기: 그림·따라 하기 예제와 같은 문제가 나오지 않게 씨앗을 바꿔 가며 고른다
+  const usedQ = new Set([ex.q, G.make(uid, 'mid', (seed ^ 0x51ed) >>> 0).q]);
+  $('#cSolve').onclick = () => startRun('concept', uid, uniq(C.solve.map((lv, i) => { let sd = H32(`${p.id}|cs|${uid}|${today()}|${i}`); for (let k = 0; k < 30 && usedQ.has(G.make(uid, lv, sd).q); k++) sd = (Math.imul(sd, 31) + 7) >>> 0; usedQ.add(G.make(uid, lv, sd).q); return { u: uid, lv, seed: sd }; })), `${u.no}단원 개념`);
 }
 function vMap() {
   const p = P();
