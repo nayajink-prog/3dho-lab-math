@@ -479,10 +479,13 @@ function finishRun() {
       note: `${kind} · 아빠 검토 중 · 자기체크 ${x.wr.self.map(mk).join('')} (${selfT}/${x.wr.cols.length})${x.es ? ' · ' + (ES_STAGE[x.stage] || '') : ''} ⟦${JSON.stringify(data)}⟧` });
   });
   save();
+  // 틀린 문제의 단원에 개념 카드가 있으면 결과 화면에 버튼만(자동으로 띄우지 않음 — 벌처럼 느끼지 않게)
+  const ccU = r.kind === 'diag' || r.kind === 'udiag' ? null : (sc.filter(x => x.sc < 1).map(x => x.u).find(x => CONCEPT[x]) || null);
   syncProg(p); // 진단·단원 확인·복습·빠른 점검·오늘의 문제가 끝나면 진도 줄
   if (!side) setTimeout(() => sendState(p, r.res.some(x => x && x.wr) ? '서술형 제출' : '공부 끝'), 0); // 관리 앱 「아이 화면 보기」가 최신이 되게
   app.innerHTML = head('home') + `${r.kind === 'daily' ? `<div class="card hl" style="text-align:center;border-width:3px"><p style="font-size:1.15rem;font-weight:800;margin:0 0 10px">✅ 답 입력 끝! 마지막 1단계 남았어요</p><button class="primary" id="bPaper" style="width:100%;font-size:1.25rem;padding:18px">${lic(ICON.cam)}풀이 사진 찍고 결과 보내기</button>${alreadyBtn()}<p class="sub" style="margin:8px 0 0">종이에 푼 연습지를 찍어 결과와 함께 가족 단톡방(아빠)에 보내면 오늘 공부 끝이에요.</p></div>` : ''}<div class="card hl" style="text-align:center">${charSvg(badge || full === total ? 'yay' : 'cheer', 110)}<h1>${title}</h1>${badge ? `<div class="badge">🏅</div><p><b>${U(badge).title}</b></p>` : ''}<p>${msg}</p>${rvMsg}
     <div class="stat"><div><b>${full}</b>혼자 맞힘</div><div><b>${half}</b>힌트로 맞힘</div><div><b>${total - full - half}</b>다시 볼 문제</div></div>${extra}</div>
+    ${ccU ? `<div class="card cclink"><p style="margin:0 0 8px">틀린 문제가 있었네요. 원하면 그림으로 다시 볼 수 있어요.</p><button class="ghost" data-go="concept/${ccU}" style="width:100%">개념 카드 볼래? · ${H(CONCEPT[ccU].title)}</button></div>` : ''}
     ${badge ? `<div class="card"><h2>✏️ 내가 선생님</h2><p>${cname()}에게 「${U(badge).title}」을 그림으로 설명해 줄래요?</p><button class="primary" id="bTeach" style="width:100%">그림 그리러 가기</button></div>` : ''}
     <div class="row"><button class="ghost" id="bDad">${r.kind === 'daily' ? '📨 결과 글만 보내기' : '📨 아빠에게 보내기'}</button><button class="${r.kind === 'daily' ? 'ghost' : 'primary'}" data-go="home">홈으로</button></div>
     <button class="ghost" id="bPhoto" style="width:100%;margin-top:8px">📷 그림·영상 찍어서 아빠에게</button>`;
@@ -828,7 +831,7 @@ function vMap() {
   const ic = { locked: '🔒', open: '🔓', learn: '✏️', review: '🔁', done: '🏅' };
   const tx = { locked: '아직 잠겨 있어요', open: '그림 설명부터 시작해요', learn: '연습 중', review: '3일 뒤 복습 기다리는 중', done: '배지 획득!' };
   app.innerHTML = head('home') + `<h1>🗺️ 단원 지도</h1><p class="sub">4~6학년 수학을 한 칸씩 열어 가요.</p>
-  ${[['1부 · 분수', G.UNITS.filter(u => !u.part)], ['2부 · 4~6학년 핵심', G.UNITS.filter(u => u.part)]].map(([h, us], k) => `<h2${k ? ' style="margin-top:16px"' : ''}>${h}</h2>` + us.map(u => { const s = p.units[u.id]; return `<div class="unit ${s.st === 'locked' ? 'locked' : ''}"><span class="st">${ic[s.st]}</span><span class="t"><b>${u.no}. ${u.title}</b><span class="sub">${s.st === 'review' ? (rvDLine(u, s) || `${md(s.due)}에 복습`) : tx[s.st]}${s.fast ? ' · 빠른 통과' : ''}${s.viaDiag ? ' · 진단 통과' : ''}${PROG.unitState(s) === '다지기' ? ' · 🔧 다지는 중' : ''}${s.days ? ` · ${s.days}일 연습` : ''}</span></span>${s.st !== 'locked' ? `<button class="ghost sm" data-l="${u.id}">그림 설명</button>` : ''}</div>`; }).join('')).join('')}`;
+  ${[['1부 · 분수', G.UNITS.filter(u => !u.part)], ['2부 · 4~6학년 핵심', G.UNITS.filter(u => u.part)]].map(([h, us], k) => `<h2${k ? ' style="margin-top:16px"' : ''}>${h}</h2>` + us.map(u => { const s = p.units[u.id]; return `<div class="unit ${s.st === 'locked' ? 'locked' : ''}"><span class="st">${ic[s.st]}</span><span class="t"><b>${u.no}. ${u.title}</b><span class="sub">${s.st === 'review' ? (rvDLine(u, s) || `${md(s.due)}에 복습`) : tx[s.st]}${s.fast ? ' · 빠른 통과' : ''}${s.viaDiag ? ' · 진단 통과' : ''}${PROG.unitState(s) === '다지기' ? ' · 🔧 다지는 중' : ''}${s.days ? ` · ${s.days}일 연습` : ''}</span></span>${s.st !== 'locked' ? `<button class="ghost sm" data-l="${u.id}">그림 설명</button>${CONCEPT[u.id] ? `<button class="ghost sm" data-go="concept/${u.id}">다시 보기</button>` : ''}` : ''}</div>`; }).join('')).join('')}`;
   wire();
   app.querySelectorAll('[data-l]').forEach(b => b.onclick = () => go('lesson/' + b.dataset.l));
 }
