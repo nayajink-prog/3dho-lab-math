@@ -374,7 +374,7 @@ function inputHtml(pr) {
   if (pr.inp === 'dec') return `<div class="ans"><input name="x" inputmode="decimal" autocomplete="off" placeholder="0.?" style="width:120px"></div>`;
   const frac = `<div class="stack">${num('n', '위')}<hr>${num('d', '아래')}</div>`;
   if (pr.inp === 'frac') return `<div class="ans">${frac}</div>`;
-  return `<div class="ans"><div class="whole"><div class="lbl">통째</div>${num('w', ' ')}</div>${frac}</div><p class="sub" style="text-align:center">답이 1보다 작으면 왼쪽 칸은 비워 두세요 · 딱 떨어지면(1, 2…) 왼쪽 칸에만 써요</p>`;
+  return `<div class="ans"><div class="whole"><div class="lbl">통째</div>${num('w', ' ')}</div>${frac}</div><p class="sub" style="text-align:center">1보다 작으면 왼쪽은 비워요 · 답이 1, 2…면 왼쪽에만 써요</p>`;
 }
 function player(el, steps, o = {}) {
   let k = o.startLast ? 0 : 0;
@@ -485,7 +485,7 @@ function finishRun() {
   if (!side) setTimeout(() => sendState(p, r.res.some(x => x && x.wr) ? '서술형 제출' : '공부 끝'), 0); // 관리 앱 「아이 화면 보기」가 최신이 되게
   app.innerHTML = head('home') + `${r.kind === 'daily' ? `<div class="card hl" style="text-align:center;border-width:3px"><p style="font-size:1.15rem;font-weight:800;margin:0 0 10px">✅ 답 입력 끝! 마지막 1단계 남았어요</p><button class="primary" id="bPaper" style="width:100%;font-size:1.25rem;padding:18px">${lic(ICON.cam)}풀이 사진 찍고 결과 보내기</button>${alreadyBtn()}<p class="sub" style="margin:8px 0 0">종이에 푼 연습지를 찍어 결과와 함께 가족 단톡방(아빠)에 보내면 오늘 공부 끝이에요.</p></div>` : ''}<div class="card hl" style="text-align:center">${charSvg(badge || full === total ? 'yay' : 'cheer', 110)}<h1>${title}</h1>${badge ? `<div class="badge">🏅</div><p><b>${U(badge).title}</b></p>` : ''}<p>${msg}</p>${rvMsg}
     <div class="stat"><div><b>${full}</b>혼자 맞힘</div><div><b>${half}</b>힌트로 맞힘</div><div><b>${total - full - half}</b>다시 볼 문제</div></div>${extra}</div>
-    ${ccU ? `<div class="card cclink"><p style="margin:0 0 8px">틀린 문제가 있었네요. 원하면 그림으로 다시 볼 수 있어요.</p><button class="ghost" data-go="concept/${ccU}" style="width:100%">개념 카드 볼래? · ${H(CONCEPT[ccU].title)}</button></div>` : ''}
+    ${ccU ? `<div class="card cclink"><p style="margin:0 0 8px">틀린 문제가 있었네요. 원하면 그림으로 다시 볼 수 있어요.</p><button class="ghost" data-go="concept/${ccU}" style="width:100%">개념 카드 보기 · ${H(CONCEPT[ccU].title)}</button></div>` : ''}
     ${badge ? `<div class="card"><h2>✏️ 내가 선생님</h2><p>${cname()}에게 「${U(badge).title}」을 그림으로 설명해 줄래요?</p><button class="primary" id="bTeach" style="width:100%">그림 그리러 가기</button></div>` : ''}
     <div class="row"><button class="ghost" id="bDad">${r.kind === 'daily' ? '📨 결과 글만 보내기' : '📨 아빠에게 보내기'}</button><button class="${r.kind === 'daily' ? 'ghost' : 'primary'}" data-go="home">홈으로</button></div>
     <button class="ghost" id="bPhoto" style="width:100%;margin-top:8px">📷 그림·영상 찍어서 아빠에게</button>`;
@@ -797,7 +797,7 @@ function vLesson(uid) {
 const CONCEPT = {
   u2: { title: '약분', lead: '분수를 더 간단하게 바꾸는 법이에요.', see: 'mid', solve: ['easy', 'mid'],
     follow: pr => { const v = pr.v; return { top: `{${v.a}/${v.b}}을 [[약분]]해요.`, sub: '위와 아래를 같은 수로 나눠요.',
-      rows: [[`${v.a}과 ${v.b}를 둘 다 나누어떨어지게 하는 가장 큰 수`, 'k', v.k], [`위: ${v.a} ÷ (위 칸의 수) =`, 'x', v.x], [`아래: ${v.b} ÷ (위 칸의 수) =`, 'y', v.y]],
+      rows: [[`${v.a}과 ${v.b}를 둘 다 나누어떨어지게 하는 가장 큰 수`, 'k', v.k], [`분자: ${v.a} ÷ (방금 찾은 수) =`, 'x', v.x], [`분모: ${v.b} ÷ (방금 찾은 수) =`, 'y', v.y]],
       hint: { k: `${v.a}와 ${v.b}를 둘 다 나눌 수 있는 수 중 가장 큰 수예요.`, x: `${v.a}을 나눌 수로 나눠요.`, y: `${v.b}를 나눌 수로 나눠요.` }, end: `{${v.a}/${v.b}} = {${v.x}/${v.y}} 🎉`, after: '더 나눌 수 없는 분수를 [[기약분수]]라고 해요.' }; } }
 };
 function vConcept(uid, step) {
@@ -1060,8 +1060,8 @@ const NEWS_FC_ID = '2026-12-14-fc';
 const fcNewsSeen = () => { try { return localStorage.getItem('m3dho-news-fc') === NEWS_FC_ID; } catch (e) { return true; } };
 const rvNewsSeen = () => { try { return localStorage.getItem('m3dho-news-rv') === NEWS_RV_ID; } catch (e) { return true; } };
 // 1월 안내(12/21 차장님 문구 그대로 · 쉬운 말, 한 줄에 한 가지) — 카드 2장
-const NEWS_J1 = { t: '1월 4일부터 진짜 시작!', b: ['1월 2일까지는 연습이야. 편하게 해.', '12월 31일부터 홈에 「오늘 할 일」 카드가 생겨.', '1월 4일부터 진짜 시작. 월~토는 공부, 일요일은 쉬어.', '저녁 8시 전에 카드 맨 아래 「오늘 보고 보내기」를 눌러 줘.'] };
-const NEWS_J2 = { t: '이렇게 바뀌어', b: ['힌트 없이 10개 중 9개를 맞혀. 이틀 그러면 다음 단원!', '5단원부터는 새 단원 시험 10문제를 먼저 봐. 9개 맞히면 바로 통과!', '이 시험은 하루에 1번만 볼 수 있어.', '못 넘어도 괜찮아. 내일 다시 보면 돼.', '연습지 끝에서 2가지를 꼭 확인해. 분자를 위에 썼니? 약분했니?'] };
+const NEWS_J1 = { t: '1월 4일부터 진짜 시작!', b: ['12월 31일부터 홈에 「오늘 할 일」 카드가 생겨.', '1월 2일까지는 연습이야. 편하게 해.', '1월 4일부터 진짜 시작. 월~토는 공부, 일요일은 쉬어.', '저녁 8시 전에 「오늘 할 일」 맨 아래 「오늘 보고 보내기」를 눌러 줘.'] };
+const NEWS_J2 = { t: '이렇게 바뀌어', b: ['오늘의 문제 10개 중 9개를 힌트 없이 맞히는 날이 이틀 이어지면 다음 단원!', '5단원부터는 새 단원 시험 10문제를 먼저 봐. 9개 맞히면 바로 통과!', '이 시험은 하루에 1번만 볼 수 있어.', '못 넘어도 괜찮아. 내일 다시 보면 돼.', '연습지를 다 풀면 2가지를 확인해. 분수의 위아래를 바꿔 쓰지 않았니? 약분했니?'] };
 const NEWS_J1_ID = '2026-12-21-j1', NEWS_J2_ID = '2026-12-21-j2';
 const seenK = (k, id) => () => { try { return localStorage.getItem(k) === id; } catch (e) { return true; } };
 const j1Seen = seenK('m3dho-news-j1', NEWS_J1_ID), j2Seen = seenK('m3dho-news-j2', NEWS_J2_ID);
