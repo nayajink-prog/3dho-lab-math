@@ -796,9 +796,9 @@ function vLesson(uid) {
    진도·연속 일수와 따로(side). 첫 대상: 2단원 약분 */
 const CONCEPT = {
   u2: { title: '약분', lead: '분수를 더 간단하게 바꾸는 법이에요.', see: 'mid', solve: ['easy', 'mid'],
-    follow: pr => { const v = pr.v; return { top: `{${v.a}/${v.b}}을 [[약분]]해요.`, sub: '위와 아래를 같은 수로 나눠요.',
-      rows: [[`${v.a}과 ${v.b}를 둘 다 나누어떨어지게 하는 가장 큰 수`, 'k', v.k], [`분자: ${v.a} ÷ (방금 찾은 수) =`, 'x', v.x], [`분모: ${v.b} ÷ (방금 찾은 수) =`, 'y', v.y]],
-      hint: { k: `${v.a}와 ${v.b}를 둘 다 나눌 수 있는 수 중 가장 큰 수예요.`, x: `${v.a}을 나눌 수로 나눠요.`, y: `${v.b}를 나눌 수로 나눠요.` }, end: `{${v.a}/${v.b}} = {${v.x}/${v.y}} 🎉`, after: '더 나눌 수 없는 분수를 [[기약분수]]라고 해요.' }; } }
+    follow: pr => { const v = pr.v; return { top: `{${v.a}/${v.b}}을 [[약분]]해요.`, sub: '분자(위)와 분모(아래)를 같은 수로 나눠요.',
+      rows: [[`${v.a}과 ${v.b}를 둘 다 딱 나눌 수 있는 가장 큰 수`, 'k', v.k], [`분자: ${v.a} ÷ (방금 찾은 수) =`, 'x', v.x], [`분모: ${v.b} ÷ (방금 찾은 수) =`, 'y', v.y]],
+      hint: { k: `${v.a}와 ${v.b}를 둘 다 나눌 수 있는 수 중 가장 큰 수예요.`, x: `${v.a}을 나눌 수로 나눠요.`, y: `${v.b}를 나눌 수로 나눠요.` }, end: `{${v.a}/${v.b}} = {${v.x}/${v.y}} 🎉`, after: '분자와 분모를 1 말고 같은 수로 더 나눌 수 없으면 [[기약분수]]예요.' }; } }
 };
 function vConcept(uid, step) {
   const C = CONCEPT[uid], u = U(uid), p = P(); if (!C || !u) return go('home');

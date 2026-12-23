@@ -349,10 +349,10 @@ const G = (() => {
       const w = lv === 'hard' ? ri(R, 2, 3) : ri(R, 1, 2), d = ri(R, 2, lv === 'easy' ? 5 : 8), n = ri(R, 1, d - 1), N = w * d + n;
       const rows = []; for (let i = 0; i < w; i++) rows.push({ n: d, f: 'a'.repeat(d), lab: i === 0 ? `${w}개` : '' }); rows.push({ n: d, f: fill(d, n, 'b'), lab: [n, d] });
       if (toImp) return { t: 'toImp', v: { M: `{${w} ${n}/${d}}` }, q: `[[대분수]] {${w} ${n}/${d}}을 [[가분수]]로 나타내면?`, easy: `통째 막대 ${w}개와 {${n}/${d}}만큼이 있어요. 전부 ${d}조각짜리로 자르면 모두 몇 조각인지 세어 보자는 뜻이에요.`,
-        inp: 'frac', ans: { n: N, d }, rule: 'improper', ansT: gcd(N, d) > 1 ? `{${N / gcd(N, d)}/${d / gcd(N, d)}}` : `{${N}/${d}}`, hint1: `통째 막대 1개는 ${d}조각이에요. 통째 ${w}개는 몇 조각일까요?`,
+        inp: 'frac', ans: { n: N, d }, rule: 'improper', ansT: gcd(N, d) > 1 ? `{${N}/${d}} = {${N / gcd(N, d)}/${d / gcd(N, d)}}` : `{${N}/${d}}`, hint1: `통째 막대 1개는 ${d}조각이에요. 통째 ${w}개는 몇 조각일까요?`,
         steps: [{ fig: bars(rows), say: `{${w} ${n}/${d}}은 통째 막대 ${w}개와 ${d}조각 중 ${n}조각이에요.` }, { fig: bars(rows.map(r => ({ ...r, lab: '' }))), say: `통째 막대 하나는 ${d}조각. ${w}개면 ${w}×${d} = ${w * d}조각이에요.` }, { fig: bars(rows.map(r => ({ ...r, lab: '' }))), say: `남은 ${n}조각까지 더하면 ${w * d} + ${n} = ${N}조각. 그래서 {${N}/${d}} 🎉` }] };
       return { t: 'toMix', v: { I: `{${N}/${d}}` }, q: `[[가분수]] {${N}/${d}}을 [[대분수]]로 나타내면?`, easy: `${d}조각짜리 막대 조각이 ${N}개 있어요. ${d}조각씩 모아서 통째 막대가 몇 개 되고 몇 조각이 남는지 보자는 뜻이에요.`,
-        inp: 'mixed', ans: { n: N, d }, rule: 'mixed', ansT: gcd(n, d) > 1 ? `{${w} ${n / gcd(n, d)}/${d / gcd(n, d)}}` : `{${w} ${n}/${d}}`, hint1: `${N}조각을 ${d}조각씩 묶어 봐요. ${N} ÷ ${d}의 몫이 통째 막대 수예요.`,
+        inp: 'mixed', ans: { n: N, d }, rule: 'mixed', ansT: gcd(n, d) > 1 ? `{${w} ${n}/${d}} = {${w} ${n / gcd(n, d)}/${d / gcd(n, d)}}` : `{${w} ${n}/${d}}`, hint1: `${N}조각을 ${d}조각씩 묶어 봐요. ${N} ÷ ${d}의 몫이 통째 막대 수예요.`,
         steps: [{ fig: bars(rows.map(r => ({ ...r, lab: '' }))), say: `${d}조각짜리 조각이 모두 ${N}개 있어요.` }, { fig: bars(rows), say: `${d}조각씩 묶으면 통째 막대 ${w}개, 남는 조각은 ${n}개예요.` }, { fig: bars(rows), say: `통째 ${w}개와 {${n}/${d}} → {${w} ${n}/${d}} 🎉` }] };
     },
     u6(R, lv) {
@@ -815,7 +815,7 @@ const G = (() => {
     if (p.rule === 'mixed') return '대분수로 답해요';
     if (p.inp === 'dec') return p.rule === 'dec' ? '소수로 답해요' : '수로 답해요 · 소수도 돼요';
     if (p.inp === 'int') return '자연수로 답해요';
-    return p.inp === 'mixed' ? '분수로 답해요 · 대분수도 돼요' : '분수로 답해요';
+    return p.inp === 'mixed' ? '분수로 답해요 · 대분수나 자연수도 돼요' : '분수로 답해요';
   }
   /* ---------- 문장 틀 (12/21~, 같은 틀에 숫자만 바뀌어 틀을 외우는 것을 막기) ----------
      숫자·정답·힌트·그림 풀이는 생성기가 그대로 만들고, 문제 글(q)만 생활 장면 틀 중에서 고른다.
@@ -836,7 +836,7 @@ const G = (() => {
         '끈 $F1 m에서 $F2 m를 잘라 썼어요. 남은 끈은 몇 m일까요?',
         '공원까지 $F1 km예요. $F2 km를 걸었다면 몇 km 남았을까요?',
         '쌀 $F1 kg 중에서 $F2 kg으로 밥을 했어요. 남은 쌀은 몇 kg일까요?',
-        '오늘 책을 $F1권 읽기로 했어요. $F2권을 읽었다면 몇 권 더 읽어야 할까요?',
+        '우유 $F1 L 중 $F2 L를 컵에 따랐어요. 남은 우유는 몇 L일까요?',
         '운동장 트랙 $F1 km 중 $F2 km를 걸었어요. 몇 km 남았을까요?'] },
     u5: {
       toImp: [
