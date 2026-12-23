@@ -374,7 +374,7 @@ function inputHtml(pr) {
   if (pr.inp === 'dec') return `<div class="ans"><input name="x" inputmode="decimal" autocomplete="off" placeholder="0.?" style="width:120px"></div>`;
   const frac = `<div class="stack">${num('n', '위')}<hr>${num('d', '아래')}</div>`;
   if (pr.inp === 'frac') return `<div class="ans">${frac}</div>`;
-  return `<div class="ans"><div class="whole"><div class="lbl">통째</div>${num('w', ' ')}</div>${frac}</div><p class="sub" style="text-align:center">통째 막대가 없으면 왼쪽 칸은 비워 두세요</p>`;
+  return `<div class="ans"><div class="whole"><div class="lbl">통째</div>${num('w', ' ')}</div>${frac}</div><p class="sub" style="text-align:center">답이 1보다 작으면 왼쪽 칸은 비워 두세요 · 딱 떨어지면(1, 2…) 왼쪽 칸에만 써요</p>`;
 }
 function player(el, steps, o = {}) {
   let k = o.startLast ? 0 : 0;
@@ -797,12 +797,14 @@ function vLesson(uid) {
 const CONCEPT = {
   u2: { title: '약분', lead: '분수를 더 간단하게 바꾸는 법이에요.', see: 'mid', solve: ['easy', 'mid'],
     follow: pr => { const v = pr.v; return { top: `{${v.a}/${v.b}}을 [[약분]]해요.`, sub: '위와 아래를 같은 수로 나눠요.',
-      rows: [[`${v.a}과 ${v.b}를 똑같이 나눌 수 있는 가장 큰 수`, 'k', v.k], [`위: ${v.a} ÷ 나눌 수 =`, 'x', v.x], [`아래: ${v.b} ÷ 나눌 수 =`, 'y', v.y]],
+      rows: [[`${v.a}과 ${v.b}를 둘 다 나누어떨어지게 하는 가장 큰 수`, 'k', v.k], [`위: ${v.a} ÷ (위 칸의 수) =`, 'x', v.x], [`아래: ${v.b} ÷ (위 칸의 수) =`, 'y', v.y]],
       hint: { k: `${v.a}와 ${v.b}를 둘 다 나눌 수 있는 수 중 가장 큰 수예요.`, x: `${v.a}을 나눌 수로 나눠요.`, y: `${v.b}를 나눌 수로 나눠요.` }, end: `{${v.a}/${v.b}} = {${v.x}/${v.y}} 🎉`, after: '더 나눌 수 없는 분수를 [[기약분수]]라고 해요.' }; } }
 };
 function vConcept(uid, step) {
   const C = CONCEPT[uid], u = U(uid), p = P(); if (!C || !u) return go('home');
-  const seed = H32(`${p.id}|concept|${uid}|${today()}`), ex = G.make(uid, C.see, seed), fo = C.follow(G.make(uid, 'mid', (seed ^ 0x51ed) >>> 0));
+  const seed = H32(`${p.id}|concept|${uid}|${today()}`), ex = G.make(uid, C.see, seed);
+  let fs0 = (seed ^ 0x51ed) >>> 0; for (let k = 0; k < 30 && G.make(uid, 'mid', fs0).q === ex.q; k++) fs0 = (Math.imul(fs0, 31) + 7) >>> 0; // 따라 하기는 그림 예제와 다른 수로
+  const fPr = G.make(uid, 'mid', fs0), fo = C.follow(fPr);
   const bar = k => `<div class="cstep">${['그림으로 보기', '따라 하기', '혼자 풀기'].map((t, i) => `<span class="${i === k ? 'on' : i < k ? 'done' : ''}">${'①②③'[i]} ${t}</span>`).join('')}</div>`;
   if (step !== 'follow') {
     app.innerHTML = head('home') + `<h1>${u.icon} 개념 카드 · ${C.title}</h1>${bar(0)}<p class="sub" style="margin:0 0 8px">${H(C.lead)}</p><div id="pl" class="player"></div>
@@ -825,7 +827,7 @@ function vConcept(uid, step) {
       const h = $('#ch_' + k); h.hidden = ok; if (!ok) h.innerHTML = H(fo.hint[k]); if (!ok) all = false; });
     if (all) { $('#cEnd').hidden = false; $('#cChk').hidden = true; $('#cSolve').hidden = false; nudge($('#cSolve')); speak(G.speech(fo.end)); } };
   // 혼자 풀기: 그림·따라 하기 예제와 같은 문제가 나오지 않게 씨앗을 바꿔 가며 고른다
-  const usedQ = new Set([ex.q, G.make(uid, 'mid', (seed ^ 0x51ed) >>> 0).q]);
+  const usedQ = new Set([ex.q, fPr.q]);
   $('#cSolve').onclick = () => startRun('concept', uid, uniq(C.solve.map((lv, i) => { let sd = H32(`${p.id}|cs|${uid}|${today()}|${i}`); for (let k = 0; k < 30 && usedQ.has(G.make(uid, lv, sd).q); k++) sd = (Math.imul(sd, 31) + 7) >>> 0; usedQ.add(G.make(uid, lv, sd).q); return { u: uid, lv, seed: sd }; })), `${u.no}단원 개념`);
 }
 function vMap() {
@@ -1058,8 +1060,8 @@ const NEWS_FC_ID = '2026-12-14-fc';
 const fcNewsSeen = () => { try { return localStorage.getItem('m3dho-news-fc') === NEWS_FC_ID; } catch (e) { return true; } };
 const rvNewsSeen = () => { try { return localStorage.getItem('m3dho-news-rv') === NEWS_RV_ID; } catch (e) { return true; } };
 // 1월 안내(12/21 차장님 문구 그대로 · 쉬운 말, 한 줄에 한 가지) — 카드 2장
-const NEWS_J1 = { t: '1월 4일부터 진짜 시작!', b: ['지금은 연습이야. 편하게 해.', '12월 31일~1월 2일은 미리 해 보는 날이야.', '1월 4일부터 진짜 시작. 월~토는 공부, 일요일은 쉬어.', '저녁 8시 전에 「오늘 보고 보내기」를 한 번 눌러 줘.'] };
-const NEWS_J2 = { t: '이렇게 바뀌어', b: ['힌트 없이 10개 중 9개 이상 맞히는 날이 2번 이어지면 다음 단원으로 가.', '5단원부터는 새 단원 시험 10문제를 먼저 봐. 9개 맞히면 바로 통과!', '이 시험은 하루에 1번만 볼 수 있어.', '연습지 끝에서 2가지를 꼭 확인해. 분자를 위에 썼니? 약분했니?', '영어를 했는데 표시가 안 되면 「영어 Day 했어요」를 눌러.', '풀이를 설명해 주는 목소리가 곧 생겨.', '못 넘어도 괜찮아. 내일 다시 보면 돼.'] };
+const NEWS_J1 = { t: '1월 4일부터 진짜 시작!', b: ['1월 2일까지는 연습이야. 편하게 해.', '12월 31일부터 홈에 「오늘 할 일」 카드가 생겨.', '1월 4일부터 진짜 시작. 월~토는 공부, 일요일은 쉬어.', '저녁 8시 전에 카드 맨 아래 「오늘 보고 보내기」를 눌러 줘.'] };
+const NEWS_J2 = { t: '이렇게 바뀌어', b: ['힌트 없이 10개 중 9개를 맞혀. 이틀 그러면 다음 단원!', '5단원부터는 새 단원 시험 10문제를 먼저 봐. 9개 맞히면 바로 통과!', '이 시험은 하루에 1번만 볼 수 있어.', '못 넘어도 괜찮아. 내일 다시 보면 돼.', '연습지 끝에서 2가지를 꼭 확인해. 분자를 위에 썼니? 약분했니?'] };
 const NEWS_J1_ID = '2026-12-21-j1', NEWS_J2_ID = '2026-12-21-j2';
 const seenK = (k, id) => () => { try { return localStorage.getItem(k) === id; } catch (e) { return true; } };
 const j1Seen = seenK('m3dho-news-j1', NEWS_J1_ID), j2Seen = seenK('m3dho-news-j2', NEWS_J2_ID);
@@ -1113,10 +1115,10 @@ const tm = s => { const [h, m] = String(s || '0:0').split(':').map(Number); retu
 const mt = n => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
 const nowHM = () => { const d = new Date(); return mt(d.getHours() * 60 + d.getMinutes()); };
 const PT = { free: { e: '🟩', n: '자유', c: 'pf' }, study: { e: '🟦', n: '독서실·수학', c: 'ps' }, game: { e: '🟨', n: '닌텐도', c: 'pg' } };
-const DEF_RULES = [{ t: '독서실에서 연습지 1장', pen: '' }, { t: '9시 전에 답 입력과 사진', pen: '' }, { t: '수학 끝나기 전엔 닌텐도 안 하기', pen: '' }];
+const DEF_RULES = [{ t: '독서실에서 연습지 1장', pen: '' }, { t: '8시 전에 답 입력과 사진', pen: '' }, { t: '수학 끝나기 전엔 닌텐도 안 하기', pen: '' }];
 const DEF_SAFE = ['실명·학교·사는 곳·얼굴 사진 올리지 않기', '개인톡·만나자는 제안은 바로 아빠에게', '모르는 링크 누르지 않기'];
 // 하교는 보통 17시(차장님 확인). 독서실 시간은 가정값 → 일요일 작전 회의 때 아이가 고친다
-const DEF_PLAN = { from: '17:00', to: '22:30', due: '20:30', blocks: [{ k: 'free', a: '17:00', b: '17:30', n: '자유' }, { k: 'study', a: '17:30', b: '19:30', n: '독서실·수학' }, { k: 'free', a: '19:30', b: '20:00', n: '자유' }, { k: 'game', a: '20:30', b: '21:30', n: '닌텐도' }] };
+const DEF_PLAN = { from: '17:00', to: '22:30', due: '20:00', blocks: [{ k: 'free', a: '17:00', b: '17:30', n: '자유' }, { k: 'study', a: '17:30', b: '19:30', n: '독서실·수학' }, { k: 'free', a: '19:30', b: '20:00', n: '자유' }, { k: 'game', a: '20:30', b: '21:30', n: '닌텐도' }] };
 const isGameRule = t => /닌텐도|게임/.test(t || '');
 // "어기면"이 닌텐도 시간 줄이기면 줄일 분(예: "다음 날 닌텐도 30분 줄이기", "닌텐도 1시간 빼기")
 const cutMin = pen => { pen = pen || ''; if (!/닌텐도|게임/.test(pen) || !/줄|빼|없/.test(pen)) return 0; const h = /(\d+)\s*시간/.exec(pen), m = /(\d+)\s*분/.exec(pen); return (h ? +h[1] * 60 : 0) + (m ? +m[1] : 0) || 30; };
