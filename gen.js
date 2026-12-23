@@ -331,7 +331,9 @@ const G = (() => {
       const sameD = b === d;
       const steps = [];
       steps.push({ fig: bars([{ n: b, f: fill(b, a), lab: [a, b] }, { n: d, f: fill(d, c, 'b'), lab: [c, d] }]), say: sameD ? `두 분수의 조각 크기가 같아요.` : `조각 크기가 달라서 바로 ${op === '+' ? '더할' : '뺄'} 수 없어요.` });
-      if (!sameD) steps.push({ fig: bars([{ n: L, f: fill(L, A2), lab: [A2, L] }, { n: L, f: fill(L, C2, 'b'), lab: [C2, L] }]), say: `둘 다 ${L}조각으로 잘라요([[통분]]). {${a}/${b}} = {${A2}/${L}}, {${c}/${d}} = {${C2}/${L}}` });
+      if (!sameD) { // 이미 L조각인 분수는 '12분의 3은 12분의 3'처럼 같은 말을 반복하지 않게 바뀌는 분수만 말한다(12/23 성우 검수)
+        const conv = [[a, b, A2], [c, d, C2]].filter(([, y]) => y !== L);
+        steps.push({ fig: bars([{ n: L, f: fill(L, A2), lab: [A2, L] }, { n: L, f: fill(L, C2, 'b'), lab: [C2, L] }]), say: conv.length === 2 ? `둘 다 ${L}조각으로 잘라요([[통분]]). {${a}/${b}} = {${A2}/${L}}, {${c}/${d}} = {${C2}/${L}}` : `둘 다 ${L}조각으로 잘라요. 이걸 [[통분]]이라고 해요. {${conv[0][0]}/${conv[0][1]}}은 {${conv[0][2]}/${L}}이 돼요.` }); }
       if (op === '+') {
         const rows = N <= L ? [{ n: L, f: 'a'.repeat(A2) + 'b'.repeat(C2), lab: [N, L] }] : [{ n: L, f: ('a'.repeat(A2) + 'b'.repeat(C2)).slice(0, L) }, { n: L, f: ('a'.repeat(A2) + 'b'.repeat(C2)).slice(L) }];
         steps.push({ fig: bars(rows), say: `같은 크기 조각끼리 모으면 ${A2} + ${C2} = ${N}조각. {${N}/${L}}이에요.${N > L ? ' 막대 하나를 넘었어요!' : ''}` });
