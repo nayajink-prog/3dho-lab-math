@@ -158,14 +158,14 @@ function uniq(items) {
 // 단원 확인 도전이 열리는 오늘의 문제 일수(2 → 4: 단원당 5~6일, 개념을 충분히 다지고 넘어가기)
 const CHECK_DAYS = 4;
 /* ===== 다지는 중 → 다음 단원 (12/21 승인) =====
-   '다지는 중' 단원에서 오늘의 문제를 연속 2번 90% 이상(혼자 맞힘 기준) + 힌트 0개로 끝내면 그 단원은 완료로 보고 다음 단원으로 넘어간다.
+   '다지는 중' 단원에서 오늘의 문제를 연속 2번 90% 이상(혼자 맞힘 기준) + 힌트 1개까지(12/24 변경, 전엔 0개)로 끝내면 그 단원은 완료로 보고 다음 단원으로 넘어간다.
    '연속'은 오늘의 문제를 푼 날 기준(일요일 쉬는 날이 끼어도 끊기지 않음). 조건을 못 채운 날이 있으면 0부터 다시.
    안전장치: 그 단원에서 헷갈렸던 유형(빠른 점검 firm.types) 2개까지를 복습 목록(p.wrong, 유형 지정 t)에 넣어 다음 오늘의 문제에 섞는다. */
-const FIRM_PASS = { days: 2, rate: 0.9 };
+const FIRM_PASS = { days: 2, rate: 0.9, maxHints: 1 }; // 12/24 차장님: 혼자 맞힘 90% 이상이면 힌트 1개까지 허용
 function firmAdvance(p, uid, rate, hints, d) {
   const U0 = p.units[uid];
   if (PROG.unitState(U0) !== '다지기') return null;
-  const ok = rate >= FIRM_PASS.rate && hints === 0, fs = U0.fstreak || { n: 0 };
+  const ok = rate >= FIRM_PASS.rate && hints <= FIRM_PASS.maxHints, fs = U0.fstreak || { n: 0 };
   if (fs.last === d) return { n: fs.n, passed: false }; // 같은 날 두 번 세지 않는다
   U0.fstreak = { n: ok ? fs.n + 1 : 0, last: d };
   if (U0.fstreak.n < FIRM_PASS.days) return { n: U0.fstreak.n, passed: false };
