@@ -439,7 +439,7 @@ function finishRun() {
     title = '거의 끝! 📷 풀이 사진만 보내면 돼요'; msg = `종이에 푼 연습지를 찍어서 아빠에게 보내면 오늘 공부 끝이에요. ${streak(p)}일째 이어서 하고 있어요.`;
     const fa = firmAdvance(p, r.u, total ? full / total : 0, hints, d); r.fa = fa;
     if (fa && fa.passed) extra = `<p><b>🎉 다지기 끝!</b> 이틀 이어서 혼자 90% 이상 맞혔어요. 「${U(r.u).title}」${G.josaOf(U(r.u).title, '은').slice(U(r.u).title.length)} 완료!${fa.next ? ` 이제 ${fa.next.no}. ${G.josaOf(fa.next.title, '으로')} 넘어가요.` : ''}</p><p class="sub">헷갈렸던 유형은 다음 오늘의 문제에 1~2문제 섞어서 한 번 더 볼게요.</p>`;
-    else if (fa) extra = (fa.n ? `<p style="margin-top:12px"><b>🔧 다지기: 오늘 성공!</b> 다음 오늘의 문제도 성공하면 다음 단원으로 가요. (2번 중 1번 성공)</p>` : `<p style="margin-top:12px"><b>🔧 다지기:</b> 오늘은 ${total}개 중 ${Math.ceil(total * FIRM_PASS.rate - 1e-9)}개가 필요했는데 혼자 ${full}개 맞혔어요. 성공한 날이 이틀 이어지면 돼요. 다음에 또 해 봐요.</p>`);
+    else if (fa) extra = (fa.n ? `<p style="margin-top:12px"><b>🔧 다지기: 오늘 성공!</b> 다음 오늘의 문제도 성공하면 다음 단원으로 가요. (2번 중 1번 성공)</p>` : `<p style="margin-top:12px"><b>🔧 다지기:</b> 오늘은 ${total}개 중 ${Math.ceil(total * FIRM_PASS.rate - 1e-9)}개가 필요했는데 혼자 ${full}개 맞혔어요. 성공은 이어서 세는 거라 다시 0번부터예요. 두 번 연달아 성공하면 돼요.</p>`);
     else if (U0.days >= CHECK_DAYS && U0.st === 'learn') extra = `<p class="sub">이제 「단원 확인 도전」을 할 수 있어요. (10문제 중 8개)</p>`;
     else if (U0.st === 'learn') extra = `<p class="sub">「단원 확인 도전」까지 오늘의 문제 ${CHECK_DAYS - U0.days}일 더 (${U0.days}/${CHECK_DAYS}일)</p>`;
   } else if (r.kind === 'check') {
