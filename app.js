@@ -193,7 +193,7 @@ function lvForType(u, t) { for (const lv of ['mid', 'easy', 'hard']) for (let k 
 // 12/23·12/29 소급(12/30 차장님 승인, 한 번만): 두 날 모두 새 기준(혼자 90%·힌트 1개까지) 통과였는데 옛 기준으로 0이 저장됐다.
 // '다지는 중' 단원이고 fstreak.last가 12/29·n이 0일 때만 다지기 통과로 처리(firmPass 그대로). last가 다르면(12/30 이후 새 기록이 먼저 쌓였으면) 아무것도 안 함
 // p.mig.f1229 표시로 다시 돌지 않는다. 넘어간 경우 홈에 한 번 안내(p.mig.f1229note)
-const MIG1229_NOTE = (f, n) => `규칙이 바뀌어서 12월 23일과 29일이 모두 성공이 됐어요. ${f.no}단원 다지기 끝! 하던 ${n.no}단원으로 돌아왔어요.`; // [초안 · 승인 대기]
+const MIG1229_NOTE = (f, n) => `규칙이 바뀌어서 12월 23일과 29일이 모두 성공이 됐어요. ${f.no}단원 다지기 끝! 하던 ${n.no}단원으로 돌아왔어요.`; // 12/30 차장님 승인 문구
 function firmMig1229(p) {
   p.mig = p.mig || {}; if (p.mig.f1229) return;
   p.mig.f1229 = 1;
@@ -1083,7 +1083,7 @@ const fcNewsSeen = () => { try { return localStorage.getItem('m3dho-news-fc') ==
 const rvNewsSeen = () => { try { return localStorage.getItem('m3dho-news-rv') === NEWS_RV_ID; } catch (e) { return true; } };
 // 1월 안내(12/21 차장님 문구 그대로 · 쉬운 말, 한 줄에 한 가지) — 카드 2장
 const NEWS_J1 = { t: '1월 4일부터 진짜 시작!', b: ['12월 31일부터 홈에 「오늘 할 일」 카드가 생겨.', '1월 2일까지는 연습이야. 편하게 해.', '1월 4일부터 진짜 시작. 월~토는 공부, 일요일은 쉬어.', '저녁 8시 전에 「오늘 할 일」 맨 아래 「오늘 보고 보내기」를 눌러 줘.'] };
-const NEWS_J2 = { t: '이렇게 바뀌어', b: ['오늘의 문제 10개 중 9개를 힌트 없이 맞히는 날이 이틀 이어지면 다음 단원!', '5단원부터는 새 단원 시험 10문제를 먼저 봐. 9개 맞히면 바로 통과!', '이 시험은 하루에 1번만 볼 수 있어.', '못 넘어도 괜찮아. 내일 다시 보면 돼.', '연습지를 다 풀면 2가지를 확인해. 분수의 위아래를 바꿔 쓰지 않았니? 약분했니?'] };
+const NEWS_J2 = { t: '이렇게 바뀌어', b: ['오늘의 문제 10개 중 9개를 혼자 맞히면 성공(힌트는 1개까지)! 문제 푼 날 2번 연달아 성공하면 다음 단원!', '5단원부터는 새 단원 시험 10문제를 먼저 봐. 9개 맞히면 바로 통과!', '이 시험은 하루에 1번만 볼 수 있어.', '못 넘어도 괜찮아. 내일 다시 보면 돼.', '연습지를 다 풀면 2가지를 확인해. 분수의 위아래를 바꿔 쓰지 않았니? 약분했니?'] };
 const NEWS_J1_ID = '2026-12-21-j1', NEWS_J2_ID = '2026-12-21-j2';
 const seenK = (k, id) => () => { try { return localStorage.getItem(k) === id; } catch (e) { return true; } };
 const j1Seen = seenK('m3dho-news-j1', NEWS_J1_ID), j2Seen = seenK('m3dho-news-j2', NEWS_J2_ID);
