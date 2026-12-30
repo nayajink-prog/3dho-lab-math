@@ -47,7 +47,9 @@
   function progMemo(UNITS, units) {
     const xs = UNITS.map(x => { const u = units[x.id], st = unitState(u); return { id: x.id, st, pct: unitPct(u, st), firm: st === '다지기' && u.firm && u.firm.types ? u.firm.types : null }; });
     const done = xs.filter(x => DONE(x.st)).length, pct = Math.round(xs.reduce((a, x) => a + x.pct, 0) / xs.length);
-    return { done, pct, memo: xs.map(x => `${x.id}:${x.st}${x.pct}${x.firm && x.firm.length ? `[${x.firm.join(',')}]` : ''}`).join(' ') };
+    // 진단으로 건너뛴 단원의 빠른 점검(통과·불합격·남음만, 점수는 넣지 않음). parseProg는 모르는 조각을 건너뛰어 예전 화면도 그대로 읽는다
+    const qc = UNITS.map(x => { const u = units[x.id], q = u && u.qc; if (!u || (q && q.via === 'ud') || (!q && !u.viaDiag)) return ''; return `${x.id}=${!q ? '남음' : q.score >= 4 ? '통과' : '불합격'}`; }).filter(Boolean);
+    return { done, pct, memo: xs.map(x => `${x.id}:${x.st}${x.pct}${x.firm && x.firm.length ? `[${x.firm.join(',')}]` : ''}`).join(' ') + (qc.length ? ` 점검:${qc.join(',')}` : '') };
   }
   const PROG_LABEL = { '완료': '완료', '진단': '진단 통과', '복습': '3일 뒤 복습', '연습': '연습 중', '다지기': '다지는 중', '다시': '다지는 중', '시작': '시작 전', '잠김': '대기' };
   function parseProg(note) {
