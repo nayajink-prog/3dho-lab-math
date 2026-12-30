@@ -582,12 +582,13 @@ function alreadySent() {
   $('#asYes').onclick = () => { closeSheet(); markPhoto(P(), '카톡으로 이미 보냄(아이가 확인)'); go('wrap'); toast(ALREADY_SENT.done); };
 }
 function paperPhoto(row) {
-  if (tdOn()) return todayReport(P()); // 방학 「오늘 할 일」 동안은 과목별 보내기를 「오늘 보고 보내기」 하나로
+  // 수학 사진 버튼은 수학 사진만 보낸다(12/30). 하루 보고 창을 열면 구몬·영어 전인데도 보고 완료로 남아서, 하루 보고는 홈 「오늘 보고 보내기」에서만
   const p = P(), set = p.sets.daily;
   if (!set) return;
   row = row || set.row || null;
   const onSent = () => {
     if (!markPhoto(p) && !(set.photo && set.date === today())) return location.hash === '#home' ? route() : go('home');
+    if (tdOn()) { if ((location.hash.slice(1) || 'home') === 'home') vHome(); else go('home'); toast('풀이 사진 보냈어요!'); return; } // 방학: 구몬·영어·보고가 남아 있을 수 있어 홈으로
     go('wrap'); toast('풀이 사진 보냈어요! 이제 1분 마무리만 남았어요 🌙');
   };
   pickMedia(`${set.label} 풀이`, onSent, 'image/*', file => photoSheet(file, `${set.label} 풀이 사진`, row, onSent));
@@ -1625,7 +1626,7 @@ function todayReport(p) {
     $('#trDone').onclick = () => {
       const D = tdDay(p, d), m = mathOf(p, d), g = gumonOf(p, d), e = engEff(p, d);
       D.report = { at: new Date().toISOString() }; save();
-      const sum = { d, math: m.state, label: m.label || '', gumon: g.n, gumonPhoto: g.photo, eng: e.state, engDay: e.day != null ? e.day : '', ...(e.src === 'self' ? { engSelf: true } : {}), focus: (p.focus && p.focus.sets[d]) || 0, mathPhoto: !!TD_FILES.math, week: weekFull(p, d), focusWeek: weekFocus(p, d), trial: !tdLive() };
+      const sum = { d, math: m.state, label: m.label || '', gumon: g.n, gumonPhoto: g.photo, eng: e.state, engDay: e.day != null ? e.day : '', ...(e.src === 'self' ? { engSelf: true } : {}), focus: (p.focus && p.focus.sets[d]) || 0, mathPhoto: !!TD_FILES.math || !!(p.sets && p.sets.daily && p.sets.daily.date === d && p.sets.daily.photo), week: weekFull(p, d), focusWeek: weekFocus(p, d), trial: !tdLive() };
       sendRow({ date: d, nick: p.nick, kind: '하루 요약', unit: '', label: d, correct: '', half: '', total: '', score: '', hints: '', mins: '', words: '', note: `수학 ${TD_T.st[m.state]} · 구몬 ${g.n}장 · 영어 ${TD_T.st[e.state]}${e.src === 'self' ? '(직접 체크)' : ''} · 집중 ${sum.focus}세트 ⟦${JSON.stringify(sum)}⟧` });
       closeSheet(); toast(TD_T.rSaved); if ((location.hash.slice(1) || 'home') === 'home') vHome(); else go('home');
     };
