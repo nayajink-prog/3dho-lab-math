@@ -749,12 +749,14 @@ function vHome() {
       ${set.extra ? (set.extra.done ? `<p class="sub" style="margin:8px 0 0">➕ 추가 연습지 ${set.extra.label} 끝 ✓</p>` : `<button class="ghost sm" id="bExtra" style="width:100%;margin-top:8px">➕ 추가 연습지 답 입력 (선택 · ${set.extra.label})</button>`) : ''}</div>`;
       const firmU = PROG.unitState(p.units[u.id]) === '다지기'; // (가) 12/30: 다지는 중 단원은 단원 확인 도전을 숨겨 길을 하나로
       if (firmU) { }
-      else if (u.id === set.u && p.units[u.id].st === 'learn' && p.units[u.id].days >= CHECK_DAYS) main += `<div class="card"><h2>🎯 단원 확인 도전</h2><p class="sub">10문제 중 8개 (힌트를 연 문제는 반 개로 쳐요)</p><button class="ghost" id="bCheck" style="width:100%">도전하기</button></div>`;
+      else if (u.id === set.u && p.units[u.id].st === 'learn' && p.units[u.id].days >= CHECK_DAYS) main += `<div class="card"><h2>🎯 단원 확인 도전</h2><p class="sub">여기를 눌러서 통과해야 다음 단원으로 가요. 10문제 중 8개를 맞히면 통과! (힌트를 연 문제는 반 개로 쳐요)</p><button class="ghost" id="bCheck" style="width:100%">도전하기</button></div>`;
       else if (u.id === set.u && p.units[u.id].st === 'learn') main += `<p class="sub" style="text-align:center;margin:-4px 0 12px">🎯 단원 확인 도전까지 오늘의 문제 ${CHECK_DAYS - p.units[u.id].days}일 더 (${p.units[u.id].days}/${CHECK_DAYS}일)</p>`;
     } else if (!u && !rv.length) main += `<div class="card hl"><h2>🏆 16단원 모두 완료!</h2><p>4~6학년 핵심 단원을 다 끝냈어요. 복습과 「내가 선생님」 그림으로 실력을 지켜요.</p></div>`;
     // 진단으로 건너뛴 단원 빠른 점검: 하루 1단원, 힌트 없이 5문제
     const qcU = G.UNITS.find(x => p.units[x.id].viaDiag && !p.units[x.id].qc), qcToday = G.UNITS.some(x => p.units[x.id].qc && p.units[x.id].qc.date === today());
-    if (qcU && !qcToday) main += `<div class="card"><h2>⚡ 빠른 점검 · ${qcU.no}. ${qcU.title}</h2><p class="sub" style="margin:0 0 8px">진단으로 건너뛴 단원을 잊지 않았는지 힌트 없이 5문제만 봐요. 4개 이상 맞히면 그대로, 3개 이하면 그림 설명부터 다시 해요.</p><button class="ghost" id="bQuick" style="width:100%">빠른 점검 (5문제)</button></div>`;
+    // 12/30 차장님 승인: 4단원을 하는 중이면(단원 확인 도전 통과 전) 숨긴다. 먼저 했다가 떨어지면 그 단원으로 돌아가 4단원이 멈추기 때문. 통과 기준은 그대로
+    const u4 = p.units.u4, qcHold = !!u4 && ['open', 'learn'].includes(u4.st) && PROG.unitState(u4) !== '다지기';
+    if (qcU && !qcToday && !qcHold) main += `<div class="card"><h2>⚡ 빠른 점검 · ${qcU.no}. ${qcU.title}</h2><p class="sub" style="margin:0 0 8px">진단으로 건너뛴 단원을 잊지 않았는지 힌트 없이 5문제만 봐요. 4개 이상 맞히면 그대로, 3개 이하면 그림 설명부터 다시 해요.</p><button class="ghost" id="bQuick" style="width:100%">빠른 점검 (5문제)</button></div>`;
     if (wrongDue && (!set || set.done)) main += `<div class="card"><h2>🔁 다시 볼 문제 ${wrongDue}개</h2><button class="ghost" id="bWrong" style="width:100%">복습하기</button></div>`;
   }
   const badges = G.UNITS.filter(x => p.units[x.id].badge).length;
@@ -1083,21 +1085,24 @@ const fcNewsSeen = () => { try { return localStorage.getItem('m3dho-news-fc') ==
 const rvNewsSeen = () => { try { return localStorage.getItem('m3dho-news-rv') === NEWS_RV_ID; } catch (e) { return true; } };
 // 1월 안내(12/21 차장님 문구 그대로 · 쉬운 말, 한 줄에 한 가지) — 카드 2장
 const NEWS_J1 = { t: '1월 4일부터 진짜 시작!', b: ['12월 31일부터 홈에 「오늘 할 일」 카드가 생겨.', '1월 2일까지는 연습이야. 편하게 해.', '1월 4일부터 진짜 시작. 월~토는 공부, 일요일은 쉬어.', '저녁 8시 전에 「오늘 할 일」 맨 아래 「오늘 보고 보내기」를 눌러 줘.'] };
-const NEWS_J2 = { t: '이렇게 바뀌어', b: ['오늘의 문제 10개 중 9개를 혼자 맞히면 성공(힌트는 1개까지)! 문제 푼 날 2번 연달아 성공하면 다음 단원!', '5단원부터는 새 단원 시험 10문제를 먼저 봐. 9개 맞히면 바로 통과!', '이 시험은 하루에 1번만 볼 수 있어.', '못 넘어도 괜찮아. 내일 다시 보면 돼.', '연습지를 다 풀면 2가지를 확인해. 분수의 위아래를 바꿔 쓰지 않았니? 약분했니?'] };
+const NEWS_J2 = { t: '이렇게 바뀌어', b: ['「다지는 중」 단원은 오늘의 문제 10개 중 9개를 혼자 맞히면 성공(힌트는 1개까지)! 문제 푼 날 2번 연달아 성공하면 다음 단원!', '5단원부터는 새 단원 시험 10문제를 먼저 봐. 9개 맞히면 바로 통과!', '이 시험은 하루에 1번만 볼 수 있어.', '못 넘어도 괜찮아. 내일 다시 보면 돼.', '연습지를 다 풀면 2가지를 확인해. 분수의 위아래를 바꿔 쓰지 않았니? 약분했니?'] };
+// 4단원 버튼 안내(12/30 차장님 승인 문구)
+const NEWS_B4 = { t: '4단원부터는 버튼을 눌러야 넘어가', ok: '알겠어!', b: ['오늘의 문제를 4일 풀면 홈에 「단원 확인 도전」이 떠.', '그 버튼을 눌러서 10문제 중 8개를 맞히면 다음 단원이 열려. 힌트를 연 문제는 반 개야. 못 넘으면 내일 또 해 보자.', '5단원부터는 새 단원 시험이 먼저야. 통과하면 바로 다음 단원! 못 넘으면 4일 풀고 이 버튼을 눌러.', '2번 연달아 성공해서 넘어가는 건 「다지는 중」 단원만이야.', '「빠른 점검」은 4단원 「단원 확인 도전」에 통과한 다음에 해.'] };
+const NEWS_B4_ID = '2026-12-30-b4';
 const NEWS_J1_ID = '2026-12-21-j1', NEWS_J2_ID = '2026-12-21-j2';
 const seenK = (k, id) => () => { try { return localStorage.getItem(k) === id; } catch (e) { return true; } };
-const j1Seen = seenK('m3dho-news-j1', NEWS_J1_ID), j2Seen = seenK('m3dho-news-j2', NEWS_J2_ID);
+const j1Seen = seenK('m3dho-news-j1', NEWS_J1_ID), j2Seen = seenK('m3dho-news-j2', NEWS_J2_ID), b4Seen = seenK('m3dho-news-b4', NEWS_B4_ID);
 const NEWS_NP_ID = '2026-12-11-np';
 const npNewsSeen = () => { try { return localStorage.getItem('m3dho-news-np') === NEWS_NP_ID; } catch (e) { return true; } };
-const newsSeen = () => { try { return localStorage.getItem('m3dho-news') === NEWS_ID && npNewsSeen() && rvNewsSeen() && fcNewsSeen() && j1Seen() && j2Seen(); } catch (e) { return true; } };
+const newsSeen = () => { try { return localStorage.getItem('m3dho-news') === NEWS_ID && npNewsSeen() && rvNewsSeen() && fcNewsSeen() && j1Seen() && j2Seen() && b4Seen(); } catch (e) { return true; } };
 function showNews(i) {
   if (!$('#sheetIn')) return;
   // 12월 10일 카드를 이미 본 아이에게는 새 프린터 카드 1장만
   // 12월 10일 카드를 이미 본 아이에게는 아직 안 본 새 카드(복습 날·프린터)만 한 장씩
   const oldSeen = (() => { try { return localStorage.getItem('m3dho-news') === NEWS_ID; } catch (e) { return false; } })();
-  const extras = [[NEWS_J1, 'm3dho-news-j1', NEWS_J1_ID, j1Seen], [NEWS_J2, 'm3dho-news-j2', NEWS_J2_ID, j2Seen], [NEWS_FC, 'm3dho-news-fc', NEWS_FC_ID, fcNewsSeen], [NEWS_RV, 'm3dho-news-rv', NEWS_RV_ID, rvNewsSeen], [NEWS_NP, 'm3dho-news-np', NEWS_NP_ID, npNewsSeen]].filter(x => !x[3]());
+  const extras = [[NEWS_J1, 'm3dho-news-j1', NEWS_J1_ID, j1Seen], [NEWS_J2, 'm3dho-news-j2', NEWS_J2_ID, j2Seen], [NEWS_B4, 'm3dho-news-b4', NEWS_B4_ID, b4Seen], [NEWS_FC, 'm3dho-news-fc', NEWS_FC_ID, fcNewsSeen], [NEWS_RV, 'm3dho-news-rv', NEWS_RV_ID, rvNewsSeen], [NEWS_NP, 'm3dho-news-np', NEWS_NP_ID, npNewsSeen]].filter(x => !x[3]());
   if (!i && oldSeen && extras.length) { const [c, key, id] = extras[0], b = t => hx(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'), more = extras.length > 1;
-    sheet(`<div class="news"><div class="hello">${charSvg('yay', 64)}<h2 style="margin:0">${hx(c.t)}</h2></div>${c.b.map(x => `<p>${b(x)}</p>`).join('')}<div class="row" style="margin-top:12px"><button class="primary" id="nNext">${more ? '다음 ▶' : '알겠어! 시작하기'}</button></div></div>`);
+    sheet(`<div class="news"><div class="hello">${charSvg('yay', 64)}<h2 style="margin:0">${hx(c.t)}</h2></div>${c.b.map(x => `<p>${b(x)}</p>`).join('')}<div class="row" style="margin-top:12px"><button class="primary" id="nNext">${more ? '다음 ▶' : c.ok || '알겠어! 시작하기'}</button></div></div>`);
     $('#shClose').hidden = true; $('#nNext').onclick = () => { try { localStorage.setItem(key, id); } catch (e) { } if (more) showNews(0); else closeSheet(); }; return; }
   i = i || 0; const c = NEWS[i], last = i === NEWS.length - 1, b = t => hx(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
   sheet(`<div class="news"><p class="sub" style="margin:0 0 6px">새로 바뀐 점 ${i + 1}/${NEWS.length}</p><div class="hello">${charSvg(last ? 'yay' : 'smile', 64)}<h2 style="margin:0">${hx(c.t)}</h2></div>${c.b.map(x => `<p>${b(x)}</p>`).join('')}
