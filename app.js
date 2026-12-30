@@ -193,12 +193,13 @@ function lvForType(u, t) { for (const lv of ['mid', 'easy', 'hard']) for (let k 
 // 12/23·12/29 소급(12/30 차장님 승인, 한 번만): 두 날 모두 새 기준(혼자 90%·힌트 1개까지) 통과였는데 옛 기준으로 0이 저장됐다.
 // '다지는 중' 단원이고 fstreak.last가 12/29·n이 0일 때만 다지기 통과로 처리(firmPass 그대로). last가 다르면(12/30 이후 새 기록이 먼저 쌓였으면) 아무것도 안 함
 // p.mig.f1229 표시로 다시 돌지 않는다. 넘어간 경우 홈에 한 번 안내(p.mig.f1229note)
-const MIG1229_NOTE = n => `1단원 다지기를 12월 23일과 29일에 두 번 성공해서, 하던 ${n.no}단원으로 돌아왔어요!`; // [초안 · 승인 대기]
+const MIG1229_NOTE = (f, n) => `규칙이 바뀌어서 12월 23일과 29일이 모두 성공이 됐어요. ${f.no}단원 다지기 끝! 하던 ${n.no}단원으로 돌아왔어요.`; // [초안 · 승인 대기]
 function firmMig1229(p) {
   p.mig = p.mig || {}; if (p.mig.f1229) return;
   p.mig.f1229 = 1;
   const u = G.UNITS.find(x => { const o = p.units[x.id], f = o && o.fstreak; return f && PROG.unitState(o) === '다지기' && f.last === '2026-12-29' && f.n === 0; });
-  if (u) { const r = firmPass(p, u.id, today()); if (r.next) p.mig.f1229note = r.next.id;
+  const studied = p.log && p.log['2026-12-23'] && p.log['2026-12-29']; // 두 날 모두 오늘의 문제를 푼 기록이 있어야
+  if (u && studied) { const r = firmPass(p, u.id, today()); if (r.next) p.mig.f1229note = { from: u.id, to: r.next.id };
     const s0 = p.sets && p.sets.daily; if (s0 && s0.date === today() && s0.u === u.id && !s0.done) delete p.sets.daily; } // 오늘 이미 만든 1단원 세트는 새 단원으로 다시 만든다
   save();
 }
@@ -732,7 +733,7 @@ function vHome() {
     G.UNITS.forEach(x => { const t = rvDLine(x, p.units[x.id]); if (t) main += `<p class="sub rvd" style="text-align:center;margin:0 0 10px">${t}</p>`; });
     main += askHomeHtml(p);
     main += focusCardHtml(p);
-    if (p.mig && p.mig.f1229note && U(p.mig.f1229note)) main += `<div class="card hl mignote"><p style="margin:0 0 8px;font-weight:800">${H(MIG1229_NOTE(U(p.mig.f1229note)))}</p><button class="ghost sm" id="bMigOk" style="width:100%">알겠어요</button></div>`;
+    if (p.mig && p.mig.f1229note && p.mig.f1229note.to && U(p.mig.f1229note.to)) main += `<div class="card hl mignote"><p style="margin:0 0 8px;font-weight:800">${H(MIG1229_NOTE(U(p.mig.f1229note.from), U(p.mig.f1229note.to)))}</p><button class="ghost sm" id="bMigOk" style="width:100%">알겠어요</button></div>`;
     G.UNITS.filter(x => PROG.unitState(p.units[x.id]) === '다지기').forEach(x => { const f = p.units[x.id].firm || {}, ts = (f.types || []).map(t => PROG.typeName(x.id, t)), o = p.units[x.id];
       main += `<div class="card firm"><h2>🔧 다지는 중 · ${x.no}. ${x.title}</h2><p style="margin:0 0 4px">${ts.length ? `「${ts.join('」, 「')}」${G.josaOf(ts[ts.length - 1], '을').slice(ts[ts.length - 1].length)} 한 번 더 단단하게 해요.` : '빠른 점검에서 헷갈린 곳을 한 번 더 단단하게 해요.'}</p><p class="sub" style="margin:0">${o.st === 'open' ? '그림 설명 보고 다지기 문제 5개' : `오늘의 문제를 혼자 90% 이상(10문제면 9개) 맞히면 성공! 문제 푼 날 2번 연달아 성공하면 다음 단원이에요. 쉰 날은 괜찮고, 힌트는 1개까지 괜찮아요. 지금 2번 중 ${(o.fstreak && o.fstreak.n) || 0}번 성공했어요.`} · 지금까지 한 진도는 안 깎여요</p>${o.st === 'open' ? `<button class="primary" data-firm="${x.id}" style="width:100%;margin-top:10px">그림 설명 보고 다지기</button>` : ''}</div>`; });
     if (udOffer(p, u)) main += `<div class="card hl udc"><h2>${u.icon} 새 단원 · ${u.no}. ${u.title}</h2><p>${H(u.intro)}</p><p style="margin:0 0 4px"><b>먼저 새 단원 시험 10문제를 봐요. 9개 맞히면 바로 통과!</b></p><p class="sub" style="margin:0 0 10px">힌트는 없어요. 못 넘어도 괜찮아요. 그림 설명부터 같이 해요.</p>${udToday(p) >= UD.perDay ? `<p class="sub" style="margin:0"><b>새 단원 시험은 하루에 1번만 볼 수 있어요. 내일 봐요!</b></p>` : `<button class="primary" id="bUD" style="width:100%">새 단원 시험 보기</button>`}</div>`;
