@@ -736,6 +736,14 @@ function vHome() {
     if (p.mig && p.mig.f1229note && p.mig.f1229note.to && U(p.mig.f1229note.to)) main += `<div class="card hl mignote"><p style="margin:0 0 8px;font-weight:800">${H(MIG1229_NOTE(U(p.mig.f1229note.from), U(p.mig.f1229note.to)))}</p><button class="ghost sm" id="bMigOk" style="width:100%">알겠어요</button></div>`;
     G.UNITS.filter(x => PROG.unitState(p.units[x.id]) === '다지기').forEach(x => { const f = p.units[x.id].firm || {}, ts = (f.types || []).map(t => PROG.typeName(x.id, t)), o = p.units[x.id];
       main += `<div class="card firm"><h2>🔧 다지는 중 · ${x.no}. ${x.title}</h2><p style="margin:0 0 4px">${ts.length ? `「${ts.join('」, 「')}」${G.josaOf(ts[ts.length - 1], '을').slice(ts[ts.length - 1].length)} 한 번 더 단단하게 해요.` : '빠른 점검에서 헷갈린 곳을 한 번 더 단단하게 해요.'}</p><p class="sub" style="margin:0">${o.st === 'open' ? '그림 설명 보고 다지기 문제 5개' : `오늘의 문제를 혼자 90% 이상(10문제면 9개) 맞히면 성공! 문제 푼 날 2번 연달아 성공하면 다음 단원이에요. 쉰 날은 괜찮고, 힌트는 1개까지 괜찮아요. 지금 2번 중 ${(o.fstreak && o.fstreak.n) || 0}번 성공했어요.`} · 지금까지 한 진도는 안 깎여요</p>${o.st === 'open' ? `<button class="primary" data-firm="${x.id}" style="width:100%;margin-top:10px">그림 설명 보고 다지기</button>` : ''}</div>`; });
+    // 진단으로 건너뛴 단원 빠른 점검: 하루 1단원, 힌트 없이 5문제
+    const qcU = G.UNITS.find(x => p.units[x.id].viaDiag && !p.units[x.id].qc), qcToday = G.UNITS.some(x => p.units[x.id].qc && p.units[x.id].qc.date === today());
+    // 12/30 차장님 승인: 4단원을 하는 중이면(단원 확인 도전 통과 전) 숨긴다. 먼저 했다가 떨어지면 그 단원으로 돌아가 4단원이 멈추기 때문. 통과 기준은 그대로
+    const u4 = p.units.u4, qcHold = !!u4 && ['open', 'learn'].includes(u4.st) && PROG.unitState(u4) !== '다지기';
+    // 새 단원 시험과 같이 뜨는 날은 빠른 점검을 위에 두고 먼저 하게 한다(시험 뒤에 점검에서 떨어지면 새 단원이 멈춘다)
+    const qcOn = !!qcU && !qcToday && !qcHold, qcFirst = qcOn && udOffer(p, u);
+    const qcCard = !qcOn ? '' : `<div class="card${qcFirst ? ' hl' : ''}"><h2>⚡ 빠른 점검 · ${qcU.no}. ${qcU.title}</h2>${qcFirst ? '<p style="margin:0 0 4px"><b>새 단원 시험보다 이것 먼저 해요.</b></p>' : ''}<p class="sub" style="margin:0 0 8px">진단으로 건너뛴 단원을 잊지 않았는지 힌트 없이 5문제만 봐요. 4개 이상 맞히면 그대로, 3개 이하면 그림 설명부터 다시 해요.</p><button class="${qcFirst ? 'primary' : 'ghost'}" id="bQuick" style="width:100%">빠른 점검 (5문제)</button></div>`;
+    if (qcFirst) main += qcCard;
     if (udOffer(p, u)) main += `<div class="card hl udc"><h2>${u.icon} 새 단원 · ${u.no}. ${u.title}</h2><p>${H(u.intro)}</p><p style="margin:0 0 4px"><b>먼저 새 단원 시험 10문제를 봐요. 9개 맞히면 바로 통과!</b></p><p class="sub" style="margin:0 0 10px">힌트는 없어요. 못 넘어도 괜찮아요. 그림 설명부터 같이 해요.</p>${udToday(p) >= UD.perDay ? `<p class="sub" style="margin:0"><b>새 단원 시험은 하루에 1번만 볼 수 있어요. 내일 봐요!</b></p>` : `<button class="primary" id="bUD" style="width:100%">새 단원 시험 보기</button>`}</div>`;
     else if (u && p.units[u.id].st === 'open' && PROG.unitState(p.units[u.id]) !== '다지기') main += `<div class="card hl"><h2>${u.icon} 새 단원 · ${u.no}. ${u.title}</h2><p>${H(u.intro)}</p><p class="sub">그림 설명 + 미리보기 5문제(10분 안팎)를 끝내면 오늘의 문제와 🖨️ 연습지 출력이 열려요. 독서실 가기 전에 집에서 먼저 해요.</p><button class="primary" id="bLesson" style="width:100%">그림 설명 보고 시작하기</button></div>`;
     // 오늘 연습지가 이미 있으면(빠른 점검으로 앞 단원이 다시 열린 날 포함) 그 연습지 카드는 계속 보여 준다
@@ -752,11 +760,7 @@ function vHome() {
       else if (u.id === set.u && p.units[u.id].st === 'learn' && p.units[u.id].days >= CHECK_DAYS) main += `<div class="card"><h2>🎯 단원 확인 도전</h2><p class="sub">여기를 눌러서 통과해야 다음 단원으로 가요. 10문제 중 8개를 맞히면 통과! (힌트를 연 문제는 반 개로 쳐요)</p><button class="ghost" id="bCheck" style="width:100%">도전하기</button></div>`;
       else if (u.id === set.u && p.units[u.id].st === 'learn') main += `<p class="sub" style="text-align:center;margin:-4px 0 12px">🎯 단원 확인 도전까지 오늘의 문제 ${CHECK_DAYS - p.units[u.id].days}일 더 (${p.units[u.id].days}/${CHECK_DAYS}일)</p>`;
     } else if (!u && !rv.length) main += `<div class="card hl"><h2>🏆 16단원 모두 완료!</h2><p>4~6학년 핵심 단원을 다 끝냈어요. 복습과 「내가 선생님」 그림으로 실력을 지켜요.</p></div>`;
-    // 진단으로 건너뛴 단원 빠른 점검: 하루 1단원, 힌트 없이 5문제
-    const qcU = G.UNITS.find(x => p.units[x.id].viaDiag && !p.units[x.id].qc), qcToday = G.UNITS.some(x => p.units[x.id].qc && p.units[x.id].qc.date === today());
-    // 12/30 차장님 승인: 4단원을 하는 중이면(단원 확인 도전 통과 전) 숨긴다. 먼저 했다가 떨어지면 그 단원으로 돌아가 4단원이 멈추기 때문. 통과 기준은 그대로
-    const u4 = p.units.u4, qcHold = !!u4 && ['open', 'learn'].includes(u4.st) && PROG.unitState(u4) !== '다지기';
-    if (qcU && !qcToday && !qcHold) main += `<div class="card"><h2>⚡ 빠른 점검 · ${qcU.no}. ${qcU.title}</h2><p class="sub" style="margin:0 0 8px">진단으로 건너뛴 단원을 잊지 않았는지 힌트 없이 5문제만 봐요. 4개 이상 맞히면 그대로, 3개 이하면 그림 설명부터 다시 해요.</p><button class="ghost" id="bQuick" style="width:100%">빠른 점검 (5문제)</button></div>`;
+    if (!qcFirst) main += qcCard;
     if (wrongDue && (!set || set.done)) main += `<div class="card"><h2>🔁 다시 볼 문제 ${wrongDue}개</h2><button class="ghost" id="bWrong" style="width:100%">복습하기</button></div>`;
   }
   const badges = G.UNITS.filter(x => p.units[x.id].badge).length;
@@ -1085,9 +1089,9 @@ const fcNewsSeen = () => { try { return localStorage.getItem('m3dho-news-fc') ==
 const rvNewsSeen = () => { try { return localStorage.getItem('m3dho-news-rv') === NEWS_RV_ID; } catch (e) { return true; } };
 // 1월 안내(12/21 차장님 문구 그대로 · 쉬운 말, 한 줄에 한 가지) — 카드 2장
 const NEWS_J1 = { t: '1월 4일부터 진짜 시작!', b: ['12월 31일부터 홈에 「오늘 할 일」 카드가 생겨.', '1월 2일까지는 연습이야. 편하게 해.', '1월 4일부터 진짜 시작. 월~토는 공부, 일요일은 쉬어.', '저녁 8시 전에 「오늘 할 일」 맨 아래 「오늘 보고 보내기」를 눌러 줘.'] };
-const NEWS_J2 = { t: '이렇게 바뀌어', b: ['「다지는 중」 단원은 오늘의 문제 10개 중 9개를 혼자 맞히면 성공(힌트는 1개까지)! 문제 푼 날 2번 연달아 성공하면 다음 단원!', '5단원부터는 새 단원 시험 10문제를 먼저 봐. 9개 맞히면 바로 통과!', '이 시험은 하루에 1번만 볼 수 있어.', '못 넘어도 괜찮아. 내일 다시 보면 돼.', '연습지를 다 풀면 2가지를 확인해. 분수의 위아래를 바꿔 쓰지 않았니? 약분했니?'] };
+const NEWS_J2 = { t: '이렇게 바뀌어', b: ['「다지는 중」 단원은 오늘의 문제 10개 중 9개를 혼자 맞히면 성공(힌트는 1개까지)! 문제 푼 날 2번 연달아 성공하면 다음 단원!', '5단원부터는 새 단원 시험 10문제를 먼저 봐. 9개 맞히면 바로 통과!', '이 시험은 하루에 1번만 볼 수 있어.', '못 넘어도 괜찮아. 오늘의 문제를 4일 풀고 「단원 확인 도전」을 하면 돼.', '연습지를 다 풀면 2가지를 확인해. 분수의 위아래를 바꿔 쓰지 않았니? 약분했니?'] };
 // 4단원 버튼 안내(12/30 차장님 승인 문구)
-const NEWS_B4 = { t: '4단원부터는 버튼을 눌러야 넘어가', ok: '알겠어!', b: ['오늘의 문제를 4일 풀면 홈에 「단원 확인 도전」이 떠.', '그 버튼을 눌러서 10문제 중 8개를 맞히면 다음 단원이 열려. 힌트를 연 문제는 반 개야. 못 넘으면 내일 또 해 보자.', '5단원부터는 새 단원 시험이 먼저야. 통과하면 바로 다음 단원! 못 넘으면 4일 풀고 이 버튼을 눌러.', '2번 연달아 성공해서 넘어가는 건 「다지는 중」 단원만이야.', '「빠른 점검」은 4단원 「단원 확인 도전」에 통과한 다음에 해.'] };
+const NEWS_B4 = { t: '4단원부터는 버튼을 눌러야 넘어가', ok: '알겠어!', b: ['오늘의 문제를 4일 풀면 홈에 「단원 확인 도전」이 떠.', '그 버튼을 눌러서 10문제 중 8개를 맞히면 다음 단원이 열려. 힌트를 연 문제는 반 개야. 못 넘으면 내일 또 해 보자.', '5단원부터는 새 단원 시험이 먼저야. 10문제 중 9개를 맞히면 바로 다음 단원! 못 넘으면 4일 풀고 이 버튼을 눌러.', '2번 연달아 성공해서 넘어가는 건 「다지는 중」 단원만이야.', '「빠른 점검」은 4단원 「단원 확인 도전」에 통과한 다음에 해. 5단원 새 단원 시험보다 먼저야.'] };
 const NEWS_B4_ID = '2026-12-30-b4';
 const NEWS_J1_ID = '2026-12-21-j1', NEWS_J2_ID = '2026-12-21-j2';
 const seenK = (k, id) => () => { try { return localStorage.getItem(k) === id; } catch (e) { return true; } };
