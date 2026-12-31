@@ -73,7 +73,7 @@ function courseSteps(p) {
   if (tdOn()) {
     const g = gumonOf(p, d), e = engEff(p, d), rep = !!tdDay(p, d).report;
     add('gumon', 9, '국어 구몬', '2장 풀고 사진 보내기', '구몬 기록하기', done.gumon || (g.state === 'done' && g.photo), () => go('gumon'), { skip: '구몬은 넘기기', end: g.n === 1 ? '1장' : '' });
-    add('eng', 10, '영어 문장 쓰기', '영어 앱에서 하루치 쓰기', '영어 하러 가기', e.state === 'done', () => go('eng'), { skip: '영어는 넘기기' });
+    add('eng', 10, '영어 문장 쓰기', '영어 앱에서 하루치 쓰기', '영어 하러 가기', e.state === 'done' || done.eng, () => go('eng'), { skip: '영어는 넘기기' });
     add('report', 11, '오늘 보고 보내기', '가족 단톡방에 오늘 한 일 보내기', '오늘 보고 보내기', rep, () => todayReport(p));
   }
   add('wrap', 12, '1분 마무리', '내일 계획 · 약속 체크 · 밥 주기', '마무리 시작', !!wrapOf(p).fed, () => keyOpen(p) ? go('wrap') : toast('수학을 끝내면 열려요'), { lock: !keyOpen(p) });
@@ -90,7 +90,7 @@ function courseSteps(p) {
 }
 // 빠른 점검이 나올 단원(app.js 홈과 같은 조건: 하루 1단원, 4단원을 하는 동안은 숨김)
 function courseQuick(p) {
-  const q = G.UNITS.find(x => p.units[x.id].viaDiag && !p.units[x.id].qc), t = G.UNITS.some(x => p.units[x.id].qc && p.units[x.id].qc.date === today() && p.units[x.id].qc.via !== 'ud');
+  const q = G.UNITS.find(x => p.units[x.id].viaDiag && !p.units[x.id].qc), t = G.UNITS.some(x => p.units[x.id].qc && p.units[x.id].qc.date === today());
   const u4 = p.units.u4, hold = !!u4 && ['open', 'learn'].includes(u4.st) && PROG.unitState(u4) !== '다지기';
   return q && !t && !hold ? q : null;
 }
@@ -101,7 +101,7 @@ function courseGoal(p) {
   const g = PROG.goalOf(PROG.passedOf(G.UNITS.slice(0, 10).map(x => PROG.unitState(p.units[x.id]))), today()), u = curUnit(p);
   if (g.passed >= 10) return ['1번부터 10번 단원까지 다 끝냈어!', ''];
   const left = `남은 단원 ${10 - g.passed}개`;
-  if (g.passed >= g.target) return [`이번 주 목표 끝! ${g.target}번 단원 통과`, left];
+  if (g.passed >= g.target) return [`이번 주 목표 끝! 10단원 중 ${g.passed}개 통과`, ''];
   return [`이번 주: ${u ? u.no : g.passed + 1}번 단원 끝내기`, left];
 }
 function courseSay(p, R) {
@@ -193,7 +193,8 @@ function vCourseEng() {
   <h2 style="margin-top:20px">② 다 쓰고 돌아왔으면</h2><button class="${went ? 'primary' : 'ghost'} cbig" id="ceOk">다 했어요</button></section>`;
   wire(); nudge(app.querySelector('.card .primary'));
   $('#tdEngOpen').onclick = () => { c.done.went = { ok: true }; save(); };
-  $('#ceOk').onclick = () => { if (e.src !== 'auto' || e.state !== 'done') tdDay(p, d).engSelf = new Date().toISOString(); save(); go('home'); };
+  // 영어 앱 기록이 '일부'여도 아이가 다 했다고 하면 다음으로 간다(보고에는 영어 앱 기록대로 '일부'로 나감)
+  $('#ceOk').onclick = () => { c.done.eng = { ok: true }; if (e.src !== 'auto' || e.state !== 'done') tdDay(p, d).engSelf = new Date().toISOString(); save(); go('home'); };
 }
 function vCourseFocus() { const p = P(); if (!focusOn(p)) return go('home'); app.innerHTML = head('home') + `<h1>집중 연습</h1>${focusCardHtml(p)}`; wire(); focusWire(p); app.querySelectorAll('[data-fc]').forEach(x => x.onclick = () => { focusSt(p).cur = x.dataset.fc; save(); focusStart(p); }); }
 // 그림 설명 다시 보기: 많이 틀린 유형의 예시로. 미리보기 문제가 없어 진도에는 영향이 없다
