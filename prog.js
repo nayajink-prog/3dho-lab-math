@@ -237,7 +237,7 @@
     else if (last && (numOr(last[9]) || 0) < 8) todo = `단원 확인 도전이 ${numOr(last[9])}점이었어요(8점이면 통과). "틀린 것 하나만 설명해 줄래?" 하고 물어봐 주세요.`;
     else if (miss >= 2 && !days.has(d)) todo = `${miss}일 동안 공부 기록이 없어요. 오늘은 1번만 같이 시작해 주세요.`;
     else if (!dow(d) && focus < 4 && d > '2027-01-03') todo = `이번 주 집중 연습은 ${focus}번이었어요. 다음 주에는 4번을 약속해 주세요.`;
-    return { ...g, left, cur: cur ? cur.no : null, nth, week, focus, now: eta(per), five: eta(5), todo };
+    return { ...g, left, cur: cur ? cur.no : null, nth, week, need: Math.min(5, [...Array(7)].filter((_, i) => !off(shift(mon, i))).length), focus, now: eta(per), five: eta(5), todo };
   }
   // 다지는 중 한 줄: "1단원 · 크기 비교(분모가 같을 때), 분수로 나타내기"
   const firmLine = f => `${f.no}단원${f.firm.types && f.firm.types.length ? ' · ' + f.firm.types.join(', ') : ''}`;

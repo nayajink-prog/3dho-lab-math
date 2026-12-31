@@ -1106,7 +1106,7 @@ const NEWS_C1 = { t: '홈이 「오늘 코스」로 바뀌었어', ok: '알겠�
 const NEWS_C1_ID = '2026-12-31-c1';
 const NEWS_J1_ID = '2026-12-21-j1', NEWS_J2_ID = '2026-12-21-j2';
 const seenK = (k, id) => () => { try { return localStorage.getItem(k) === id; } catch (e) { return true; } };
-const j1Seen = seenK('m3dho-news-j1', NEWS_J1_ID), j2Seen = seenK('m3dho-news-j2', NEWS_J2_ID), b4Seen = seenK('m3dho-news-b4', NEWS_B4_ID), c1Seen = () => !courseOn(P()) || seenK('m3dho-news-c1', NEWS_C1_ID)();
+const j1Seen = seenK('m3dho-news-j1', NEWS_J1_ID), j2Seen = seenK('m3dho-news-j2', NEWS_J2_ID), b4Seen = seenK('m3dho-news-b4', NEWS_B4_ID), c1Seen = () => !courseOn(P()) || isSun(today()) || seenK('m3dho-news-c1', NEWS_C1_ID)();
 const NEWS_NP_ID = '2026-12-11-np';
 const npNewsSeen = () => { try { return localStorage.getItem('m3dho-news-np') === NEWS_NP_ID; } catch (e) { return true; } };
 const newsSeen = () => { try { return localStorage.getItem('m3dho-news') === NEWS_ID && npNewsSeen() && rvNewsSeen() && fcNewsSeen() && j1Seen() && j2Seen() && b4Seen() && c1Seen(); } catch (e) { return true; } };
