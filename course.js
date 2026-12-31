@@ -57,7 +57,7 @@ function courseSteps(p) {
       set.done ? '풀이 사진 찍어 보내기' : '오늘의 문제 시작', set.done && set.photo, () => set.done ? paperPhoto() : go('today'));
   } else if (done.lesson && o && o.st === 'learn') ex.push({ t: '오늘의 문제 미리 하기', act: () => { todaySet(p); go('today'); } });
   const same = set && u && u.id === set.u && o.st === 'learn' && !firm;
-  if (done.check) add('check', 7, `${no(done.check.u)}단원 확인 도전`, '', '', true);
+  if (done.check) add('check', 7, `${no(done.check.u)}단원 확인 도전`, '', '', true, null, { end: done.check.ok ? '통과' : '내일 또' });
   else if (same && o.days + (set.done ? 0 : 1) >= CHECK_DAYS) add('check', 7, `${u.no}단원 확인 도전`, '10개 중 8개 맞히면 통과! 힌트를 연 문제는 반 개', '단원 확인 도전하기', false,
     () => o.days >= CHECK_DAYS ? startRun('check', u.id, itemsFor(p, 'check', u.id)) : toast('오늘의 문제를 먼저 끝내면 열려요'), { lock: o.days < CHECK_DAYS });
 
@@ -100,7 +100,7 @@ const courseQuickRun = (p, q) => startRun('quick', q.id, uniq(['easy', 'mid', 'm
 function courseGoal(p) {
   const g = PROG.goalOf(PROG.passedOf(G.UNITS.slice(0, 10).map(x => PROG.unitState(p.units[x.id]))), today()), u = curUnit(p);
   if (g.passed >= 10) return ['1번부터 10번 단원까지 다 끝냈어!', ''];
-  const left = `남은 단원 ${10 - g.passed}개`;
+  const left = `10단원까지 ${10 - g.passed}개`;
   if (g.passed >= g.target) return [`이번 주 목표 끝! 10단원 중 ${g.passed}개 통과`, ''];
   return [`이번 주: ${u ? u.no : g.passed + 1}번 단원 끝내기`, left];
 }
@@ -130,7 +130,7 @@ function vCourseHome() {
   const sub = G.UNITS.map(x => rvDLine(x, p.units[x.id])).filter(Boolean), u = curUnit(p), o = u && p.units[u.id];
   if (R.set && u && u.id === R.set.u && o.st === 'learn' && PROG.unitState(o) !== '다지기' && o.days < CHECK_DAYS && !R.steps.some(x => x.k === 'check')) sub.push(`단원 확인 도전까지 오늘의 문제 ${CHECK_DAYS - o.days}일 더 (${o.days}/${CHECK_DAYS}일)`);
   G.UNITS.filter(x => PROG.unitState(p.units[x.id]) === '다지기').forEach(x => sub.push(`${x.no}단원 다지는 중 · 2번 중 ${(p.units[x.id].fstreak && p.units[x.id].fstreak.n) || 0}번 성공`));
-  const say = courseSay(p, R);
+  const say = courseSay(p, R), late = cur && cur.k !== 'report' && /^8시가/.test(say); // 저녁 8시 뒤에는 보고로 바로 가는 길도 둔다
   app.innerHTML = head() + `${NEWVER && !UPD.later(NEWVER) ? UPD.cardHtml(UPD.pending(NEWLIST, APP_VER, true), H) : ''}${reviewCards(p)}${askHomeHtml(p)}
   ${p.tour ? '' : `<div class="card"><h2>처음이면 사용법부터!</h2><button class="ghost cw" data-go="tour">사용법 보기</button></div>`}
   ${p.mig && p.mig.f1229note && U(p.mig.f1229note.to) ? `<div class="card hl mignote"><p style="margin:0 0 8px;font-weight:800">${H(MIG1229_NOTE(U(p.mig.f1229note.from), U(p.mig.f1229note.to)))}</p><button class="ghost sm" id="bMigOk" style="width:100%">알겠어요</button></div>` : ''}
@@ -138,7 +138,7 @@ function vCourseHome() {
     : `<div class="csay">${charSvg(end ? 'yay' : 'smile', 48)}<p>${hx(say)}</p></div><div class="cgoal"><span>${g[0]}</span><small>${g[1]}</small></div>
   <section class="card hl crs" aria-label="오늘 코스"><div class="ch"><h2>${end ? '오늘 끝!' : '오늘 코스'}</h2><span>${N}개 중 ${dn}개 끝</span></div><div class="cbar"><i style="width:${Math.round(dn / N * 100)}%"></i></div>
   <span class="ckey ${key ? 'on' : ''}">${key ? '오늘 닌텐도 OK' : `${ki}번을 끝내면 닌텐도가 열려요`}</span>
-  ${cur ? `<button class="primary cbig" id="cGo">${cur.btn}</button>${cur.skip ? `<button class="cskip" id="cSkip">${cur.skip}</button>` : ''}` : ''}
+  ${cur ? `<button class="primary cbig" id="cGo">${cur.btn}</button>${cur.skip ? `<button class="cskip" id="cSkip">${cur.skip}</button>` : ''}${late ? '<button class="cskip" id="cRep">오늘 보고부터 보내기</button>' : ''}` : ''}
   <ol class="cst">${R.steps.map((x, i) => `<li><button type="button" class="${x.done ? 'done' : i === R.cur ? 'now' : ''}" data-cs="${i}" ${x.done ? 'disabled' : ''}><span class="n">${x.done ? '✓' : i + 1}</span><span class="t"><b>${x.t}</b>${i === R.cur ? `<small>${x.sub}</small>` : ''}</span><span class="r">${x.done ? x.end || '끝' : i === R.cur ? '지금' : x.skipped ? '넘김' : '›'}</span></button></li>`).join('')}</ol></section>`}
   ${sub.map(t => `<p class="sub csub">${t}</p>`).join('')}
   ${R.extras.length ? `<details class="cmore"${end || R.sun ? ' open' : ''}><summary><span>더 하고 싶을 때</span><span aria-hidden="true">▾</span></summary>${R.extras.map((x, i) => `<button class="ghost" data-cx="${i}">${x.t}</button>`).join('')}</details>` : ''}`;
@@ -147,6 +147,7 @@ function vCourseHome() {
   const on = (id, f) => { const b = $(id); if (b) b.onclick = f; };
   on('#cGo', () => cur.act());
   on('#cSkip', () => { courseDay(p).skip[cur.k] = 1; save(); vHome(); });
+  on('#cRep', () => todayReport(p));
   on('#bMigOk', () => { delete p.mig.f1229note; save(); vHome(); });
   app.querySelectorAll('[data-cs]').forEach(b => b.onclick = () => { const x = R.steps[+b.dataset.cs]; if (!x.done) x.act(); });
   app.querySelectorAll('[data-cx]').forEach(b => b.onclick = () => R.extras[+b.dataset.cx].act());
@@ -190,7 +191,7 @@ function gumonSheet(file, onSent) {
 function vCourseEng() {
   const p = P(), d = today(), e = engEff(p, d), c = courseDay(p), went = !!c.done.went || e.state === 'done'; if (!tdOn()) return go('home'); // 영어 앱에 다녀왔으면 파란 버튼을 「다 했어요」로
   app.innerHTML = head('home') + `<h1>영어 문장 쓰기</h1><section class="card hl"><h2>① 영어 앱에서 하루치를 써요</h2><a class="${went ? 'ghost' : 'primary'} cbig" href="${ENG_URL}" id="tdEngOpen">영어 앱 열기</a>
-  <h2 style="margin-top:20px">② 다 쓰고 돌아왔으면</h2><button class="${went ? 'primary' : 'ghost'} cbig" id="ceOk">다 했어요</button></section>`;
+  <h2 style="margin-top:20px">② 다 쓰면 이 화면으로 돌아와요</h2><button class="${went ? 'primary' : 'ghost'} cbig" id="ceOk">다 했어요</button></section>`;
   wire(); nudge(app.querySelector('.card .primary'));
   $('#tdEngOpen').onclick = () => { c.done.went = { ok: true }; save(); };
   // 영어 앱 기록이 '일부'여도 아이가 다 했다고 하면 다음으로 간다(보고에는 영어 앱 기록대로 '일부'로 나감)
