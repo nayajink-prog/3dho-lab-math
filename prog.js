@@ -5,6 +5,10 @@
   'use strict';
   const CHECK_DAYS = 4;
   const PLAN = { start: '2026-12-08', startDone: 3, goal: '2027-02-12', total: 10 }; // 12/30 차장님: 2/12까지 1~10단원(전체 단원 수는 16 그대로)
+  // 주 목표(12/31 승인): 토요일까지 통과할 단원. 새 단원 시험이나 단원 확인 도전을 통과하면 '통과'(배지는 3일 뒤 복습까지)
+  const GOALS = [['2027-01-02', 4], ['2027-01-09', 5], ['2027-01-16', 6], ['2027-01-23', 7], ['2027-01-30', 8], ['2027-02-06', 9], ['2027-02-12', 10]], GOAL_START = 3;
+  const passedOf = states => states.filter(st => ['완료', '진단', '복습'].includes(st)).length;
+  function goalOf(passed, d) { const t = GOALS.find(g => g[0] >= d) || GOALS[GOALS.length - 1], b = GOALS.filter(g => g[0] < d).pop(); return { passed, target: t[1], by: t[0], behind: Math.max(0, (b ? b[1] : GOAL_START) - passed) }; }
   const UNIT_TITLES = ['분수의 뜻과 크기 비교', '약분과 기약분수', '통분', '분모가 다른 덧셈·뺄셈', '대분수와 가분수', '소수와 분수', '약수와 배수', '분수의 곱셈', '분수의 나눗셈', '소수의 곱셈·나눗셈', '각도와 삼각형·사각형', '넓이 (직사각형·삼각형·원)', '부피와 겉넓이', '비와 비율', '비례식과 비례배분', '그래프 (띠·원그래프)'];
   // 문제 유형(gen.js의 t) → 보호자·아이가 알아듣는 이름
   const TNAME = {
@@ -207,7 +211,31 @@
     const essays = rec.filter(r => kind(r) === '서술형' && date(r) >= from).map(r => ({ date: date(r), label: String(r[5] || ''), ok: /답 맞음/.test(String(r[13] || '')), chk: Number(r[9]) || 0, stage: (String(r[13] || '').match(/(\d단계[^·]*)/) || [])[1] || '', photo: photos.some(p => date(p) === date(r)) })).reverse();
     const nr = study[study.length - 1];
     return { live: true, essays, dayRows: (() => { const k5 = new Date(now); k5.setDate(k5.getDate() - 35); const f5 = ymd(k5); // 주간 표용: dedupe(받은 시각이 같으면 버림)를 쓰지 않고 원본 줄 그대로(관리 앱과 같은 값)
-      return (Array.isArray(j.rec) ? j.rec.slice(1) : []).filter(r => Array.isArray(r) && ['오늘의 문제', '풀이 사진', '하루 요약', '집중 연습'].includes(kindOf(r)) && dateOf(r) >= f5).map(r => r.map((v, i) => i === 2 ? '' : v)); })(), /* 별명 칸은 비움 */ focusWeek: (() => { const ds = new Set(rec.filter(r => kind(r) === '집중 연습' && date(r) >= from).map(r => date(r))); return { days: ds.size, sets: rec.filter(r => kind(r) === '집중 연습' && date(r) >= from).length, goal: 4 }; })(), asks: asksOf(rec, j.reviews).filter(a => a.date >= from), writes: writes.filter(w => w.date >= from).reverse(), reviewPending, today2: todayOf(study, rec, now), updated: '', nick: nr ? String(nr[2] || '') : '', progress, unit, firms, streak, recent, weakTypes, requests, hint, units: outUnits, plan: PLAN };
+      return (Array.isArray(j.rec) ? j.rec.slice(1) : []).filter(r => Array.isArray(r) && ['오늘의 문제', '풀이 사진', '하루 요약', '집중 연습'].includes(kindOf(r)) && dateOf(r) >= f5).map(r => r.map((v, i) => i === 2 ? '' : v)); })(), /* 별명 칸은 비움 */ focusWeek: (() => { const ds = new Set(rec.filter(r => kind(r) === '집중 연습' && date(r) >= from).map(r => date(r))); return { days: ds.size, sets: rec.filter(r => kind(r) === '집중 연습' && date(r) >= from).length, goal: 4 }; })(), asks: asksOf(rec, j.reviews).filter(a => a.date >= from), writes: writes.filter(w => w.date >= from).reverse(), reviewPending, today2: todayOf(study, rec, now), updated: '', nick: nr ? String(nr[2] || '') : '', progress, unit, firms, streak, recent, weakTypes, requests, hint, units: outUnits, plan: PLAN, plan10: planState(list, rec, now) };
+  }
+  /* ---- 10단원 계획(보호자 홈): 목표 대비·이번 주·예상·오늘 하실 일 하나 ----
+     공부한 날 = 오늘의 문제·새 단원 시험·미리보기를 끝낸 날. 예상 = 남은 단원 × 한 단원에 걸린 날 ÷ 주당 공부한 날 */
+  const STUDY = ['오늘의 문제', '단원 진단', '미리보기'], UNIT_DAYS = 3.5, REST = ['2027-01-01', '2027-02-06', '2027-02-08', '2027-02-09'];
+  function planState(list, rec, now) {
+    const d = ymd(now), end = GOALS[GOALS.length - 1][0], ten = list.filter(x => x.no <= 10), g = goalOf(passedOf(ten.map(x => x.st)), d);
+    const shift = (k, n) => { const t = new Date(k + 'T12:00:00'); t.setDate(t.getDate() + n); return ymd(t); }, dow = k => new Date(k + 'T12:00:00').getDay(), off = k => !dow(k) || REST.includes(k);
+    const mon = shift(d, -((dow(d) + 6) % 7)), of = ks => new Set(rec.filter(r => ks.includes(kindOf(r))).map(dateOf)), days = of(STUDY), foc = of(['집중 연습']);
+    const cur = ten.find(x => ['연습', '시작', '다지기'].includes(x.st)), week = [...days].filter(x => x >= mon && x <= d).length, focus = [...foc].filter(x => x >= mon && x <= d).length;
+    const per = [...days].filter(x => x > shift(d, -14) && x <= d).length / 2;
+    // 지금 단원에서 며칠째인지: 오늘의 문제 번호(5-06 → 6)
+    const dl = rec.filter(r => kindOf(r) === '오늘의 문제').map(r => String(r[5] || '').match(/^(\d+)-(\d+)/)).filter(m => m && cur && +m[1] === cur.no).pop(), nth = dl ? +dl[2] : 0;
+    const left = Math.max(0, 10 - g.passed), need = !left ? 0 : (cur && cur.st === '연습' ? Math.max(1, CHECK_DAYS - Math.min(CHECK_DAYS, Math.round(cur.pct / 60 * CHECK_DAYS))) : UNIT_DAYS) + (left - 1) * UNIT_DAYS;
+    const eta = w => { if (!left) return null; if (!w) return { word: '알 수 없음', lv: 'none' }; const k = shift(d, Math.round(need / w * 7)), gap = Math.round((new Date(end + 'T12:00:00') - new Date(k + 'T12:00:00')) / 864e5), m = +k.slice(5, 7), day = +k.slice(8); return { at: k > '2027-03-20' ? '3월 이후' : `${m}월 ${day}일쯤`, word: gap > 7 ? '여유 있어요' : gap >= -7 ? '빠듯해요' : '어려워요', lv: gap > 7 ? 'ok' : gap >= -7 ? 'tight' : 'late' }; };
+    // 오늘 하실 일 하나(위에 있는 것 먼저)
+    let todo = '';
+    const last = rec.filter(r => kindOf(r) === '단원 확인' && dateOf(r) >= shift(d, -1)).pop();
+    let miss = 0; for (let k = shift(d, -1); miss < 6 && k >= '2026-12-31'; k = shift(k, -1)) { if (off(k)) continue; if (days.has(k)) break; miss++; }
+    if (!left) todo = '';
+    else if (cur && nth >= 6) todo = `${cur.no}단원이 ${nth}일째예요. 단원 지도에서 그림 설명을 10분만 같이 봐 주세요.`;
+    else if (last && (numOr(last[9]) || 0) < 8) todo = `단원 확인 도전이 ${numOr(last[9])}점이었어요(8점이면 통과). "틀린 것 하나만 설명해 줄래?" 하고 물어봐 주세요.`;
+    else if (miss >= 2 && !days.has(d)) todo = `${miss}일 동안 공부 기록이 없어요. 오늘은 1번만 같이 시작해 주세요.`;
+    else if (!dow(d) && focus < 4 && d > '2027-01-03') todo = `이번 주 집중 연습은 ${focus}번이었어요. 다음 주에는 4번을 약속해 주세요.`;
+    return { ...g, left, cur: cur ? cur.no : null, nth, week, focus, now: eta(per), five: eta(5), todo };
   }
   // 다지는 중 한 줄: "1단원 · 크기 비교(분모가 같을 때), 분수로 나타내기"
   const firmLine = f => `${f.no}단원${f.firm.types && f.firm.types.length ? ' · ' + f.firm.types.join(', ') : ''}`;
@@ -227,6 +255,6 @@
     return { reviewPending, errors24h: recent.length, errTop: Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m]) => m.slice(0, 60)), openedYesterday: !!opened, lastStateAt: st ? String(st.at || '') : '', lastVer: st ? String(st.ver || '') : '' };
   }
 
-  const PROG = { dayGrid, WRITE_KINDS, parseWrite, writesOf, asksOf, STUCK_NAME, CHECK_DAYS, PLAN, UNIT_TITLES, TNAME, typeName, unitState, unitPct, progMemo, PROG_LABEL, parseProg, ymd, dKey, numOr, pctOf, tmn, mtn, hmOf, parsePlan, PTG, SKIP, dedupe, todayOf, buildSummary, firmLine, morningCheck };
+  const PROG = { dayGrid, WRITE_KINDS, parseWrite, writesOf, asksOf, STUCK_NAME, CHECK_DAYS, PLAN, GOALS, passedOf, goalOf, planState, UNIT_TITLES, TNAME, typeName, unitState, unitPct, progMemo, PROG_LABEL, parseProg, ymd, dKey, numOr, pctOf, tmn, mtn, hmOf, parsePlan, PTG, SKIP, dedupe, todayOf, buildSummary, firmLine, morningCheck };
   if (typeof module !== 'undefined' && module.exports) module.exports = PROG; else root.PROG = PROG;
 })(typeof window !== 'undefined' ? window : globalThis);

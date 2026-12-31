@@ -58,6 +58,23 @@ html{touch-action:pan-x pan-y;zoom:var(--fz,1)}body{touch-action:pan-x pan-y}
 button,a,input,select,textarea,label,summary{touch-action:manipulation}
 input,textarea,select{font-size:max(16px,1em)}
 .fzseg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.fzseg button{min-height:48px;font-weight:700}.fzseg button[aria-pressed="true"]{outline:3px solid var(--acc);background:var(--acc);color:#fff}
+/* 오늘 코스(course.js) */
+.hastab #app{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}.hastab .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+#ctab{position:fixed;left:0;right:0;bottom:0;z-index:19;display:grid;grid-template-columns:repeat(3,1fr);max-width:620px;margin:0 auto;background:var(--bg);border-top:1px solid var(--line);padding:6px 0 calc(6px + env(safe-area-inset-bottom,0px))}
+#ctab button{border:0;background:none;color:var(--sub);font-weight:800;font-size:.86rem;min-height:52px}#ctab .on{color:var(--acc)}#ctab svg{display:block;margin:0 auto 2px;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.toast{pointer-events:none}.csay .chr{margin:0;flex:none}
+.csay{display:flex;align-items:center;gap:10px;margin:0 0 10px}.csay p{margin:0;font-weight:800;font-size:1.1rem;line-height:1.4}
+.cgoal{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;padding:9px 14px;border-radius:14px;background:var(--tdSoft);color:var(--td);font-weight:800;font-size:.98rem}.cgoal small{font-weight:700;font-size:.84rem;white-space:nowrap}
+.crs .ch{display:flex;align-items:baseline;justify-content:space-between}.crs .ch h2{font-size:1.3rem;margin:0}.crs .ch span{font-weight:800;color:var(--acc)}
+.cbar{height:8px;border-radius:9px;background:var(--line);margin:10px 0 8px;overflow:hidden}.cbar i{display:block;height:100%;background:var(--acc)}
+.ckey{display:inline-block;font-weight:800;font-size:.86rem;border-radius:99px;padding:5px 12px;border:1.5px dashed var(--line);color:var(--sub);margin:0 0 8px}.ckey.on{border:1.5px solid transparent;background:var(--tdSoft);color:var(--td)}
+.cbig[hidden]{display:none!important}.cbig{display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;width:100%;min-height:62px;font-size:1.2rem;border-radius:16px;margin:4px 0 6px}.cw{width:100%;margin:4px 0 6px}
+.cskip{display:block;margin:0 auto;min-height:44px;padding:0 12px;border:0;background:none;color:var(--sub);text-decoration:underline;font-size:.92rem}
+.cst{list-style:none;margin:4px 0 0;padding:0}.cst li+li{border-top:1px solid var(--line)}.cst button{display:grid;grid-template-columns:32px 1fr auto;gap:10px;align-items:center;width:100%;min-height:46px;padding:4px 2px;border:0;background:none;color:var(--ink);text-align:left}
+.cst .n{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:900;color:var(--sub)}.cst b{display:block;line-height:1.35}.cst small{display:block;color:var(--sub);font-size:.84rem;line-height:1.35}.cst .r{font-size:.84rem;color:var(--sub);font-weight:700}
+.cst .now{padding:9px 2px}.cst .now .n{background:var(--acc);border-color:var(--acc);color:var(--accT)}.cst .now b{color:var(--acc);font-size:1.06rem}.cst .done .n{background:var(--tdSoft);border-color:var(--tdSoft);color:var(--td)}.cst .done b{color:var(--sub);font-weight:600}
+.csub{text-align:center;margin:0 0 8px}.cone{text-align:center}.cmore{margin:4px 0 14px}.cmore summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:0 6px;list-style:none;font-weight:800;color:var(--sub);cursor:pointer}.cmore summary::-webkit-details-marker{display:none}.cmore button{width:100%;margin:0 0 8px}
+.cmenu{margin:0 0 18px}.cmenu h2{font-size:1rem;color:var(--sub);margin:0 0 4px}.cmenu button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font-weight:800;font-size:1.05rem;padding:0 4px;text-align:left}.cmenu small{color:var(--sub);font-weight:600}
 header.top .logo{font-weight:900;font-size:1.05rem;letter-spacing:-.3px}
 header.top .logo b{color:var(--acc)}
 header.top .sp{flex:1}
@@ -276,6 +293,7 @@ mark.qa{background:#ffe48a;color:#111;border-radius:4px;padding:0 2px}mark.qc{ba
 <script src="gen.js"></script>
 <script src="prog.js"></script>
 <script src="upd.js"></script>
+<script src="course.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
