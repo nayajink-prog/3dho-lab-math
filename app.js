@@ -1612,7 +1612,7 @@ function todayText(p, d) {
     `국어 구몬: ${g.n ? (g.n >= 3 ? '3장 이상' : g.n + '장') : TD_T.st.none}${g.photo ? ' · 사진 있음' : ''}`,
     `영어 문장 쓰기: ${e.day !== '' && e.day != null ? `Day ${e.day} ` : ''}${TD_T.st[e.state]}${e.src === 'self' ? ' (직접 체크)' : ''}`,
     `집중 연습: 오늘 ${(p.focus && p.focus.sets[d]) || 0}세트 · 이번 주 ${weekFocus(p, d)}/4`,
-    `이번 주 ${weekFull(p, d)}/6일`];
+    `수학·구몬·영어 다 한 날: 이번 주 ${weekFull(p, d)}/6일`];
   return lines.join('\n');
 }
 function todayReport(p) {
