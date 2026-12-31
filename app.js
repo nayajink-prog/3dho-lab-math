@@ -1543,7 +1543,7 @@ const TODAY_FROM = '2026-12-31', TODAY_LIVE = '2027-01-04', TODAY_END = '2027-02
 const TD_T = {
   title: '오늘 할 일', math: '수학', mathSub: '오늘의 문제', gumon: '국어', gumonSub: '구몬 2장 + 사진', eng: '영어', engSub: '문장 쓰기 Day 1개',
   st: { done: '완료', part: '일부', none: '안 함', rest: '쉬는 날', star: '완료 · 3장 이상', unknown: '확인 불가' },
-  week: (n) => `이번 주 ${n}/6일`, focus: (n) => `집중 연습 이번 주 ${n}/4`, sunday: '오늘은 쉬는 날이에요',
+  week: (n) => `이번 주 ${n}/${weekOpen(today())}일`, focus: (n) => `집중 연습 이번 주 ${n}/4`, sunday: '오늘은 쉬는 날이에요',
   pages: '오늘 한 장 수', p3: '3장 이상', photo: '구몬 사진 찍기', photoOk: '구몬 사진 찍었어요', engNone: '영어 앱에서 아직 시작 안 했어요', engOpen: '영어 문장 쓰기 열기', engSelf: '영어 Day 했어요', engUndo: '직접 체크 취소', engSelfSub: '직접 체크',
   report: '오늘 보고 보내기', reported: '오늘 보고를 보냈어요', late: '오늘 보고를 아직 안 보냈어요',
   rTitle: '오늘 보고 보내기', r1: '① 오늘 한 일 글 보내기', r2: '② 사진 보내기', rMath: '수학 풀이 사진 고르기', rGumon: '구몬 사진 고르기', rDone: '단톡방에 글과 사진이 올라갔으면 아래를 눌러요', rOk: '보냈어요',
@@ -1577,6 +1577,7 @@ function mathOf(p, d) { const s0 = p.sets && p.sets.daily; if (s0 && s0.date ===
 function gumonOf(p, d) { const g = (tdLog(p)[d] || {}).gumon || {}; const n = g.n || 0; return { state: n >= 2 ? 'done' : n === 1 ? 'part' : 'none', n, photo: !!g.photo, star: n >= 3 }; }
 const tdState = (p, d) => isSun(d) ? { math: 'rest', gumon: 'rest', eng: 'rest' } : { math: mathOf(p, d).state, gumon: gumonOf(p, d).state, eng: engEff(p, d).state };
 function weekDays(d) { const t = new Date(d + 'T00:00:00'), mon = new Date(t); mon.setDate(t.getDate() - ((t.getDay() + 6) % 7)); return [...Array(7)].map((_, i) => { const x = new Date(mon); x.setDate(mon.getDate() + i); return ds(x); }); }
+const weekOpen = d => weekDays(d).filter(x => !isSun(x)).length; // 이번 주에 공부하는 날 수(쉬는 날 뺌: 보통 6, 새해 주 5, 설 주 4)
 function weekFull(p, d) { return weekDays(d).filter(x => x <= d && !isSun(x)).filter(x => { const s0 = tdState(p, x); return s0.math === 'done' && s0.gumon === 'done' && s0.eng === 'done'; }).length; }
 function weekFocus(p, d) { const F0 = p.focus; if (!F0) return 0; return weekDays(d).filter(x => x <= d && (F0.sets[x] || 0) > 0).length; }
 const cell = (st, label) => `<span class="tdc ${st}" aria-label="${hx(label)}">${st === 'done' ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>' : ''}</span>`;
@@ -1612,7 +1613,7 @@ function todayText(p, d) {
     `국어 구몬: ${g.n ? (g.n >= 3 ? '3장 이상' : g.n + '장') : TD_T.st.none}${g.photo ? ' · 사진 있음' : ''}`,
     `영어 문장 쓰기: ${e.day !== '' && e.day != null ? `Day ${e.day} ` : ''}${TD_T.st[e.state]}${e.src === 'self' ? ' (직접 체크)' : ''}`,
     `집중 연습: 오늘 ${(p.focus && p.focus.sets[d]) || 0}세트 · 이번 주 ${weekFocus(p, d)}/4`,
-    `수학·구몬·영어 다 한 날: 이번 주 ${weekFull(p, d)}/6일`];
+    `수학·구몬·영어 다 한 날: 이번 주 ${weekFull(p, d)}/${weekOpen(d)}일`];
   return lines.join('\n');
 }
 function todayReport(p) {

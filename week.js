@@ -7,11 +7,11 @@
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const mon = off => { const t = new Date(); t.setDate(t.getDate() - ((t.getDay() + 6) % 7) + off * 7); return root.PROG.ymd(t); };
   const grid = (rows, off) => root.PROG.dayGrid(rows || [], mon(off || 0), new Date(), d => d >= LIVE && d <= END);
-  const stats = g => ({ full: g.filter(x => !x.sun && x.math === 'done' && x.gumon === 'done' && x.eng === 'done').length, foc: g.filter(x => x.focus > 0).length, miss: g.filter(x => x.report === 'miss').length });
+  const stats = g => ({ open: g.filter(x => !x.sun).length, full: g.filter(x => !x.sun && x.math === 'done' && x.gumon === 'done' && x.eng === 'done').length, foc: g.filter(x => x.focus > 0).length, miss: g.filter(x => x.report === 'miss').length });
   const cell = (st, txt) => `<span class="wkc ${st || 'fut'}" title="${esc(ST[st] || '')}">${st === 'done' ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>' : ''}${txt ? `<small>${esc(txt)}</small>` : ''}</span>`;
   const ROWS = [['수학', x => x.math, () => ''], ['국어 구몬', x => x.gumon, x => x.gumonN ? (x.gumonN >= 3 ? '3+' : String(x.gumonN)) : ''], ['영어', x => x.eng, x => x.engDay !== '' && x.engDay != null ? 'D' + x.engDay : ''],
     ['집중 연습', x => x.sun || x.fut ? (x.sun ? 'rest' : '') : x.focus ? 'done' : 'none', x => x.focus ? String(x.focus) : ''], ['보고', x => x.report, () => '']];
-  function homeCard(rows, href) { const s = stats(grid(rows, 0)); return `<div class="panel"><h2>이번 주</h2><p style="margin:0">수학·구몬·영어 다 한 날 <b>${s.full}/6일</b> · 집중 연습 <b>${s.foc}/4</b>${s.miss ? ` · 보고 안 옴 <b>${s.miss}일</b>` : ''}</p><div><a class="btn" href="${href}">주간 표 →</a></div></div>`; }
+  function homeCard(rows, href) { const s = stats(grid(rows, 0)); return `<div class="panel"><h2>이번 주</h2><p style="margin:0">수학·구몬·영어 다 한 날 <b>${s.full}/${s.open}일</b> · 집중 연습 <b>${s.foc}/4</b>${s.miss ? ` · 보고 안 옴 <b>${s.miss}일</b>` : ''}</p><div><a class="btn" href="${href}">주간 표 →</a></div></div>`; }
   // el: 표를 그릴 곳. 지난 주·고른 날은 el에 기억
   function render(el, rows) {
     if (!el) return; el._off = el._off || 0;
@@ -19,7 +19,7 @@
     if (!el._sel || !g.some(x => x.d === el._sel)) el._sel = (g.find(x => x.d === root.PROG.ymd(new Date())) || g[0]).d;
     const sel = g.find(x => x.d === el._sel), md = d => d.slice(5).replace('-', '/');
     el.innerHTML = `<div class="panel"><h2>주간 표 <span class="muted small">${esc(md(g[0].d))} ~ ${esc(md(g[6].d))}</span></h2>
-  <div class="row" style="justify-content:space-between"><button type="button" data-wk="-1">◀ 지난 주</button><span><b>이번 주 ${s.full}/6일</b> · 집중 ${s.foc}/4</span><button type="button" data-wk="1" ${el._off >= 0 ? 'disabled' : ''}>다음 주 ▶</button></div>
+  <div class="row" style="justify-content:space-between"><button type="button" data-wk="-1">◀ 지난 주</button><span><b>이번 주 ${s.full}/${s.open}일</b> · 집중 ${s.foc}/4</span><button type="button" data-wk="1" ${el._off >= 0 ? 'disabled' : ''}>다음 주 ▶</button></div>
   <div class="wkwrap"><table class="wk"><thead><tr><th></th>${g.map((x, i) => `<th><button type="button" class="wkd${x.d === el._sel ? ' on' : ''}" data-wd="${x.d}">${DAY[i]}<small>${x.d.slice(8)}</small></button></th>`).join('')}</tr></thead>
   <tbody>${ROWS.map(([n, f, t]) => `<tr><th scope="row">${n}</th>${g.map(x => `<td><button type="button" class="wkb" data-wd="${x.d}" aria-label="${esc(n + ' ' + x.d + ' ' + (ST[f(x)] || ''))}">${cell(f(x), t(x))}</button></td>`).join('')}</tr>`).join('')}</tbody></table></div>
   <p class="muted small" style="margin:0">채운 칸 완료 · 아래만 채운 칸 일부 · 점선 안 함 · 빈칸 쉬는 날 · 굵은 테두리 보고 안 옴(1/4부터). 칸을 누르면 그날 내용이 아래에 나와요.</p></div>
