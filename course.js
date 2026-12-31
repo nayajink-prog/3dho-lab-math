@@ -214,6 +214,8 @@ function vCourseMenu() {
 }
 const COURSE_VIEWS = { today: vCourseToday, gumon: vCourseGumon, eng: vCourseEng, focus: vCourseFocus, menu: vCourseMenu };
 
+// 영어 앱에 갔다가 뒤로 와서 화면이 그대로 복원되면 다시 그린다(파란 버튼이 「다 했어요」로 옮겨 가게)
+window.addEventListener('pageshow', e => { if (e.persisted && courseOn(P()) && ['#eng', '#home', ''].includes(location.hash) && !RUN) route(); });
 /* ---- 아래 고정 메뉴 3칸 ---- */
 function courseTabs(h) {
   const p = P(), show = courseOn(p) && !RUN && !/^(run|start|name|printtest|tour|draw|dv\/|lesson\/|again\/|concept\/)/.test(h);
