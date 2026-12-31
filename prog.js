@@ -144,7 +144,7 @@
     const by = d => rows.filter(r => dateOf(r) === d);
     return days.map((d, i) => {
       const rs = by(d), sum = (() => { const r = [...rs].reverse().find(r => kindOf(r) === '하루 요약'); return r ? parseWrite(r[13]) || {} : null; })();
-      const sun = i === 6, fut = d > today;
+      const sun = i === 6 || REST.includes(d), fut = d > today;
       const daily = rs.find(r => kindOf(r) === '오늘의 문제'), photo = rs.find(r => kindOf(r) === '풀이 사진'), focusN = rs.filter(r => kindOf(r) === '집중 연습').length;
       const math = sum ? sum.math : daily ? (photo ? 'done' : 'part') : 'none', gum = sum ? (sum.gumon >= 2 ? 'done' : sum.gumon === 1 ? 'part' : 'none') : 'none', eng = sum ? sum.eng || 'none' : 'none';
       const late = d < today || (d === today && now.getHours() >= 21);
@@ -255,6 +255,6 @@
     return { reviewPending, errors24h: recent.length, errTop: Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m]) => m.slice(0, 60)), openedYesterday: !!opened, lastStateAt: st ? String(st.at || '') : '', lastVer: st ? String(st.ver || '') : '' };
   }
 
-  const PROG = { dayGrid, WRITE_KINDS, parseWrite, writesOf, asksOf, STUCK_NAME, CHECK_DAYS, PLAN, GOALS, passedOf, goalOf, planState, UNIT_TITLES, TNAME, typeName, unitState, unitPct, progMemo, PROG_LABEL, parseProg, ymd, dKey, numOr, pctOf, tmn, mtn, hmOf, parsePlan, PTG, SKIP, dedupe, todayOf, buildSummary, firmLine, morningCheck };
+  const PROG = { dayGrid, WRITE_KINDS, parseWrite, writesOf, asksOf, STUCK_NAME, CHECK_DAYS, PLAN, GOALS, passedOf, goalOf, planState, REST, UNIT_TITLES, TNAME, typeName, unitState, unitPct, progMemo, PROG_LABEL, parseProg, ymd, dKey, numOr, pctOf, tmn, mtn, hmOf, parsePlan, PTG, SKIP, dedupe, todayOf, buildSummary, firmLine, morningCheck };
   if (typeof module !== 'undefined' && module.exports) module.exports = PROG; else root.PROG = PROG;
 })(typeof window !== 'undefined' ? window : globalThis);

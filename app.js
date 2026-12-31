@@ -1543,7 +1543,7 @@ const TODAY_FROM = '2026-12-31', TODAY_LIVE = '2027-01-04', TODAY_END = '2027-02
 const TD_T = {
   title: '오늘 할 일', math: '수학', mathSub: '오늘의 문제', gumon: '국어', gumonSub: '구몬 2장 + 사진', eng: '영어', engSub: '문장 쓰기 Day 1개',
   st: { done: '완료', part: '일부', none: '안 함', rest: '쉬는 날', star: '완료 · 3장 이상', unknown: '확인 불가' },
-  week: (n) => `이번 주 ${n}/6일`, focus: (n) => `집중 연습 이번 주 ${n}/4`, sunday: '일요일은 쉬어요',
+  week: (n) => `이번 주 ${n}/6일`, focus: (n) => `집중 연습 이번 주 ${n}/4`, sunday: '오늘은 쉬는 날이에요',
   pages: '오늘 한 장 수', p3: '3장 이상', photo: '구몬 사진 찍기', photoOk: '구몬 사진 찍었어요', engNone: '영어 앱에서 아직 시작 안 했어요', engOpen: '영어 문장 쓰기 열기', engSelf: '영어 Day 했어요', engUndo: '직접 체크 취소', engSelfSub: '직접 체크',
   report: '오늘 보고 보내기', reported: '오늘 보고를 보냈어요', late: '오늘 보고를 아직 안 보냈어요',
   rTitle: '오늘 보고 보내기', r1: '① 오늘 한 일 글 보내기', r2: '② 사진 보내기', rMath: '수학 풀이 사진 고르기', rGumon: '구몬 사진 고르기', rDone: '단톡방에 글과 사진이 올라갔으면 아래를 눌러요', rOk: '보냈어요',
@@ -1559,7 +1559,7 @@ const ICON = {
 };
 const tdOn = () => !VIEW && today() >= TODAY_FROM && today() <= TODAY_END || !!window.__TD_FORCE;
 const tdLive = () => today() >= TODAY_LIVE || !!window.__TD_FORCE;
-const isSun = d => new Date(d + 'T00:00:00').getDay() === 0;
+const isSun = d => new Date(d + 'T00:00:00').getDay() === 0 || PROG.REST.includes(d); // 쉬는 날: 일요일 + 1/1·설 연휴(prog.js REST, 12/31 승인)
 function tdLog(p) { p.today = p.today || {}; const ks = Object.keys(p.today).sort(); while (ks.length > 21) delete p.today[ks.shift()]; return p.today; }
 const tdDay = (p, d) => { const L = tdLog(p); return L[d] || (L[d] = {}); };
 // 영어 문장 쓰기 앱(같은 오리진) 기록 — 영어 세션 확정 형식 v2:
