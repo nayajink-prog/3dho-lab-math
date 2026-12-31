@@ -225,12 +225,14 @@
     // 지금 단원에서 며칠째인지: 오늘의 문제 번호(5-06 → 6)
     const dl = rec.filter(r => kindOf(r) === '오늘의 문제').map(r => String(r[5] || '').match(/^(\d+)-(\d+)/)).filter(m => m && cur && +m[1] === cur.no).pop(), nth = dl ? +dl[2] : 0;
     const left = Math.max(0, 10 - g.passed), need = !left ? 0 : (cur && cur.st === '연습' ? Math.max(1, CHECK_DAYS - Math.min(CHECK_DAYS, Math.round(cur.pct / 60 * CHECK_DAYS))) : UNIT_DAYS) + (left - 1) * UNIT_DAYS;
-    const eta = w => { if (!left) return null; if (!w) return { word: '알 수 없음', lv: 'none' }; const k = shift(d, Math.round(need / w * 7)), gap = Math.round((new Date(end + 'T12:00:00') - new Date(k + 'T12:00:00')) / 864e5), m = +k.slice(5, 7), day = +k.slice(8); return { at: k > '2027-03-20' ? '3월 이후' : `${m}월 ${day}일쯤`, word: gap > 7 ? '여유 있어요' : gap >= 0 ? '빠듯해요' : '목표보다 늦어요', lv: gap > 7 ? 'ok' : gap >= 0 ? 'tight' : 'late' }; };
+    const eta = w => { if (!left) return null; if (!w) return { word: '알 수 없음', lv: 'none' }; let k = shift(d, Math.round(need / w * 7)); REST.forEach(r => { if (r > d && r <= k) k = shift(k, 1); }); while (off(k)) k = shift(k, 1); // 쉬는 날만큼 뒤로
+      const gap = Math.round((new Date(end + 'T12:00:00') - new Date(k + 'T12:00:00')) / 864e5), m = +k.slice(5, 7), day = +k.slice(8); return { at: k > '2027-03-20' ? '3월 이후' : `${m}월 ${day}일쯤`, word: gap > 7 ? '여유 있어요' : gap >= 0 ? '빠듯해요' : '목표보다 늦어요', lv: gap > 7 ? 'ok' : gap >= 0 ? 'tight' : 'late' }; };
     // 오늘 하실 일 하나(위에 있는 것 먼저)
     let todo = '';
     const last = rec.filter(r => kindOf(r) === '단원 확인' && dateOf(r) >= shift(d, -1)).pop();
     let miss = 0; for (let k = shift(d, -1); miss < 6 && k >= '2026-12-31'; k = shift(k, -1)) { if (off(k)) continue; if (days.has(k)) break; miss++; }
     if (!left) todo = '';
+    else if (REST.includes(d)) todo = '쉬는 날이에요. 하실 일이 없어요.';
     else if (cur && nth >= 6) todo = `${cur.no}단원이 ${nth}일째예요. 아이 앱 「단원 지도」에서 그림 설명을 10분만 같이 봐 주세요.`;
     else if (last && (numOr(last[9]) || 0) < 8) todo = `단원 확인 도전이 ${numOr(last[9])}점이었어요(8점이면 통과). "틀린 것 하나만 설명해 줄래?" 하고 물어봐 주세요.`;
     else if (miss >= 2 && !days.has(d)) todo = `${miss}일 동안 공부 기록이 없어요. 오늘은 1번만 같이 시작해 주세요.`;
