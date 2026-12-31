@@ -23,7 +23,7 @@ function courseSteps(p) {
   const had = p.sets && p.sets.daily && p.sets.daily.date === d ? p.sets.daily : null;
   const set = had || (done.lesson ? null : todaySet(p)); // 미리보기를 한 날은 오늘의 문제가 내일부터(원하면 「더 하고 싶을 때」에서)
   if (set && !set.extra) extraSet(p, set);
-  const later = !!(done.check && done.check.ok) || !!(had && had.done); // 오늘 몫을 끝낸 뒤 새로 열린 것은 내일 코스로(오늘 하고 싶으면 「더 하고 싶을 때」)
+  const passed = !!(done.check && done.check.ok), later = passed || !!(had && had.done); // 오늘 몫을 끝낸 뒤 새로 열린 것은 내일 코스로(오늘 하고 싶으면 「더 하고 싶을 때」)
   const st = [], ex = [], no = id => U(id).no;
   const add = (k, rank, t, sub, btn, isDone, act, o2) => st.push({ k, rank, t, sub, btn, done: !!isDone, act, ...o2 });
   const run = (kind, uid, items, label) => () => startRun(kind, uid, items || itemsFor(p, kind, uid), label);
@@ -38,8 +38,9 @@ function courseSteps(p) {
   const qStep = quick && { t: `${quick.no}단원 빠른 점검`, sub: '힌트 없이 5문제. 4개 맞히면 그대로!', act: () => courseQuickRun(p, quick) };
   const eStep = exam && { t: `${u.no}단원 새 단원 시험`, sub: '10문제 중 9개 맞히면 바로 통과!', act: run('udiag', u.id, null, `${u.no}단원 시험`) };
   const lStep = lesson && { t: firm ? `${u.no}단원 그림 설명 보고 다지기` : `${u.no}단원 그림 설명`, sub: '그림 설명 + 문제 5개', act: () => go('lesson/' + u.id) };
-  if (done.quick) add('quick', set ? 7 : 2, `${no(done.quick.u)}단원 빠른 점검`, '', '', true);
-  else if (qStep) later ? ex.push(qStep) : add('quick', set ? 7 : 2, qStep.t, qStep.sub, '빠른 점검 시작', false, qStep.act);
+  // 빠른 점검은 오늘의 문제를 끝낸 뒤에도 코스에 남는다(단원 확인 도전을 막 통과한 날만 내일로)
+  if (done.quick) add('quick', set ? 7.5 : 2, `${no(done.quick.u)}단원 빠른 점검`, '', '', true);
+  else if (qStep) passed ? ex.push(qStep) : add('quick', set ? 7.5 : 2, qStep.t, qStep.sub, '빠른 점검 시작', false, qStep.act);
   if (done.udiag) add('udiag', 3, `${no(done.udiag.u)}단원 새 단원 시험`, '', '', true);
   else if (eStep) later ? ex.push(eStep) : add('udiag', 3, eStep.t, eStep.sub, '새 단원 시험 보기', false, eStep.act);
   if (done.lesson) add('lesson', 4, `${no(done.lesson.u)}단원 그림 설명`, '', '', true);
@@ -71,7 +72,7 @@ function courseSteps(p) {
   // 구몬 · 영어 · 오늘 보고(방학 「오늘 할 일」 기간)
   if (tdOn()) {
     const g = gumonOf(p, d), e = engEff(p, d), rep = !!tdDay(p, d).report;
-    add('gumon', 9, '국어 구몬', '2장 풀고 사진 보내기', '구몬 기록하기', done.gumon || (g.state === 'done' && g.photo), () => go('gumon'), { skip: '구몬은 넘기기' });
+    add('gumon', 9, '국어 구몬', '2장 풀고 사진 보내기', '구몬 기록하기', done.gumon || (g.state === 'done' && g.photo), () => go('gumon'), { skip: '구몬은 넘기기', end: g.n === 1 ? '1장' : '' });
     add('eng', 10, '영어 문장 쓰기', '영어 앱에서 하루치 쓰기', '영어 하러 가기', e.state === 'done', () => go('eng'), { skip: '영어는 넘기기' });
     add('report', 11, '오늘 보고 보내기', '가족 단톡방에 오늘 한 일 보내기', '오늘 보고 보내기', rep, () => todayReport(p));
   }
@@ -106,8 +107,9 @@ function courseGoal(p) {
 function courseSay(p, R) {
   if (R.sun) return '';
   const x = R.steps[R.cur], c = courseDay(p), n = R.steps.slice(0, R.cur < 0 ? R.steps.length : R.cur).filter(y => y.done).length, u = curUnit(p);
-  if (!x) return '다 했어! 내일 또 만나.';
-  if (tdOn() && tdLive() && !tdDay(p, today()).report && new Date().getHours() >= REPORT_HOUR) return TD_T.late;
+  const sk = R.steps.filter(y => y.skipped).length;
+  if (!x) return sk ? `수고했어! 넘긴 ${sk}개는 내일 또 하자.` : '다 했어! 내일 또 만나.';
+  if (tdOn() && tdLive() && !tdDay(p, today()).report && new Date().getHours() >= REPORT_HOUR) return x.k === 'report' ? '8시가 지났어. 오늘 보고를 보내자!' : '8시가 지났어. 할 수 있는 만큼 하고 보고를 보내자.';
   if (x.k === 'again') return `${u.no}단원이 어렵지? 그림부터 다시 보자.`;
   if (x.k === 'lesson' && c.done.udiag && !c.done.udiag.ok) return '괜찮아! 그림 설명부터 같이 보자.';
   if (x.k === 'daily' && R.set.done) return '거의 다 했어. 풀이 사진만 보내자!';
@@ -137,7 +139,7 @@ function vCourseHome() {
   <section class="card hl crs" aria-label="오늘 코스"><div class="ch"><h2>${end ? '오늘 끝!' : '오늘 코스'}</h2><span>${N}개 중 ${dn}개 끝</span></div><div class="cbar"><i style="width:${Math.round(dn / N * 100)}%"></i></div>
   <span class="ckey ${key ? 'on' : ''}">${key ? '오늘 닌텐도 OK' : `${ki}번을 끝내면 닌텐도가 열려요`}</span>
   ${cur ? `<button class="primary cbig" id="cGo">${cur.btn}</button>${cur.skip ? `<button class="cskip" id="cSkip">${cur.skip}</button>` : ''}` : ''}
-  <ol class="cst">${R.steps.map((x, i) => `<li><button type="button" class="${x.done ? 'done' : i === R.cur ? 'now' : ''}" data-cs="${i}" ${x.done ? 'disabled' : ''}><span class="n">${x.done ? '✓' : i + 1}</span><span class="t"><b>${x.t}</b>${i === R.cur ? `<small>${x.sub}</small>` : ''}</span><span class="r">${x.done ? '끝' : i === R.cur ? '지금' : x.skipped ? '넘김' : '›'}</span></button></li>`).join('')}</ol></section>`}
+  <ol class="cst">${R.steps.map((x, i) => `<li><button type="button" class="${x.done ? 'done' : i === R.cur ? 'now' : ''}" data-cs="${i}" ${x.done ? 'disabled' : ''}><span class="n">${x.done ? '✓' : i + 1}</span><span class="t"><b>${x.t}</b>${i === R.cur ? `<small>${x.sub}</small>` : ''}</span><span class="r">${x.done ? x.end || '끝' : i === R.cur ? '지금' : x.skipped ? '넘김' : '›'}</span></button></li>`).join('')}</ol></section>`}
   ${sub.map(t => `<p class="sub csub">${t}</p>`).join('')}
   ${R.extras.length ? `<details class="cmore"${end || R.sun ? ' open' : ''}><summary><span>더 하고 싶을 때</span><span aria-hidden="true">▾</span></summary>${R.extras.map((x, i) => `<button class="ghost" data-cx="${i}">${x.t}</button>`).join('')}</details>` : ''}`;
   wire(); nudge($('#cGo'));
@@ -157,14 +159,14 @@ function courseNext(p) { if (!courseOn(p)) return null; const R = courseSteps(p)
 /* ---- 단계 화면 ---- */
 function vCourseToday() {
   const p = P(), set = p.sets && p.sets.daily; if (!set || set.date !== today()) return go('home'); if (set.done) return go('home');
-  const np = NP_ON();
+  const np = NP_ON(), c = courseDay(p), seen = !!c.done.seen; // 문제를 보고 왔으면 파란 버튼을 「답 넣기」로 옮긴다
   app.innerHTML = head('home') + `<h1>오늘의 문제 · ${set.label}</h1><section class="card hl"><h2>① 문제를 보고 종이에 풀어요</h2>
-  ${np ? '<button class="primary cbig" id="ctNp">화면으로 보고 공책에 풀기</button>' : ''}<button class="${np ? 'ghost' : 'primary cbig'} cw" id="ctPrint">연습지 뽑기</button><button class="ghost cw" id="ctMom">엄마에게 출력 부탁하기</button>
-  <h2 style="margin-top:20px">② 다 풀었으면</h2><button class="ghost cbig" id="ctGo">답 넣기</button></section>`;
-  wire();
-  const n = $('#ctNp'); if (n) n.onclick = () => go('noprint');
-  $('#ctPrint').onclick = () => { extraSet(p, set); printSet(set); };
-  $('#ctMom').onclick = () => askMomPrint(set);
+  ${np ? `<button class="${seen ? 'ghost' : 'primary'} cbig" id="ctNp">화면으로 보고 공책에 풀기</button>` : ''}<button class="${np || seen ? 'ghost' : 'primary cbig'} cw" id="ctPrint">연습지 뽑기</button><button class="ghost cw" id="ctMom">엄마에게 출력 부탁하기</button>
+  <h2 style="margin-top:20px">② 다 풀었으면</h2><button class="${seen ? 'primary' : 'ghost'} cbig" id="ctGo">답 넣기</button></section>`;
+  wire(); nudge(app.querySelector('.crs .primary, .card .primary'));
+  const saw = () => { c.done.seen = { ok: true }; save(); }, n = $('#ctNp'); if (n) n.onclick = () => { saw(); go('noprint'); };
+  $('#ctPrint').onclick = () => { saw(); extraSet(p, set); printSet(set); vCourseToday(); };
+  $('#ctMom').onclick = () => { saw(); askMomPrint(set); vCourseToday(); };
   $('#ctGo').onclick = () => startRun('daily', set.u, set.items, set.label);
 }
 function vCourseGumon() {
@@ -186,10 +188,11 @@ function gumonSheet(file, onSent) {
   $('#gsOk').onclick = onSent;
 }
 function vCourseEng() {
-  const p = P(), d = today(), e = engEff(p, d); if (!tdOn()) return go('home');
-  app.innerHTML = head('home') + `<h1>영어 문장 쓰기</h1><section class="card hl"><h2>① 영어 앱에서 하루치를 써요</h2><a class="primary cbig" href="${ENG_URL}" id="tdEngOpen">영어 앱 열기</a>
-  <h2 style="margin-top:20px">② 다 쓰고 돌아왔으면</h2><button class="${e.state === 'done' ? 'primary' : 'ghost'} cbig" id="ceOk">다 했어요</button></section>`;
-  wire();
+  const p = P(), d = today(), e = engEff(p, d), c = courseDay(p), went = !!c.done.went || e.state === 'done'; if (!tdOn()) return go('home'); // 영어 앱에 다녀왔으면 파란 버튼을 「다 했어요」로
+  app.innerHTML = head('home') + `<h1>영어 문장 쓰기</h1><section class="card hl"><h2>① 영어 앱에서 하루치를 써요</h2><a class="${went ? 'ghost' : 'primary'} cbig" href="${ENG_URL}" id="tdEngOpen">영어 앱 열기</a>
+  <h2 style="margin-top:20px">② 다 쓰고 돌아왔으면</h2><button class="${went ? 'primary' : 'ghost'} cbig" id="ceOk">다 했어요</button></section>`;
+  wire(); nudge(app.querySelector('.card .primary'));
+  $('#tdEngOpen').onclick = () => { c.done.went = { ok: true }; save(); };
   $('#ceOk').onclick = () => { if (e.src !== 'auto' || e.state !== 'done') tdDay(p, d).engSelf = new Date().toISOString(); save(); go('home'); };
 }
 function vCourseFocus() { const p = P(); if (!focusOn(p)) return go('home'); app.innerHTML = head('home') + `<h1>집중 연습</h1>${focusCardHtml(p)}`; wire(); focusWire(p); app.querySelectorAll('[data-fc]').forEach(x => x.onclick = () => { focusSt(p).cur = x.dataset.fc; save(); focusStart(p); }); }

@@ -11,7 +11,7 @@
   const cell = (st, txt) => `<span class="wkc ${st || 'fut'}" title="${esc(ST[st] || '')}">${st === 'done' ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"/></svg>' : ''}${txt ? `<small>${esc(txt)}</small>` : ''}</span>`;
   const ROWS = [['수학', x => x.math, () => ''], ['국어 구몬', x => x.gumon, x => x.gumonN ? (x.gumonN >= 3 ? '3+' : String(x.gumonN)) : ''], ['영어', x => x.eng, x => x.engDay !== '' && x.engDay != null ? 'D' + x.engDay : ''],
     ['집중 연습', x => x.sun || x.fut ? (x.sun ? 'rest' : '') : x.focus ? 'done' : 'none', x => x.focus ? String(x.focus) : ''], ['보고', x => x.report, () => '']];
-  function homeCard(rows, href) { const s = stats(grid(rows, 0)); return `<div class="panel"><h2>이번 주</h2><p style="margin:0">이번 주 <b>${s.full}/6일</b> · 집중 연습 <b>${s.foc}/4</b>${s.miss ? ` · 보고 안 옴 <b>${s.miss}일</b>` : ''}</p><div><a class="btn" href="${href}">주간 표 →</a></div></div>`; }
+  function homeCard(rows, href) { const s = stats(grid(rows, 0)); return `<div class="panel"><h2>이번 주</h2><p style="margin:0">수학·구몬·영어 다 한 날 <b>${s.full}/6일</b> · 집중 연습 <b>${s.foc}/4</b>${s.miss ? ` · 보고 안 옴 <b>${s.miss}일</b>` : ''}</p><div><a class="btn" href="${href}">주간 표 →</a></div></div>`; }
   // el: 표를 그릴 곳. 지난 주·고른 날은 el에 기억
   function render(el, rows) {
     if (!el) return; el._off = el._off || 0;
