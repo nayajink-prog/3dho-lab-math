@@ -446,7 +446,7 @@ function finishRun() {
       if (R0 && R0.st === 'review') { if (rsc >= 4) { R0.st = 'done'; R0.badge = true; badge = rid; rvMsg = '<p><b>🏅 배지 획득!</b> 3일이 지나도 기억하고 있어요. 진짜 내 것이 됐어요!</p>'; } else { R0.due = addDays(d, 1); rvMsg = '<p class="sub">🔁 3일 뒤 복습: 내일 다시 도전해요. 틀린 유형은 복습 목록에 남겨 둘게요.</p>'; } } }
     const rate = total ? score / total : 0;
     p.lvAdj = Math.max(-2, Math.min(3, (p.lvAdj || 0) + (rate >= 0.9 ? 1 : rate <= 0.6 ? -1 : 0)));
-    title = '거의 끝! 📷 풀이 사진만 보내면 돼요'; msg = `종이에 푼 연습지를 찍어서 아빠에게 보내면 오늘 공부 끝이에요. ${streak(p)}일째 이어서 하고 있어요.`;
+    title = '거의 끝! 📷 풀이 사진만 보내면 돼요'; msg = `종이에 푼 연습지를 찍어서 아빠에게 보내면 ${courseOn(p) ? '오늘의 문제가 끝나요' : '오늘 공부 끝이에요'}. ${streak(p)}일째 이어서 하고 있어요.`;
     const fa = firmAdvance(p, r.u, total ? full / total : 0, hints, d); r.fa = fa;
     if (fa && fa.passed) extra = `<p style="margin-top:12px"><b>🎉 다지기 끝!</b> 문제 푼 날 2번 연달아 혼자 90% 이상 맞혔어요. 「${U(r.u).title}」${G.josaOf(U(r.u).title, '은').slice(U(r.u).title.length)} 완료!${fa.next ? ` 이제 ${fa.next.no}. ${G.josaOf(fa.next.title, '으로')} 넘어가요.` : ''}</p><p class="sub">헷갈렸던 유형은 다음 오늘의 문제에 1~2문제 섞어서 한 번 더 볼게요.</p>`;
     else if (fa) extra = (fa.n ? `<p style="margin-top:12px"><b>🔧 다지기: 오늘 성공!</b> 다음 오늘의 문제도 성공하면 다음 단원으로 가요. (2번 중 1번 성공)</p>` : `<p style="margin-top:12px"><b>🔧 다지기:</b> 오늘은 ${total}개 중 ${Math.ceil(total * FIRM_PASS.rate - 1e-9)}개가 필요했는데 혼자 ${full}개 맞혔어요. 성공 횟수만 다시 0번부터예요(끝낸 진도는 그대로). 문제 푼 날 2번 연달아 성공하면 돼요.</p>`);
@@ -498,13 +498,16 @@ function finishRun() {
   save();
   // 틀린 문제의 단원에 개념 카드가 있으면 결과 화면에 버튼만(자동으로 띄우지 않음 — 벌처럼 느끼지 않게)
   const ccU = r.kind === 'diag' || r.kind === 'udiag' ? null : (sc.filter(x => x.sc < 1).map(x => x.u).find(x => CONCEPT[x]) || null);
+  courseMark(p, r, full, score, sc); save();
+  const nextStep = r.kind === 'daily' ? null : courseNext(p);
   syncProg(p); // 진단·단원 확인·복습·빠른 점검·오늘의 문제가 끝나면 진도 줄
   if (!side) setTimeout(() => sendState(p, r.res.some(x => x && x.wr) ? '서술형 제출' : '공부 끝'), 0); // 관리 앱 「아이 화면 보기」가 최신이 되게
-  app.innerHTML = head('home') + `${r.kind === 'daily' ? `<div class="card hl" style="text-align:center;border-width:3px"><p style="font-size:1.15rem;font-weight:800;margin:0 0 10px">✅ 답 입력 끝! 마지막 1단계 남았어요</p><button class="primary" id="bPaper" style="width:100%;font-size:1.25rem;padding:18px">${lic(ICON.cam)}풀이 사진 찍고 결과 보내기</button>${alreadyBtn()}<p class="sub" style="margin:8px 0 0">종이에 푼 연습지를 찍어 결과와 함께 가족 단톡방(아빠)에 보내면 오늘 공부 끝이에요.</p></div>` : ''}<div class="card hl" style="text-align:center">${charSvg(badge || full === total ? 'yay' : 'cheer', 110)}<h1>${title}</h1>${badge ? `<div class="badge">🏅</div><p><b>${U(badge).title}</b></p>` : ''}<p>${msg}</p>${rvMsg}
+  app.innerHTML = head('home') + `${r.kind === 'daily' ? `<div class="card hl" style="text-align:center;border-width:3px"><p style="font-size:1.15rem;font-weight:800;margin:0 0 10px">✅ 답 입력 끝! 마지막 1단계 남았어요</p><button class="primary" id="bPaper" style="width:100%;font-size:1.25rem;padding:18px">${lic(ICON.cam)}풀이 사진 찍고 결과 보내기</button>${alreadyBtn()}<p class="sub" style="margin:8px 0 0">종이에 푼 연습지를 찍어 결과와 함께 가족 단톡방(아빠)에 보내면 ${courseOn(p) ? '오늘의 문제가 끝나요. 닌텐도도 열려요.' : '오늘 공부 끝이에요.'}</p></div>` : ''}<div class="card hl" style="text-align:center">${charSvg(badge || full === total ? 'yay' : 'cheer', 110)}<h1>${title}</h1>${badge ? `<div class="badge">🏅</div><p><b>${U(badge).title}</b></p>` : ''}<p>${msg}</p>${rvMsg}
     <div class="stat"><div><b>${full}</b>혼자 맞힘</div><div><b>${half}</b>힌트로 맞힘</div><div><b>${total - full - half}</b>다시 볼 문제</div></div>${extra}</div>
     ${ccU ? `<div class="card cclink"><p style="margin:0 0 8px">틀린 문제가 있었네요. 원하면 그림으로 다시 볼 수 있어요.</p><button class="ghost" data-go="concept/${ccU}" style="width:100%">개념 카드 보기 · ${H(CONCEPT[ccU].title)}</button></div>` : ''}
     ${badge ? `<div class="card"><h2>✏️ 내가 선생님</h2><p>${cname()}에게 「${U(badge).title}」을 그림으로 설명해 줄래요?</p><button class="primary" id="bTeach" style="width:100%">그림 그리러 가기</button></div>` : ''}
-    <div class="row"><button class="ghost" id="bDad">${r.kind === 'daily' ? '📨 결과 글만 보내기' : '📨 아빠에게 보내기'}</button><button class="${r.kind === 'daily' ? 'ghost' : 'primary'}" data-go="home">홈으로</button></div>
+    ${nextStep ? `<button class="primary cbig" id="bNextStep">다음: ${nextStep.t}</button>` : ''}
+    <div class="row"><button class="ghost" id="bDad">${r.kind === 'daily' ? '📨 결과 글만 보내기' : '📨 아빠에게 보내기'}</button><button class="${r.kind === 'daily' || nextStep ? 'ghost' : 'primary'}" data-go="home">홈으로</button></div>
     <button class="ghost" id="bPhoto" style="width:100%;margin-top:8px">📷 그림·영상 찍어서 아빠에게</button>`;
   wire();
   speak(title + '. ' + msg);
@@ -512,6 +515,7 @@ function finishRun() {
   $('#bDad').onclick = () => shareDad(row);
   $('#bPhoto').onclick = () => pickMedia(row.label || row.kind);
   const bp = $('#bPaper'); if (bp) { bp.onclick = () => paperPhoto(row); nudge(bp); }
+  const bn = $('#bNextStep'); if (bn) { bn.onclick = () => nextStep.act(); nudge(bn); }
   const ba = $('#bSentAlready'); if (ba) ba.onclick = alreadySent;
   const t = $('#bTeach'); if (t) t.onclick = () => { DRAW_TOPIC = U(badge).title; go('draw'); };
   RUN = null;
@@ -570,7 +574,7 @@ function markPhoto(p, via) {
   return true;
 }
 // 카톡 공유 창을 열었으면(성공·실패·취소 신호와 상관없이) 사진 완료로 인정: 아이폰은 카톡으로 넘어갔다 오면 신호가 안 오거나 AbortError가 오기도 한다
-function photoShareOpened(file, via) { if (file && /^image\//.test(file.type || '') && markPhoto(P(), via)) toast('풀이 사진 보낸 걸로 기록했어요. 홈에서 1분 마무리를 해요 🌙'); }
+function photoShareOpened(file, via) { if (file && /^image\//.test(file.type || '') && markPhoto(P(), via)) toast('풀이 사진 보낸 걸로 기록했어요. 홈에서 이어서 해요'); }
 // 오늘의 문제 풀이 사진 + 결과 글: 아이폰 카톡은 사진과 글을 한 번에 공유하면 글이 빠질 수 있어 두 번에 나눠 보낸다
 // ① 결과 글 → ② 풀이 사진 → 「보냈어요 ✔」를 누르면 오늘 공부 끝, 아빠 시트에 「풀이 사진」 한 줄(사진 자체는 카톡으로만).
 // 사진 단계 「카톡으로 이미 보냈어요」: 문구 승인 전까지 숨김(on=false). 승인되면 on:true
@@ -720,6 +724,7 @@ function vHome() {
   if (!VIEW && p.diag && !newsSeen()) setTimeout(() => { if ((location.hash.slice(1) || 'home') === 'home' && !RUN && !newsSeen()) showNews(0); }, 400);
   if (!p.stateLast || p.stateLast.d !== today()) sendState(p, '첫 실행');
   flush();
+  if (courseOn(p)) return vCourseHome(); // 「오늘 코스」(course.js). 아래는 예전 홈: 진단 전이거나 설정에서 되돌렸을 때
   const u = curUnit(p), rv = dueReviews(p), set = todaySet(p);
   if (set && !set.extra) extraSet(p, set); // 예전에 만든 오늘의 문제에도 추가 연습지를 붙인다
   const wrongDue = p.wrong.filter(w => w.due <= today()).length;
@@ -863,7 +868,7 @@ function vMap() {
   const p = P();
   const ic = { locked: '🔒', open: '🔓', learn: '✏️', review: '🔁', done: '🏅' };
   const tx = { locked: '아직 잠겨 있어요', open: '그림 설명부터 시작해요', learn: '연습 중', review: '3일 뒤 복습 기다리는 중', done: '배지 획득!' };
-  app.innerHTML = head('home') + `<h1>🗺️ 단원 지도</h1><p class="sub">4~6학년 수학을 한 칸씩 열어 가요.</p>
+  app.innerHTML = head('home') + `<h1>🗺️ 단원 지도</h1><p class="sub">4~6학년 수학을 한 칸씩 열어 가요.</p>${courseOn(p) ? `<div class="stat" style="margin:0 0 14px"><div><b>${streak(p)}</b>연속 일수 🔥</div><div><b>${G.UNITS.filter(x => p.units[x.id].badge).length}</b>배지 🏅</div><div><b>${p.wrong.length}</b>복습 대기 🔁</div></div>` : ''}
   ${[['1부 · 분수', G.UNITS.filter(u => !u.part)], ['2부 · 4~6학년 핵심', G.UNITS.filter(u => u.part)]].map(([h, us], k) => `<h2${k ? ' style="margin-top:16px"' : ''}>${h}</h2>` + us.map(u => { const s = p.units[u.id]; return `<div class="unit ${s.st === 'locked' ? 'locked' : ''}"><span class="st">${ic[s.st]}</span><span class="t"><b>${u.no}. ${u.title}</b><span class="sub">${s.st === 'review' ? (rvDLine(u, s) || `${md(s.due)}에 복습`) : tx[s.st]}${s.fast ? ' · 빠른 통과' : ''}${s.viaDiag ? ' · 진단 통과' : ''}${PROG.unitState(s) === '다지기' ? ' · 🔧 다지는 중' : ''}${s.days ? ` · ${s.days}일 연습` : ''}</span></span>${s.st !== 'locked' ? `<button class="ghost sm" data-l="${u.id}">그림 설명</button>${CONCEPT[u.id] ? `<button class="ghost sm" data-go="concept/${u.id}">개념 카드</button>` : ''}` : ''}</div>`; }).join('')).join('')}`;
   wire();
   app.querySelectorAll('[data-l]').forEach(b => b.onclick = () => go('lesson/' + b.dataset.l));
@@ -877,10 +882,10 @@ function vWords() {
 /* ===== 사용법 튜토리얼 (직접 해 보며 배우기) ===== */
 const TOUR = [
   { t: '사용법을 알려 줄게!', say: '안녕! 나랑 같이 이 앱 쓰는 법을 하나씩 해 보자. 직접 눌러 보면서 배우는 거야.',
-    demo: () => `<div class="stat"><div><b>🔥</b>연속 일수</div><div><b>🏅</b>배지</div><div><b>🔁</b>복습 대기</div></div><p class="sub" style="margin-top:10px">홈 화면 맨 위에는 며칠째 하고 있는지, 배지 몇 개 모았는지, 다시 볼 문제가 몇 개인지 나와요.</p>` },
-  { t: '1. 매일 할 일은 「오늘의 문제」', say: '앱을 열면 오늘의 문제가 있어. 연습지를 출력해서 종이에 풀고, 다 풀면 답을 앱에 넣으면 돼.',
-    demo: () => `<div class="card hl" style="margin:0"><h2>📅 오늘의 문제 · 1-01</h2><p class="sub">문제 위에 있는 <b>오늘의 번호</b>가 연습지와 같아요</p><div class="row"><button class="ghost" disabled>🖨️ 연습지 출력</button><button class="primary" disabled>✏️ 풀기·답 입력</button></div></div>
-    <ol style="margin:12px 0 0;padding-left:20px"><li>🖨️ 연습지를 출력해요</li><li>✏️ 독서실에서 종이에 풀어요</li><li>🔍 막히면 연습지 <b>마지막 장 그림 힌트</b>를 봐요</li><li>📱 집에 와서 「풀기·답 입력」에 답을 넣어요</li><li>📷 마지막으로 <b>풀이 사진</b>을 찍어 아빠에게 보내면 오늘 공부 끝!</li></ol>` },
+    demo: () => `<div class="stat"><div><b>🔥</b>연속 일수</div><div><b>🏅</b>배지</div><div><b>🔁</b>복습 대기</div></div><p class="sub" style="margin-top:10px">며칠째 하고 있는지, 배지를 몇 개 모았는지, 다시 볼 문제가 몇 개인지는 「단원 지도」 맨 위에 나와요.</p>` },
+  { t: '1. 매일 할 일은 「오늘 코스」', say: '앱을 열면 오늘 코스가 있어. 1번부터 차례로 하고, 파란 버튼만 누르면 돼. 1번은 거의 매일 오늘의 문제야.',
+    demo: () => `<div class="card hl" style="margin:0"><h2>오늘의 문제 · 1-01</h2><p class="sub">문제 위에 있는 <b>오늘의 번호</b>가 연습지와 같아요</p><button class="primary cbig" disabled>오늘의 문제 시작</button></div>
+    <ol style="margin:12px 0 0;padding-left:20px"><li>🖨️ 연습지를 뽑거나 화면으로 문제를 봐요</li><li>✏️ 종이에 풀어요</li><li>🔍 막히면 연습지 <b>마지막 장 그림 힌트</b>를 봐요</li><li>📱 다 풀면 「답 넣기」로 답을 넣어요</li><li>📷 <b>풀이 사진</b>을 찍어 보내면 오늘의 문제 끝! 닌텐도도 열려요</li></ol>` },
   { t: '2. 분수 답 쓰는 법', say: '분수는 위 칸에 위 숫자, 아래 칸에 아래 숫자를 써. 막대 과자 6조각 중 5조각을 먹었으면? 직접 써 보자!', need: true,
     demo: () => `${G.bars([{ n: 6, f: 'aaaaa' }])}<p style="font-weight:700;text-align:center">6조각 중 5조각을 먹었어요. 분수로 쓰면?</p><div class="ans"><div class="stack"><input name="n" inputmode="numeric" placeholder="위"><hr><input name="d" inputmode="numeric" placeholder="아래"></div></div><button class="primary" data-try style="width:100%">확인</button><div data-fb></div>`,
     check: el => el.querySelector('[name=n]').value.trim() === '5' && el.querySelector('[name=d]').value.trim() === '6', ok: '잘했어! {5/6}처럼 아래는 전체 조각 수, 위는 먹은 조각 수야.', no: '위 칸에 5, 아래 칸에 6을 써 볼까?' },
@@ -897,8 +902,8 @@ const TOUR = [
     <div class="stat"><div><b style="color:var(--ok)">■</b>혼자 맞힘</div><div><b style="color:var(--warn)">■</b>힌트로 맞힘</div><div><b style="color:var(--bad)">■</b>다시 볼 문제</div></div><p class="sub" style="margin-top:8px">위쪽 막대 색으로 어떻게 풀었는지 보여요. 다시 볼 문제는 며칠 뒤에 새 숫자로 돌아와요.</p>` },
   { t: '7. 배지 모으기', say: '단원 확인에서 열 문제 중 여덟 개, 그리고 삼 일 뒤 복습에서 다섯 문제 중 네 개를 맞히면 배지를 받아. 배지를 받으면 나한테 그림으로 설명해 줘!',
     demo: () => `<ol style="padding-left:20px;margin:0"><li>✏️ 「오늘의 문제」로 연습 (4일 이상)</li><li>🎯 「단원 확인 도전」 10문제 중 8개 → 다음 단원이 열려요</li><li>🔁 3일 뒤 「복습」 5문제 중 4개 → 🏅 배지!</li><li>🎨 「내가 선생님」 — ${cname()}에게 그림으로 설명해 주기</li></ol><div class="badge">🏅</div>` },
-  { t: '8. 이것도 알아 두자', say: '소리 버튼으로 읽어주기를 켜고 끌 수 있어. 다 하면 아빠에게 보내기를 눌러서 아빠한테 알려 줘. 이제 진단하러 가 볼까?',
-    demo: () => `<div class="grid2"><div class="tile">🔊<span class="sub">읽어주기 켜기·끄기 (오른쪽 위)</span></div><div class="tile">📨<span class="sub">아빠에게 보내기</span></div><div class="tile">🗺️<span class="sub">단원 지도</span></div><div class="tile">📘<span class="sub">사용법 다시 보기</span></div></div>` }
+  { t: '8. 이것도 알아 두자', say: '소리 버튼으로 읽어주기를 켜고 끌 수 있어. 코스 끝에 있는 오늘 보고 보내기로 아빠한테 알려 줘. 이제 진단하러 가 볼까?',
+    demo: () => `<div class="grid2"><div class="tile">🔊<span class="sub">읽어주기 켜기·끄기 (오른쪽 위)</span></div><div class="tile">📨<span class="sub">오늘 보고 보내기 (코스 끝)</span></div><div class="tile">🗺️<span class="sub">단원 지도 (맨 아래)</span></div><div class="tile">📘<span class="sub">사용법 다시 보기 (맨 아래 메뉴)</span></div></div>` }
 ];
 function vTour(i) {
   const s = TOUR[i], p = P();
@@ -978,6 +983,7 @@ function vSettings() {
   <div class="card"><h2>🔄 앱 업데이트</h2><p class="sub" style="margin:0 0 8px">지금 버전 <b>${APP_VER}</b> · 기록과 진도는 그대로 남아요.</p><button class="ghost" id="sUpd" style="width:100%">🔄 최신 버전으로 업데이트</button>
   <details style="margin-top:10px"><summary style="font-weight:800;cursor:pointer">📋 업데이트 내역</summary>${changelogHtml()}<button class="ghost sm" type="button" onclick="this.closest('details').open=false" style="width:100%;margin-top:6px">접기 ▴</button></details></div>
   <div class="card"><h2>글자 크기</h2>${typeof UI !== 'undefined' ? UI.html('fzseg') : ''}</div>
+  <div class="card"><div class="switch"><span>홈 화면</span><button class="ghost sm" id="sHome">${S.set.oldHome ? '예전 홈' : '오늘 코스'}</button></div></div>
   <div class="card"><div class="switch"><span>🖨️ 프린터 없이 하기</span><button class="ghost sm" id="sNp">${NP_ON() ? '켜짐' : '꺼짐'}</button></div></div>
   <div class="card"><h2>읽어주기</h2><div class="switch"><span>소리 내어 읽기</span><button class="ghost sm" id="sTts">${S.set.tts ? '켜짐 🔊' : '꺼짐 🔇'}</button></div>
   <div class="switch"><span>읽는 속도</span><span class="row" style="flex:none;gap:6px"><button class="ghost sm ${S.set.rate < 0.95 ? 'primary' : ''}" data-r="0.85">천천히</button><button class="ghost sm ${S.set.rate >= 0.95 ? 'primary' : ''}" data-r="1">보통</button></span></div>
@@ -992,6 +998,7 @@ function vSettings() {
   <button class="primary" id="sSave" style="width:100%">저장</button>`;
   wire();
   $('#sTts').onclick = () => { S.set.tts = !S.set.tts; save(); vSettings(); };
+  $('#sHome').onclick = () => { S.set.oldHome = !S.set.oldHome; save(); vSettings(); courseTabs('settings'); };
   $('#sNp').onclick = () => { S.set.noprint = !NP_ON(); save(); vSettings(); };
   if (typeof UI !== 'undefined') UI.wire(app);
   app.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { S.set.rate = +b.dataset.r; save(); vSettings(); });
@@ -1089,23 +1096,26 @@ const NEWS_FC_ID = '2026-12-14-fc';
 const fcNewsSeen = () => { try { return localStorage.getItem('m3dho-news-fc') === NEWS_FC_ID; } catch (e) { return true; } };
 const rvNewsSeen = () => { try { return localStorage.getItem('m3dho-news-rv') === NEWS_RV_ID; } catch (e) { return true; } };
 // 1월 안내(12/21 차장님 문구 그대로 · 쉬운 말, 한 줄에 한 가지) — 카드 2장
-const NEWS_J1 = { t: '1월 4일부터 진짜 시작!', b: ['12월 31일부터 홈에 「오늘 할 일」 카드가 생겨.', '1월 2일까지는 연습이야. 편하게 해.', '1월 4일부터 진짜 시작. 월~토는 공부, 일요일은 쉬어.', '저녁 8시 전에 「오늘 할 일」 맨 아래 「오늘 보고 보내기」를 눌러 줘.'] };
+const NEWS_J1 = { t: '1월 4일부터 진짜 시작!', b: ['홈에 「오늘 코스」가 생겼어. 1번부터 차례로 하면 돼.', '1월 2일까지는 연습이야. 편하게 해.', '1월 4일부터 진짜 시작. 월~토는 공부, 일요일은 쉬어.', '저녁 8시 전에 코스에 있는 「오늘 보고 보내기」까지 해 줘.'] };
 const NEWS_J2 = { t: '이렇게 바뀌어', b: ['「다지는 중」 단원은 오늘의 문제 10개 중 9개를 혼자 맞히면 성공(힌트는 1개까지)! 문제 푼 날 2번 연달아 성공하면 다음 단원!', '5단원부터는 새 단원 시험 10문제를 먼저 봐. 9개 맞히면 바로 통과!', '이 시험은 하루에 1번만 볼 수 있어.', '못 넘어도 괜찮아. 오늘의 문제를 4일 풀고 「단원 확인 도전」을 하면 돼.', '연습지를 다 풀면 2가지를 확인해. 분수의 위아래를 바꿔 쓰지 않았니? 약분했니?'] };
 // 4단원 버튼 안내(12/30 차장님 승인 문구)
 const NEWS_B4 = { t: '4단원부터는 버튼을 눌러야 넘어가', ok: '알겠어!', b: ['오늘의 문제를 4일 풀면 홈에 「단원 확인 도전」이 떠.', '그 버튼을 눌러서 10문제 중 8개를 맞히면 다음 단원이 열려. 힌트를 연 문제는 반 개야. 못 넘으면 내일 또 해 보자.', '5단원부터는 새 단원 시험이 먼저야. 10문제 중 9개를 맞히면 바로 다음 단원! 못 넘으면 4일 풀고 이 버튼을 눌러.', '2번 연달아 성공해서 넘어가는 건 「다지는 중」 단원만이야.', '「빠른 점검」은 4단원 「단원 확인 도전」에 통과한 다음에 해. 5단원 새 단원 시험보다 먼저야.'] };
 const NEWS_B4_ID = '2026-12-30-b4';
+// 오늘 코스 안내
+const NEWS_C1 = { t: '홈이 「오늘 코스」로 바뀌었어', ok: '알겠어!', b: ['1번부터 차례로 해. 파란 버튼만 누르면 다음으로 넘어가.', '오늘의 문제를 풀고 풀이 사진까지 보내면 닌텐도가 열려.', '집중 연습은 일주일에 4번이야. 힘든 날은 넘겨도 돼.', '맨 위에 이번 주 목표가 보여. 일주일에 한 단원씩 끝내자!', '다른 것은 맨 아래 「메뉴」에 다 있어.'] };
+const NEWS_C1_ID = '2026-12-31-c1';
 const NEWS_J1_ID = '2026-12-21-j1', NEWS_J2_ID = '2026-12-21-j2';
 const seenK = (k, id) => () => { try { return localStorage.getItem(k) === id; } catch (e) { return true; } };
-const j1Seen = seenK('m3dho-news-j1', NEWS_J1_ID), j2Seen = seenK('m3dho-news-j2', NEWS_J2_ID), b4Seen = seenK('m3dho-news-b4', NEWS_B4_ID);
+const j1Seen = seenK('m3dho-news-j1', NEWS_J1_ID), j2Seen = seenK('m3dho-news-j2', NEWS_J2_ID), b4Seen = seenK('m3dho-news-b4', NEWS_B4_ID), c1Seen = () => !courseOn(P()) || seenK('m3dho-news-c1', NEWS_C1_ID)();
 const NEWS_NP_ID = '2026-12-11-np';
 const npNewsSeen = () => { try { return localStorage.getItem('m3dho-news-np') === NEWS_NP_ID; } catch (e) { return true; } };
-const newsSeen = () => { try { return localStorage.getItem('m3dho-news') === NEWS_ID && npNewsSeen() && rvNewsSeen() && fcNewsSeen() && j1Seen() && j2Seen() && b4Seen(); } catch (e) { return true; } };
+const newsSeen = () => { try { return localStorage.getItem('m3dho-news') === NEWS_ID && npNewsSeen() && rvNewsSeen() && fcNewsSeen() && j1Seen() && j2Seen() && b4Seen() && c1Seen(); } catch (e) { return true; } };
 function showNews(i) {
   if (!$('#sheetIn')) return;
   // 12월 10일 카드를 이미 본 아이에게는 새 프린터 카드 1장만
   // 12월 10일 카드를 이미 본 아이에게는 아직 안 본 새 카드(복습 날·프린터)만 한 장씩
   const oldSeen = (() => { try { return localStorage.getItem('m3dho-news') === NEWS_ID; } catch (e) { return false; } })();
-  const extras = [[NEWS_J1, 'm3dho-news-j1', NEWS_J1_ID, j1Seen], [NEWS_J2, 'm3dho-news-j2', NEWS_J2_ID, j2Seen], [NEWS_B4, 'm3dho-news-b4', NEWS_B4_ID, b4Seen], [NEWS_FC, 'm3dho-news-fc', NEWS_FC_ID, fcNewsSeen], [NEWS_RV, 'm3dho-news-rv', NEWS_RV_ID, rvNewsSeen], [NEWS_NP, 'm3dho-news-np', NEWS_NP_ID, npNewsSeen]].filter(x => !x[3]());
+  const extras = [[NEWS_C1, 'm3dho-news-c1', NEWS_C1_ID, c1Seen], [NEWS_J1, 'm3dho-news-j1', NEWS_J1_ID, j1Seen], [NEWS_J2, 'm3dho-news-j2', NEWS_J2_ID, j2Seen], [NEWS_B4, 'm3dho-news-b4', NEWS_B4_ID, b4Seen], [NEWS_FC, 'm3dho-news-fc', NEWS_FC_ID, fcNewsSeen], [NEWS_RV, 'm3dho-news-rv', NEWS_RV_ID, rvNewsSeen], [NEWS_NP, 'm3dho-news-np', NEWS_NP_ID, npNewsSeen]].filter(x => !x[3]());
   if (!i && oldSeen && extras.length) { const [c, key, id] = extras[0], b = t => hx(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'), more = extras.length > 1;
     sheet(`<div class="news"><div class="hello">${charSvg('yay', 64)}<h2 style="margin:0">${hx(c.t)}</h2></div>${c.b.map(x => `<p>${b(x)}</p>`).join('')}<div class="row" style="margin-top:12px"><button class="primary" id="nNext">${more ? '다음 ▶' : c.ok || '알겠어! 시작하기'}</button></div></div>`);
     $('#shClose').hidden = true; $('#nNext').onclick = () => { try { localStorage.setItem(key, id); } catch (e) { } if (more) showNews(0); else closeSheet(); }; return; }
@@ -1179,7 +1189,8 @@ function planBar(pl, opt = {}) {
 }
 const planLegend = pl => `<div class="pleg">${pl.blocks.filter(b => tm(b.b) > tm(b.a)).map(b => `<span>${PT[b.k].e} ${hx(b.n || PT[b.k].n)} ${b.a}~${b.b}</span>`).join('')}<span>⬜ 답 입력 마감 ${pl.due}</span></div>`;
 // 닌텐도 열쇠: 그날 답 입력 + 풀이 사진을 마치면 열린다(약속과는 따로). 오늘의 문제가 없는 날(새 단원 설명 날)은 오늘 공부 기록이 있으면
-function keyOpen(p) { const s = p.sets && p.sets.daily; if (s && s.date === today()) return !!(s.done && s.photo); return !!p.log[today()]; }
+// 한 번 열린 날은 다시 닫지 않는다: 새 단원 설명을 끝낸 뒤 「오늘의 문제 미리 하기」를 시작해도 그대로
+function keyOpen(p) { const s = p.sets && p.sets.daily, d = today(); if (p.keyDay === d) return true; const o = s && s.date === d ? !!(s.done && s.photo) : !!p.log[d]; if (o) p.keyDay = d; return o; }
 const wrapOf = p => { p.wrap = p.wrap || {}; return p.wrap[today()] || (p.wrap[today()] = {}); };
 function actLog(p, e) { p.act = p.act || {}; (p.act[today()] = p.act[today()] || []).push(e); const ks = Object.keys(p.act).sort(); while (ks.length > 14) delete p.act[ks.shift()]; save(); }
 // 홈: 열쇠 + 오늘 마무리 + 오늘 계획 카드
@@ -1279,6 +1290,7 @@ function vPromise() {
   const p = P(), pr = prom(p), edit = isSunday();
   const rules = [0, 1, 2].map(i => pr.rules[i] || { t: '', pen: '' }), safe = [0, 1, 2].map(i => pr.safe[i] || '');
   app.innerHTML = head('home') + `<h1>🤝 우리 약속</h1>${edit ? '<p class="sub" style="margin:-4px 0 10px">오늘은 일요일 작전 회의 날! 약속을 고칠 수 있어요.</p>' : '<p class="pst" style="margin:-4px 0 10px">일요일 작전 회의 때 고쳐요</p>'}
+  ${courseOn(p) ? homePlanHtml(p, 'plan') : ''}
   <div class="card"><h2>고정 약속 (최대 3줄)</h2><p class="sub" style="margin:0 0 8px">닌텐도·게임 약속은 1줄만 써요.</p>
   ${rules.map((r, i) => edit ? `<div class="pr"><b>${i + 1}</b><div style="flex:1"><input type="text" maxlength="30" data-t="${i}" value="${hx(r.t)}" placeholder="약속"><input type="text" maxlength="30" data-p="${i}" value="${hx(r.pen)}" placeholder="어기면: 예) 닌텐도 30분 줄이기" style="margin-top:6px"></div></div>`
     : r.t ? `<div class="pr"><b>${i + 1}</b><div><p style="margin:0;font-weight:700">${hx(r.t)}</p><p class="sub" style="margin:0">어기면: ${r.pen ? hx(r.pen) : '(일요일에 정해요)'}</p></div></div>` : '').join('')}</div>
@@ -1459,7 +1471,7 @@ const FOCUS_IC = { circle: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle 
 const lic = svg => `<span class="lic">${svg}</span>`;
 const FOCUS_ORDER = ['circle', 'ratio', 'div', 'explain', 'timed'], FOCUS_END = '2027-02-28', FOCUS_MIN = 15; // 방학 규칙 고정: 중학교 입학 전(2월 말)까지
 const FOCUS_T = {
-  card: '집중 연습', sub: '방학 동안 · 진도와 따로', now: c => `지금 코스: ${c}`, prog: n => `통과까지 3일 중 ${n}일`, go: n => n ? '5문제 한 세트 더' : '5문제 시작', goT: '10문제 15분 시작', today: n => `오늘 ${n}세트 했어요`,
+  card: '집중 연습', sub: '방학 동안 · 일주일에 4번', now: c => `지금 코스: ${c}`, prog: n => `통과까지 3일 중 ${n}일`, go: n => n ? '5문제 한 세트 더' : '5문제 시작', goT: '10문제 15분 시작', today: n => `오늘 ${n}세트 했어요`,
   pick: '다음 코스를 골라요', passed: '통과한 코스', allDone: '모든 코스 통과! 원하는 코스를 다시 골라도 돼요.',
   finOk: '오늘 이 코스 통과 조건을 채웠어요', finNo: '좋아요! 한 세트 더 해도 되고, 내일 다시 해도 돼요.', pass: c => `${c} 코스 통과! 다음 코스를 골라요.`,
   time: (m, sec) => `${m}:${String(sec).padStart(2, '0')} / ${FOCUS_MIN}:00`, timeUp: '시간 끝 — 남은 문제도 풀어 봐요', skip: '건너뛰기 (나중에 다시)',
@@ -1606,17 +1618,18 @@ function todayText(p, d) {
 function todayReport(p) {
   const d = today();
   const can = f => !!(f && navigator.canShare && navigator.canShare({ files: [f] }));
+  const s0 = p.sets && p.sets.daily, sent = courseOn(p) && !(s0 && s0.date === d && s0.done && !s0.photo) && !(gumonOf(p, d).n && !gumonOf(p, d).photo);
   const draw = () => {
     const fs0 = [TD_FILES.math, TD_FILES.gumon].filter(Boolean), multi = fs0.length > 1 && navigator.canShare && navigator.canShare({ files: fs0 });
     sheet(`<div class="tdsheet"><h2>${TD_T.rTitle}</h2><pre class="tdtxt">${hx(todayText(p, d))}</pre>
     <button class="primary" id="trTxt" style="width:100%">${TD_T.r1}</button>
-    <div class="row" style="margin-top:8px"><button class="ghost" id="trM" aria-pressed="${!!TD_FILES.math}">${ICON.cam} ${TD_T.rMath}${TD_FILES.math ? ` · ${TD_T.picked}` : ''}</button><button class="ghost" id="trG" aria-pressed="${!!TD_FILES.gumon}">${ICON.cam} ${TD_T.rGumon}${TD_FILES.gumon ? ` · ${TD_T.picked}` : ''}</button></div>
-    <button class="primary" id="trImg" style="width:100%;margin-top:8px" ${fs0.length ? '' : 'disabled'}>${TD_T.r2}</button>${fs0.length > 1 && !multi ? `<p class="sub">${TD_T.rOne}</p>` : ''}
+    ${sent ? '' : `<div class="row" style="margin-top:8px"><button class="ghost" id="trM" aria-pressed="${!!TD_FILES.math}">${ICON.cam} ${TD_T.rMath}${TD_FILES.math ? ` · ${TD_T.picked}` : ''}</button><button class="ghost" id="trG" aria-pressed="${!!TD_FILES.gumon}">${ICON.cam} ${TD_T.rGumon}${TD_FILES.gumon ? ` · ${TD_T.picked}` : ''}</button></div>
+    <button class="primary" id="trImg" style="width:100%;margin-top:8px" ${fs0.length ? '' : 'disabled'}>${TD_T.r2}</button>${fs0.length > 1 && !multi ? `<p class="sub">${TD_T.rOne}</p>` : ''}`}
     <div id="trDoneBox" hidden><p class="sub" style="margin:10px 0 4px;text-align:center">${TD_T.rDone}</p><button class="primary" id="trDone" style="width:100%">${TD_T.rOk}</button></div></div>`);
-    $('#trTxt').onclick = () => { shareText(todayText(p, d)); $('#trDoneBox').hidden = false; };
-    $('#trM').onclick = () => pickFile('image/*', f => { TD_FILES.math = f; draw(); });
-    $('#trG').onclick = () => pickFile('image/*', f => { TD_FILES.gumon = f; const D = tdDay(p, d); D.gumon = D.gumon || {}; D.gumon.photo = true; save(); draw(); });
-    $('#trImg').onclick = async () => {
+    $('#trTxt').onclick = () => { shareText(todayText(p, d)); $('#trDoneBox').hidden = false; if (sent) { $('#trDoneBox p').textContent = '단톡방에 글이 올라갔으면 아래를 눌러요'; nudge($('#trDone')); } };
+    if (!sent) $('#trM').onclick = () => pickFile('image/*', f => { TD_FILES.math = f; draw(); });
+    if (!sent) $('#trG').onclick = () => pickFile('image/*', f => { TD_FILES.gumon = f; const D = tdDay(p, d); D.gumon = D.gumon || {}; D.gumon.photo = true; save(); draw(); });
+    if (!sent) $('#trImg').onclick = async () => {
       const text = `[3Dho 오늘 보고] ${p.nick} ${md(d)}`;
       if (multi) { navigator.share({ files: fs0, text }).catch(() => { }); }
       else for (const f of fs0) { if (can(f)) { try { await navigator.share({ files: [f], text }); } catch (e) { } } }
@@ -1705,9 +1718,9 @@ if (!VIEW) (() => { let last = null; try { last = localStorage.getItem('m3dho-ve
   setTimeout(() => toast(items.length ? `새 버전으로 업데이트됐어요 · ${items.map(c => c.t[0]).join(' / ')}` : '새 버전으로 업데이트됐어요', 4000), 800); })();
 
 /* ===== 라우터 ===== */
-function route() {
+function route() { const h = location.hash.slice(1) || 'home'; try { return routeTo(h); } finally { courseTabs(h); } }
+function routeTo(h) {
   hush(); closeSheet();
-  const h = location.hash.slice(1) || 'home';
   if (h === 'printtest') return vPrintTest();
   if (h.startsWith('dv/')) { window.scrollTo(0, 0); return vDadView(h.slice(3)); }
   if (!P() && !['start'].includes(h)) { if (h !== 'start') { vStart(); return; } }
@@ -1719,6 +1732,8 @@ function route() {
   if (h === 'run') return routeRun();
   if (h.startsWith('lesson/')) return vLesson(h.split('/')[1]);
   if (h.startsWith('concept/')) return vConcept(h.split('/')[1], h.split('/')[2]);
+  if (COURSE_VIEWS[h] && courseOn(P())) return COURSE_VIEWS[h]();
+  if (h.startsWith('again/')) return vCourseAgain(h.split('/')[1]);
   if (h === 'map') return vMap();
   if (h === 'words') return vWords();
   if (h === 'gallery') return vGallery();
