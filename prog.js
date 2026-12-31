@@ -225,7 +225,7 @@
     // 지금 단원에서 며칠째인지: 오늘의 문제 번호(5-06 → 6)
     const dl = rec.filter(r => kindOf(r) === '오늘의 문제').map(r => String(r[5] || '').match(/^(\d+)-(\d+)/)).filter(m => m && cur && +m[1] === cur.no).pop(), nth = dl ? +dl[2] : 0;
     const left = Math.max(0, 10 - g.passed), need = !left ? 0 : (cur && cur.st === '연습' ? Math.max(1, CHECK_DAYS - Math.min(CHECK_DAYS, Math.round(cur.pct / 60 * CHECK_DAYS))) : UNIT_DAYS) + (left - 1) * UNIT_DAYS;
-    const eta = w => { if (!left) return null; if (!w) return { word: '알 수 없음', lv: 'none' }; const k = shift(d, Math.round(need / w * 7)), gap = Math.round((new Date(end + 'T12:00:00') - new Date(k + 'T12:00:00')) / 864e5), m = +k.slice(5, 7), day = +k.slice(8); return { at: k > '2027-03-20' ? '3월 이후' : `${m}월 ${day}일쯤`, word: gap > 7 ? '여유 있어요' : gap >= -7 ? '빠듯해요' : '어려워요', lv: gap > 7 ? 'ok' : gap >= -7 ? 'tight' : 'late' }; };
+    const eta = w => { if (!left) return null; if (!w) return { word: '알 수 없음', lv: 'none' }; const k = shift(d, Math.round(need / w * 7)), gap = Math.round((new Date(end + 'T12:00:00') - new Date(k + 'T12:00:00')) / 864e5), m = +k.slice(5, 7), day = +k.slice(8); return { at: k > '2027-03-20' ? '3월 이후' : `${m}월 ${day}일쯤`, word: gap > 7 ? '여유 있어요' : gap >= 0 ? '빠듯해요' : '목표보다 늦어요', lv: gap > 7 ? 'ok' : gap >= 0 ? 'tight' : 'late' }; };
     // 오늘 하실 일 하나(위에 있는 것 먼저)
     let todo = '';
     const last = rec.filter(r => kindOf(r) === '단원 확인' && dateOf(r) >= shift(d, -1)).pop();

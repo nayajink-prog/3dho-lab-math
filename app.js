@@ -902,8 +902,8 @@ const TOUR = [
     <div class="stat"><div><b style="color:var(--ok)">■</b>혼자 맞힘</div><div><b style="color:var(--warn)">■</b>힌트로 맞힘</div><div><b style="color:var(--bad)">■</b>다시 볼 문제</div></div><p class="sub" style="margin-top:8px">위쪽 막대 색으로 어떻게 풀었는지 보여요. 다시 볼 문제는 며칠 뒤에 새 숫자로 돌아와요.</p>` },
   { t: '7. 배지 모으기', say: '단원 확인에서 열 문제 중 여덟 개, 그리고 삼 일 뒤 복습에서 다섯 문제 중 네 개를 맞히면 배지를 받아. 배지를 받으면 나한테 그림으로 설명해 줘!',
     demo: () => `<ol style="padding-left:20px;margin:0"><li>✏️ 「오늘의 문제」로 연습 (4일 이상)</li><li>🎯 「단원 확인 도전」 10문제 중 8개 → 다음 단원이 열려요</li><li>🔁 3일 뒤 「복습」 5문제 중 4개 → 🏅 배지!</li><li>🎨 「내가 선생님」 — ${cname()}에게 그림으로 설명해 주기</li></ol><div class="badge">🏅</div>` },
-  { t: '8. 이것도 알아 두자', say: '소리 버튼으로 읽어주기를 켜고 끌 수 있어. 코스 끝에 있는 오늘 보고 보내기로 아빠한테 알려 줘. 이제 진단하러 가 볼까?',
-    demo: () => `<div class="grid2"><div class="tile">🔊<span class="sub">읽어주기 켜기·끄기 (오른쪽 위)</span></div><div class="tile">📨<span class="sub">오늘 보고 보내기 (코스 끝)</span></div><div class="tile">🗺️<span class="sub">단원 지도 (맨 아래)</span></div><div class="tile">📘<span class="sub">사용법 다시 보기 (맨 아래 메뉴)</span></div></div>` }
+  { t: '8. 이것도 알아 두자', say: '소리 버튼으로 읽어주기를 켜고 끌 수 있어. 코스에 있는 오늘 보고 보내기로 아빠한테 알려 줘. 이제 진단하러 가 볼까?',
+    demo: () => `<div class="grid2"><div class="tile">🔊<span class="sub">읽어주기 켜기·끄기 (오른쪽 위)</span></div><div class="tile">📨<span class="sub">오늘 보고 보내기 (코스 안)</span></div><div class="tile">🗺️<span class="sub">단원 지도 (맨 아래)</span></div><div class="tile">📘<span class="sub">사용법 다시 보기 (맨 아래 메뉴)</span></div></div>` }
 ];
 function vTour(i) {
   const s = TOUR[i], p = P();
