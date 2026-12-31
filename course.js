@@ -3,7 +3,6 @@
    설정 「홈 화면」에서 예전 홈으로 되돌릴 수 있다(S.set.oldHome). COURSE_ON = false면 모두 예전 홈.
    app.js보다 먼저 읽힌다: 아래 함수들은 불릴 때 app.js의 값을 쓴다 */
 const COURSE_ON = true;
-const COURSE_REST = ['2027-01-01', '2027-02-06', '2027-02-08', '2027-02-09']; // 쉬는 날(다음 날 「어제 쉬어도」 안내를 띄우지 않음)
 const AGAIN_DAYS = 5; // 이 단원 오늘의 문제를 5일 채웠는데 아직이면(6일째부터) 그림 설명 다시 보기
 const courseOn = p => COURSE_ON && !!p && !!p.diag && !S.set.oldHome;
 
@@ -64,7 +63,7 @@ function courseSteps(p) {
   // 집중 연습: 주 4번이 될 때까지
   if (focusOn(p)) {
     const F0 = focusSt(p), wk = weekFocus(p, d), today1 = (F0.sets[d] || 0) > 0, C = F0.cur && FOCUS_C[F0.cur], left = 4 - wk;
-    const start = () => F0.cur ? focusStart(p) : go('focus'), days = weekDays(d).filter(x => x >= d && !isSun(x) && !COURSE_REST.includes(x)).length;
+    const start = () => F0.cur ? focusStart(p) : go('focus'), days = weekDays(d).filter(x => x >= d && !isSun(x)).length;
     const sub = !C ? '다음 코스를 골라요' : `${F0.cur === 'circle' ? '동그라미(원)' : C.name} 문제 ${C.timed ? 10 : 5}개 · ${left > 1 && days <= left ? `이번 주 ${left}번 남았어` : `이번 주 ${['첫', '두', '세', '네'][wk] || ''} 번째`}`;
     if (today1 || wk < 4) add('focus', 8, '집중 연습', sub, C ? '집중 연습 시작' : '코스 고르기', today1, start, { skip: '집중 연습은 넘기기' });
     if (today1 || wk >= 4) ex.push({ t: C ? '집중 연습 한 세트 더' : '집중 연습 다음 코스 고르기', act: start });
@@ -114,7 +113,7 @@ function courseSay(p, R) {
   if (x.k === 'lesson' && c.done.udiag && !c.done.udiag.ok) return '괜찮아! 그림 설명부터 같이 보자.';
   if (x.k === 'daily' && R.set.done) return '거의 다 했어. 풀이 사진만 보내자!';
   if (!n) {
-    let y = addDays(today(), -1); while (isSun(y) || COURSE_REST.includes(y)) y = addDays(y, -1);
+    let y = addDays(today(), -1); while (isSun(y)) y = addDays(y, -1);
     const last = Object.keys(p.log).sort().filter(k => k < today()).pop();
     if (last && last < y) return '어제 쉬어도 괜찮아. 오늘은 1번부터 하면 돼.';
     if (x.k === 'daily' && u && u.id === R.set.u && !p.units[u.id].days && PROG.unitState(p.units[u.id]) !== '다지기') return `${u.no}단원 시작! 4일 풀면 단원 확인 도전이 나와.`;
@@ -134,7 +133,7 @@ function vCourseHome() {
   app.innerHTML = head() + `${NEWVER && !UPD.later(NEWVER) ? UPD.cardHtml(UPD.pending(NEWLIST, APP_VER, true), H) : ''}${reviewCards(p)}${askHomeHtml(p)}
   ${p.tour ? '' : `<div class="card"><h2>처음이면 사용법부터!</h2><button class="ghost cw" data-go="tour">사용법 보기</button></div>`}
   ${p.mig && p.mig.f1229note && U(p.mig.f1229note.to) ? `<div class="card hl mignote"><p style="margin:0 0 8px;font-weight:800">${H(MIG1229_NOTE(U(p.mig.f1229note.from), U(p.mig.f1229note.to)))}</p><button class="ghost sm" id="bMigOk" style="width:100%">알겠어요</button></div>` : ''}
-  ${R.sun ? `<div class="card hl cone">${charSvg('smile', 110)}<h1>오늘은 쉬는 날</h1><p>일요일은 안 해도 괜찮아.<br>하고 싶으면 아래에서 골라.</p></div>`
+  ${R.sun ? `<div class="card hl cone">${charSvg('smile', 110)}<h1>오늘은 쉬는 날</h1><p>${isSunday() ? '일요일은' : '오늘은'} 안 해도 괜찮아.<br>하고 싶으면 아래에서 골라.</p></div>`
     : `<div class="csay">${charSvg(end ? 'yay' : 'smile', 48)}<p>${hx(say)}</p></div><div class="cgoal"><span>${g[0]}</span><small>${g[1]}</small></div>
   <section class="card hl crs" aria-label="오늘 코스"><div class="ch"><h2>${end ? '오늘 끝!' : '오늘 코스'}</h2><span>${N}개 중 ${dn}개 끝</span></div><div class="cbar"><i style="width:${Math.round(dn / N * 100)}%"></i></div>
   <span class="ckey ${key ? 'on' : ''}">${key ? '오늘 닌텐도 OK' : `${ki}번을 끝내면 닌텐도가 열려요`}</span>
