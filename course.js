@@ -99,15 +99,15 @@ const courseQuickRun = (p, q) => startRun('quick', q.id, uniq(['easy', 'mid', 'm
 function courseGoal(p) {
   const g = PROG.goalOf(PROG.passedOf(G.UNITS.slice(0, 10).map(x => PROG.unitState(p.units[x.id]))), today()), u = curUnit(p);
   if (g.passed >= 10) return ['1번부터 10번 단원까지 다 끝냈어!', ''];
-  const left = `10단원까지 ${10 - g.passed}개`;
+  const left = `남은 단원 ${10 - g.passed}개`;
   if (g.passed >= g.target) return [`이번 주 목표 끝! 10단원 중 ${g.passed}개 통과`, ''];
-  return [`이번 주: ${u ? u.no : g.passed + 1}번 단원 끝내기`, left];
+  return [`이번 주: ${u ? u.no : g.passed + 1}단원 끝내기`, left];
 }
 function courseSay(p, R) {
   if (R.sun) return '';
   const x = R.steps[R.cur], c = courseDay(p), n = R.steps.slice(0, R.cur < 0 ? R.steps.length : R.cur).filter(y => y.done).length, u = curUnit(p);
   const sk = R.steps.filter(y => y.skipped).length;
-  if (!x) return sk ? `수고했어! 넘긴 ${sk}개는 내일 또 하자.` : '다 했어! 내일 또 만나.';
+  if (!x) { const tm = courseTomorrow(p); return sk ? `수고했어! ${tm || `넘긴 ${sk}개는 내일 또 하자.`}` : `다 했어! ${tm || '내일 또 만나.'}`; }
   if (tdOn() && tdLive() && !tdDay(p, today()).report && new Date().getHours() >= REPORT_HOUR) return x.k === 'report' ? '8시가 지났어. 오늘 보고를 보내자!' : '8시가 지났어. 할 수 있는 만큼 하고 보고를 보내자.';
   if (x.k === 'again') return `${u.no}단원이 어렵지? 그림부터 다시 보자.`;
   if (x.k === 'lesson' && c.done.udiag && !c.done.udiag.ok) return '괜찮아! 그림 설명부터 같이 보자.';
@@ -119,26 +119,61 @@ function courseSay(p, R) {
     if (x.k === 'daily' && u && u.id === R.set.u && !p.units[u.id].days && PROG.unitState(p.units[u.id]) !== '다지기') return `${u.no}단원 시작! 4일 풀면 단원 확인 도전이 나와.`;
     return '1번부터 차례로 하면 오늘 끝!';
   }
-  return `다음은 ${x.t}`;
+  return c.done.check && !c.done.check.ok && x.k === 'focus' ? '아깝다! 다음에 또 도전하면 돼. 이제 집중 연습!' : `다음은 ${x.t}`;
+}
+
+/* ---- 단원 길: 지금 단원이 끝날 때까지 남은 칸 · 도전하는 날 · 다음에 할 것 (표시만. 통과 기준·문제 수는 app.js 그대로) ---- */
+const courseDate = k => `${md(k)} ${'일월화수목금토'[new Date(k + 'T00:00:00').getDay()]}요일`;
+// from부터(그날 포함) 공부하는 날 n번째 날짜. 쉬는 날은 건너뛴다
+function courseNth(from, n) { let k = from; for (let i = 0; i < 90; i++, k = addDays(k, 1)) if (!isSun(k) && --n <= 0) return k; return k; }
+function coursePath(p, R) {
+  const u = curUnit(p); if (!u || R.sun || u.no > 10) return null;
+  const o = p.units[u.id], d = today(), c = courseDay(p).done, set = p.sets && p.sets.daily && p.sets.daily.date === d ? p.sets.daily : null, did = !!(set && set.done), from = did ? addDays(d, 1) : d;
+  const box = (label, st) => ({ label, st });
+  if (PROG.unitState(o) === '다지기') {
+    const n = Math.min(1, (o.fstreak && o.fstreak.n) || 0);
+    return { t: `${u.no}단원 다지기`, s: `오늘의 문제 10개 중 9개를 혼자 맞히면 성공! ${n ? '한 번만 더 하면 끝' : '2번 이어서 하면 끝'}`, b: [box('1번째', n ? 'ok' : 'now'), box('2번째', n ? 'now' : ''), box('끝!', 'goal')] };
+  }
+  if (udOffer(p, u)) { const l = udToday(p) >= UD.perDay; return { t: `${u.no}단원`, s: `${l ? '다음 공부 날' : '오늘'} 새 단원 시험! 통과하면 바로 ${u.no + 1}단원`, b: [box('시험', 'now'), box(u.no < 10 ? `${u.no + 1}단원` : '끝!', 'goal')] }; }
+  const n = Math.min(CHECK_DAYS, o.days), open = o.st === 'open', left = CHECK_DAYS - n;
+  const b = [...Array(CHECK_DAYS)].map((_, i) => box(`${i + 1}일`, i < n ? 'ok' : i === n && !open ? 'now' : '')).concat(box('도전', left ? 'goal' : 'now goal'));
+  if (open) b.unshift(box('그림', 'now'));
+  // 그림 설명을 한 날의 오늘의 문제는 다음 공부 날부터
+  const at = courseNth(open || (c.lesson && !did) ? addDays(d, 1) : from, Math.max(1, left)), failed = c.check && !c.check.ok;
+  const when = failed ? courseNth(addDays(d, 1), 1) : left ? at : courseNth(d, 1);
+  return { t: `${u.no}단원`, s: failed ? `${courseDate(when)}에 다시 도전!` : when === d ? `${left ? '오늘의 문제를 끝내면 ' : ''}오늘 도전! 8점이면 통과` : `오늘의 문제를 매일 하면 ${courseDate(when)}에 도전!`, b };
+}
+function coursePathHtml(p, R) {
+  const x = coursePath(p, R), g = courseGoal(p); if (!x) return `<div class="cgoal"><span>${g[0]}</span><small>${g[1]}</small></div>`;
+  const nm = { ok: '끝', now: '지금', goal: '목표', 'now goal': '지금' };
+  return `<section class="cpath" aria-label="단원 길"><div class="cph"><b>${g[0]}</b><small>${g[1]}</small></div>
+  <ol>${x.b.map(y => `<li class="${y.st}"${y.st ? ` aria-label="${y.label} ${nm[y.st]}"` : ''}>${y.st === 'ok' ? '✓' : y.label}</li>`).join('')}</ol><p>${x.t} · ${x.s}</p></section>`;
+}
+// 오늘 코스를 마쳤을 때: 다음 공부 날에 할 것 한 줄
+function courseTomorrow(p) {
+  const d = today(), k = courseNth(addDays(d, 1), 1), u = curUnit(p); if (!u) return '';
+  const o = p.units[u.id], rv = G.UNITS.find(x => p.units[x.id].st === 'review' && p.units[x.id].due <= k);
+  const t = PROG.unitState(o) === '다지기' ? (o.st === 'open' ? `${u.no}단원 그림 설명` : `${u.no}단원 다지기`) : udUnit(u) && o.st === 'open' && !o.ud ? `${u.no}단원 새 단원 시험` : o.st === 'open' ? `${u.no}단원 그림 설명` : o.days >= CHECK_DAYS ? `${u.no}단원 확인 도전` : `${u.no}단원 ${o.days + 1}일째${o.days + 1 === CHECK_DAYS ? '와 확인 도전' : ''}`;
+  return `${k === addDays(d, 1) ? '내일은' : `${k > addDays(d, 2) ? '푹 쉬고 ' : ''}${courseDate(k)}에는`} ${rv ? `${rv.no}단원 복습, ` : ''}${t}!`;
 }
 
 /* ---- 홈 ---- */
 function vCourseHome() {
-  const p = P(), R = courseSteps(p), key = keyOpen(p), N = R.steps.length, dn = R.steps.filter(x => x.done).length, end = !R.sun && R.cur < 0, cur = R.steps[R.cur], g = courseGoal(p);
+  const p = P(), R = courseSteps(p), key = keyOpen(p), N = R.steps.length, dn = R.steps.filter(x => x.done).length, end = !R.sun && R.cur < 0, cur = R.steps[R.cur];
   const ki = Math.max(0, R.steps.findIndex(x => x.k === 'daily')) + 1;
   const sub = G.UNITS.map(x => rvDLine(x, p.units[x.id])).filter(Boolean), u = curUnit(p), o = u && p.units[u.id];
-  if (R.set && u && u.id === R.set.u && o.st === 'learn' && PROG.unitState(o) !== '다지기' && o.days < CHECK_DAYS && !R.steps.some(x => x.k === 'check')) sub.push(`단원 확인 도전까지 오늘의 문제 ${CHECK_DAYS - o.days}일 더 (${o.days}/${CHECK_DAYS}일)`);
-  G.UNITS.filter(x => PROG.unitState(p.units[x.id]) === '다지기').forEach(x => sub.push(`${x.no}단원 다지는 중 · 2번 중 ${(p.units[x.id].fstreak && p.units[x.id].fstreak.n) || 0}번 성공`));
+  if (!coursePath(p, R) && R.set && u && u.id === R.set.u && o.st === 'learn' && PROG.unitState(o) !== '다지기' && o.days < CHECK_DAYS && !R.steps.some(x => x.k === 'check')) sub.push(`단원 확인 도전까지 오늘의 문제 ${CHECK_DAYS - o.days}일 더 (${o.days}/${CHECK_DAYS}일)`);
+  G.UNITS.filter(x => PROG.unitState(p.units[x.id]) === '다지기' && !(u && x.id === u.id && coursePath(p, R))).forEach(x => sub.push(`${x.no}단원 다지는 중 · 2번 중 ${(p.units[x.id].fstreak && p.units[x.id].fstreak.n) || 0}번 성공`));
   const say = courseSay(p, R), late = cur && cur.k !== 'report' && /^8시가/.test(say); // 저녁 8시 뒤에는 보고로 바로 가는 길도 둔다
   app.innerHTML = head() + `${NEWVER && !UPD.later(NEWVER) ? UPD.cardHtml(UPD.pending(NEWLIST, APP_VER, true), H) : ''}${reviewCards(p)}${askHomeHtml(p)}
   ${p.tour ? '' : `<div class="card"><h2>처음이면 사용법부터!</h2><button class="ghost cw" data-go="tour">사용법 보기</button></div>`}
   ${p.mig && p.mig.f1229note && U(p.mig.f1229note.to) ? `<div class="card hl mignote"><p style="margin:0 0 8px;font-weight:800">${H(MIG1229_NOTE(U(p.mig.f1229note.from), U(p.mig.f1229note.to)))}</p><button class="ghost sm" id="bMigOk" style="width:100%">알겠어요</button></div>` : ''}
   ${R.sun ? `<div class="card hl cone">${charSvg('smile', 110)}<h1>오늘은 쉬는 날</h1><p>${isSunday() ? '일요일은' : '오늘은'} 안 해도 괜찮아.<br>하고 싶으면 아래에서 골라.</p></div>`
-    : `<div class="csay">${charSvg(end ? 'yay' : 'smile', 48)}<p>${hx(say)}</p></div><div class="cgoal"><span>${g[0]}</span><small>${g[1]}</small></div>
+    : `<div class="csay">${charSvg(end ? 'yay' : 'smile', 48)}<p>${hx(say)}</p></div>${coursePathHtml(p, R)}
   <section class="card hl crs" aria-label="오늘 코스"><div class="ch"><h2>${end ? '오늘 끝!' : '오늘 코스'}</h2><span>${N}개 중 ${dn}개 끝</span></div><div class="cbar"><i style="width:${Math.round(dn / N * 100)}%"></i></div>
   <span class="ckey ${key ? 'on' : ''}">${key ? '오늘 닌텐도 OK' : `${ki}번을 끝내면 닌텐도가 열려요`}</span>
   ${cur ? `<button class="primary cbig" id="cGo">${cur.btn}</button>${cur.skip ? `<button class="cskip" id="cSkip">${cur.skip}</button>` : ''}${late ? '<button class="cskip" id="cRep">오늘 보고부터 보내기</button>' : ''}` : ''}
-  <ol class="cst">${R.steps.map((x, i) => `<li><button type="button" class="${x.done ? 'done' : i === R.cur ? 'now' : ''}" data-cs="${i}" ${x.done ? 'disabled' : ''}><span class="n">${x.done ? '✓' : i + 1}</span><span class="t"><b>${x.t}</b>${i === R.cur ? `<small>${x.sub}</small>` : ''}</span><span class="r">${x.done ? x.end || '끝' : i === R.cur ? '지금' : x.skipped ? '넘김' : '›'}</span></button></li>`).join('')}</ol></section>`}
+  <ol class="cst">${R.steps.map((x, i) => `<li><button type="button" class="${x.done ? 'done' : i === R.cur ? 'now' : ''}" data-cs="${i}" ${x.done ? 'disabled' : ''}><span class="n">${x.done ? x.end === '내일 또' ? '↻' : '✓' : i + 1}</span><span class="t"><b>${x.t}</b>${i === R.cur ? `<small>${x.sub}</small>` : ''}</span><span class="r">${x.done ? x.end || '끝' : i === R.cur ? '지금' : x.skipped ? '넘김' : '›'}</span></button></li>`).join('')}</ol></section>`}
   ${sub.map(t => `<p class="sub csub">${t}</p>`).join('')}
   ${R.extras.length ? `<details class="cmore"${end || R.sun ? ' open' : ''}><summary><span>더 하고 싶을 때</span><span aria-hidden="true">▾</span></summary>${R.extras.map((x, i) => `<button class="ghost" data-cx="${i}">${x.t}</button>`).join('')}</details>` : ''}`;
   wire(); nudge($('#cGo'));
