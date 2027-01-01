@@ -134,12 +134,14 @@ function coursePath(p, R) {
     const n = Math.min(1, (o.fstreak && o.fstreak.n) || 0);
     return { t: `${u.no}단원 다지기`, s: `오늘의 문제 10개 중 9개를 혼자 맞히면 성공! ${n ? '한 번만 더 하면 끝' : '2번 이어서 하면 끝'}`, b: [box('1번째', n ? 'ok' : 'now'), box('2번째', n ? 'now' : ''), box('끝!', 'goal')] };
   }
-  if (udOffer(p, u)) { const l = udToday(p) >= UD.perDay; return { t: `${u.no}단원`, s: `${l ? '다음 공부 날' : '오늘'} 새 단원 시험! 통과하면 바로 ${u.no + 1}단원`, b: [box('시험', 'now'), box(u.no < 10 ? `${u.no + 1}단원` : '끝!', 'goal')] }; }
+  // 오늘 코스에 남아 있을 때만 '오늘'(오늘 몫을 끝낸 뒤 열린 것은 courseSteps가 다음 공부 날로 미룬다)
+  const todo = k => R.steps.some(x => x.k === k && !x.done);
+  if (udOffer(p, u)) { const l = !todo('udiag'); return { t: `${u.no}단원`, s: `${l ? '다음 공부 날' : '오늘'} 새 단원 시험! 통과하면 바로 ${u.no + 1}단원`, b: [box('시험', 'now'), box(u.no < 10 ? `${u.no + 1}단원` : '끝!', 'goal')] }; }
   const n = Math.min(CHECK_DAYS, o.days), open = o.st === 'open', left = CHECK_DAYS - n;
   const b = [...Array(CHECK_DAYS)].map((_, i) => box(`${i + 1}일`, i < n ? 'ok' : i === n && !open ? 'now' : '')).concat(box('도전', left ? 'goal' : 'now goal'));
   if (open) b.unshift(box('그림', 'now'));
   // 그림 설명을 한 날의 오늘의 문제는 다음 공부 날부터
-  const at = courseNth(open || (c.lesson && !did) ? addDays(d, 1) : from, Math.max(1, left)), failed = c.check && !c.check.ok;
+  const at = courseNth(open || (c.lesson && !did) ? addDays(d, 1) : from, Math.max(1, left) + (open && !todo('lesson') ? 1 : 0)), failed = c.check && !c.check.ok;
   const when = failed ? courseNth(addDays(d, 1), 1) : left ? at : courseNth(d, 1);
   return { t: `${u.no}단원`, s: failed ? `${courseDate(when)}에 다시 도전!` : when === d ? `${left ? '오늘의 문제를 끝내면 ' : ''}오늘 도전! 8점이면 통과` : `오늘의 문제를 매일 하면 ${courseDate(when)}에 도전!`, b };
 }
@@ -154,7 +156,8 @@ function courseTomorrow(p) {
   const d = today(), k = courseNth(addDays(d, 1), 1), u = curUnit(p); if (!u) return '';
   const o = p.units[u.id], rv = G.UNITS.find(x => p.units[x.id].st === 'review' && p.units[x.id].due <= k);
   const t = PROG.unitState(o) === '다지기' ? (o.st === 'open' ? `${u.no}단원 그림 설명` : `${u.no}단원 다지기`) : udUnit(u) && o.st === 'open' && !o.ud ? `${u.no}단원 새 단원 시험` : o.st === 'open' ? `${u.no}단원 그림 설명` : o.days >= CHECK_DAYS ? `${u.no}단원 확인 도전` : `${u.no}단원 ${o.days + 1}일째${o.days + 1 === CHECK_DAYS ? '와 확인 도전' : ''}`;
-  return `${k === addDays(d, 1) ? '내일은' : `${k > addDays(d, 2) ? '푹 쉬고 ' : ''}${courseDate(k)}에는`} ${rv ? `${rv.no}단원 복습, ` : ''}${t}!`;
+  const q = o.st === 'open' && u.no > 4 && PROG.unitState(o) !== '다지기' && G.UNITS.find(x => p.units[x.id].viaDiag && !p.units[x.id].qc); // 새 단원을 여는 날은 빠른 점검이 먼저
+  return `${k === addDays(d, 1) ? '내일은' : `${k > addDays(d, 2) ? '푹 쉬고 ' : ''}${courseDate(k)}에는`} ${rv ? `${rv.no}단원 복습, ` : ''}${q ? `${q.no}단원 빠른 점검, ` : ''}${t}!`;
 }
 
 /* ---- 홈 ---- */
