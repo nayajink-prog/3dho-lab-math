@@ -22,6 +22,7 @@
 .stack{display:grid;gap:12px}
 .rvc{border-top:1px solid var(--line);padding:8px 0;display:grid;gap:4px}.rvh{display:flex;align-items:center;gap:8px}.rvh b{flex:1}.rvh .seg{display:inline-flex;width:auto}.rvh .seg button{min-height:40px;min-width:44px;padding:4px 10px;font-size:16px}.rv summary{cursor:pointer}
 .rvbig{font-weight:700;font-size:15px;background:var(--accent-soft);color:var(--ink);border-radius:8px;padding:8px 10px}.rvp summary{cursor:pointer;margin-top:6px}.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:15px;border-radius:10px;padding:10px 16px;box-shadow:0 4px 16px rgba(0,0,0,.3);max-width:90vw;text-align:center}.rvend{background:var(--good-soft)}.rvend h2{margin:0 0 6px}
+#gcV:empty{display:none}#gcV{flex-basis:100%}
 </style></head><body>
 <header class="top"><div class="wrap">
   <div class="brand"><button type="button" class="menubtn" id="menuBtn" aria-label="메뉴 열기" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><h1><span class="logo"><span class="wm"><i>3D</i>ho</span><b class="kr">관리</b></span></h1><span class="where" id="where"></span><button type="button" class="closex" id="hdrClose" aria-label="닫고 홈으로" hidden>✕ 닫기</button></div>
@@ -321,12 +322,13 @@ $('#gcShow').onclick=async()=>{if(GC){GC='';return gcDraw()}
   const a=LS('g3-admin');if(!a)return gcDraw('홈에서 관리자 코드를 먼저 넣어 주세요.');
   $('#gcShow').disabled=true;gcDraw('불러오는 중이에요.');let j=null;const ac=new AbortController(),to=setTimeout(()=>ac.abort(),20000);
   try{const r=await fetch(SHEET_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({a:'gcode',admin:a}),signal:ac.signal});j=await r.json()}catch(e){}finally{clearTimeout(to);$('#gcShow').disabled=false}
+  if(location.hash!=='#settings'||LS('g3-admin')!==a)return gcDraw();   // 기다리는 사이 화면을 떠났거나 관리자 코드를 지움
   if(j&&j.ok&&j.code){GC=String(j.code);return gcDraw('이 코드를 보호자 앱 첫 화면에 넣으면 열려요.')}
-  gcDraw(j&&j.error==='CODE'?'관리자 코드가 맞지 않아요. 홈에서 다시 넣어 주세요.':j&&j.error==='NONE'?'시트 「보호자」 탭 B1 칸이 비어 있어요.':!navigator.onLine?'인터넷을 확인하고 다시 눌러 주세요.':'백업 순서표 1부를 마치면 여기서 바로 보여요. '+GC_WHERE)};
+  gcDraw(j&&j.error==='CODE'?'관리자 코드가 맞지 않아요. 홈에서 다시 넣어 주세요.':j&&j.error==='NONE'?'시트 「보호자」 탭 B1 칸이 비어 있어요.':!j?'답을 받지 못했어요. 인터넷을 확인하고 다시 눌러 주세요. '+GC_WHERE:'아직 앱에서는 안 보여요. 백업 순서표 1부를 마치면 여기서 바로 보여요. '+GC_WHERE)};
 $('#gcCopy').onclick=async()=>toast(await copyText(GC)?'복사했어요':'복사하지 못했어요. 코드를 길게 눌러 주세요.');
 addEventListener('hashchange',()=>{if(GC&&location.hash!=='#settings'){GC='';gcDraw()}});
 function renderSettings(){$('#setCode').textContent=LS('g3-admin')?'저장됨':'없음';$('#delCode').hidden=!LS('g3-admin');$('#setData').textContent=RESP?`실시간 · ${hm(CHECKED)} 확인`:'없음'}
-$('#delCode').onclick=()=>{LS('g3-admin',null);RESP=null;RPTD=null;RPTP=null;rptSync();window.ADMIN_RESP=null;window.ADMIN_STATE=null;renderSettings();codePanel()};
+$('#delCode').onclick=()=>{GC='';gcDraw();LS('g3-admin',null);RESP=null;RPTD=null;RPTP=null;rptSync();window.ADMIN_RESP=null;window.ADMIN_STATE=null;renderSettings();codePanel()};
 
 // 보이는 동안 1분마다 새로
 setInterval(()=>{if(document.visibilityState==='visible'&&LS('g3-admin')&&RESP)load(false)},60000);
