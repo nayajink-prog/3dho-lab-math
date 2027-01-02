@@ -52,9 +52,19 @@ if (opt('--texts')) { const want = [...new Set(JSON.parse(readFileSync(opt('--te
 mkdirSync(OUT, { recursive: true });
 const idxF = join(OUT, 'index.json');
 const idx = existsSync(idxF) ? JSON.parse(readFileSync(idxF, 'utf8')) : {};
-const todo = list.filter(t => !idx[key(t)] || !existsSync(join(OUT, key(t) + '.mp3')));
+// 만들어 놓고 검수를 기다리는 녹음(qpending)은 이미 돈을 낸 것이라 다시 만들지 않는다. 불합격만 다시(2027-01-02)
+const rdj = (f, d) => existsSync(join(HERE, f)) ? JSON.parse(readFileSync(join(HERE, f), 'utf8')) : d, failed = rdj('qverify_fail.json', {}), rest = new Set(rdj('qpending.json', { keys: [] }).keys.filter(k => !failed[k]));
+const has = t => existsSync(join(OUT, key(t) + '.mp3')), wait = list.filter(t => !idx[key(t)] && has(t) && rest.has(key(t))).length;
+const todo = list.filter(t => !has(t) || (!idx[key(t)] && !rest.has(key(t))));
+if (wait) console.log(`검수를 기다리는 녹음 ${wait}개는 건너뜀 → python voice_tools/qfree.py 로 무료 검수`);
 console.log(`읽기 문장 ${list.length}개, 남은 것 ${todo.length}개`);
 if (args.includes('--list')) { todo.slice(0, 40).forEach(t => console.log(key(t), t)); process.exit(0); }
+// 승인받은 상한(--max=원) 안에서만 새로 맡긴다. 단가 2027년: 출력 100만 토큰당 $18, Batch $9. 환율 1,500원, 부가세·다시 만들기 10%씩. 6.4글자/초는 기존 녹음 실측
+if (!args.includes('--recut') && !args.includes('--resume')) {
+  const cap = Number((args.find(a => a.startsWith('--max=')) || '').slice(6)) || 0, sec = todo.reduce((a, t) => a + t.length, 0) / 6.4, won = Math.ceil(sec * 25 / 1e6 * (args.includes('--batch') ? 9 : 18) * 1500 * 1.1 * 1.1);
+  console.log(`예상 약 ${won.toLocaleString()}원${args.includes('--batch') ? ' (Batch)' : ' (일반 요청, --batch면 절반)'}`);
+  if (!cap || won > cap) { console.log(cap ? '상한을 넘어 맡기지 않음' : '아직 맡기지 않음. 금액을 승인받은 뒤 --max=원 을 붙여 다시 실행'); process.exit(0); }
+}
 
 const apiKey = readFileSync(join(homedir(), '.secrets', 'gemini_api_key.txt'), 'utf8').trim().replace(/^['"]|['"]$/g, '');
 const ff = (() => { try { execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' }); return 'ffmpeg'; } catch { return join(process.env.LOCALAPPDATA, 'Microsoft/WinGet/Packages/Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe/ffmpeg-9.1-full_build/bin/ffmpeg.exe'); } })();

@@ -2,7 +2,8 @@
 // 받아쓰기 숫자 비교(qverify)는 "세 면→3면", "%" 같은 표기 차이를 오류로 잡고, 문장 끝이 잘린 것은 놓쳐서 바꿨다.
 // - 묶음에서 잘라 낸 녹음(잘림·옆 문장 섞임 위험): gemini-3.5-flash 생각 켬(시험 10/10 정확)
 // - 한 문장씩 만든 녹음(잘림 위험 없음): gemini-3.5-flash 생각 최소(토큰 절반)
-// 사용: node voice_tools/qjudge.mjs            # 맡기고 기다렸다 결과 반영(중간에 끊기면 다시 실행하면 이어받음)
+// Rev1.2(2027-01-02): 무료 검수(qfree.py)에서 보류된 것만 맡기고, 승인받은 개수를 --count=개수 로 적어야 맡긴다
+// 사용: node voice_tools/qjudge.mjs --count=500 # 맡기고 기다렸다 결과 반영(중간에 끊기면 다시 실행하면 이어받음)
 // 결과: 통과 → qverified.json + index.json에 추가, 불합격 → qverify_fail.json(이유)(파일은 지우지 않음)
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { execSync } from 'node:child_process';
@@ -35,7 +36,10 @@ let jobs = rd(jF, []);
 if (!jobs.length || jobs.every(j => j.done)) {
   // 검수 대기 = qpending.json 키 중 아직 판정 안 된 것(index.json에는 통과한 녹음만 넣는다)
   const pend = rd(join(HERE, 'qpending.json'), { keys: [] }).keys;
-  const todo = pend.filter(k => !ver[k] && !fails[k] && T[k] && existsSync(join(Q, k + '.mp3')));
+  const free = rd(join(HERE, 'qfree.json'), {}), wait = pend.filter(k => !ver[k] && !fails[k] && T[k] && existsSync(join(Q, k + '.mp3')));
+  const CNT = Number((process.argv.find(a => a.startsWith('--count=')) || '').slice(8)) || 0, held = wait.filter(k => free[k] && !free[k][0]), todo = held.slice(0, CNT);
+  console.log(`검수 대기 ${wait.length}개 · 무료 검수 전 ${wait.filter(k => !free[k]).length}개 · 무료 검수에서 보류 ${held.length}개`);
+  if (!todo.length) { console.log('맡기지 않음. 무료 검수(qfree.py)를 먼저 하고, 승인받은 개수를 --count=개수 로 적어 다시 실행'); process.exit(0); }
   console.log(`검수할 녹음 ${todo.length}개 (한 문장 ${todo.filter(k => single.has(k)).length}, 묶음 잘라 냄 ${todo.filter(k => !single.has(k)).length})`);
   jobs = [];
   let full = false;

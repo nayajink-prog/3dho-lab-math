@@ -4,6 +4,8 @@
 # 이미 voiceq/index.json에 있는 문장은 건너뛰므로 매일 같은 명령으로 이어진다. 검수에서 빠진 문장은 다음 날 다시 만든다.
 # 사용: bash voice_tools/daily.sh   (클라우드: 프록시가 키를 넣어 준다. ~/.secrets/gemini_api_key.txt에는 가짜 값)
 set -u
+# 2027-01-02 멈춤: 일반 요청(두 배 값)·묶음 방식이라 낭비가 크다. 지금 절차는 .claude/skills/gemini-tts/SKILL.md 4절
+echo "이 스크립트는 쓰지 않습니다. gemini-tts 스킬 4절의 순서대로 해 주세요."; exit 1
 cd "$(dirname "$0")/.."
 export NODE_USE_ENV_PROXY=1 NODE_NO_WARNINGS=1
 [ -f ~/.secrets/gemini_api_key.txt ] || { mkdir -p ~/.secrets; echo proxy-injected > ~/.secrets/gemini_api_key.txt; }
