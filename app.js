@@ -1567,6 +1567,18 @@ const tdDay = (p, d) => { const L = tdLog(p); return L[d] || (L[d] = {}); };
 // 그날 = log[오늘]. 없으면 시작 전(안 함). v가 2가 아니면(형식이 바뀜) '확인 불가'로 표시하고 넘어감
 function engOf(d) { try { const raw = localStorage.getItem('eng-write'); if (!raw) return { state: 'none' }; const j = JSON.parse(raw); if (!j || j.v !== 2) return { state: 'unknown' };
   const e = j.log && j.log[d]; if (!e) return { state: 'none' }; return { state: e.status === 'done' ? 'done' : 'part', day: e.day != null ? e.day : '' }; } catch (e) { return { state: 'unknown' }; } }
+// 영어에서 그날 한 것(보고 글·주간 표용): 영어 앱 기록을 읽기만 함. 없거나 못 읽으면 빈 글
+// 문장 쓰기 완료는 status가 아니라 days로 본다(단어가 남으면 status가 partial로 바뀜). 단어는 그날 본 것을 세어 하다 만 날도 나온다
+function engMore(d) { try { const rd = k => JSON.parse(localStorage.getItem(k) || '{}') || {}, j = rd('eng-mid'), w = rd('eng-write'), e = engOf(d), row = {};
+  (j.rows || []).forEach(r => { if (r.date === d) row[r.what] = r; });
+  const out = Object.keys(w.days || {}).filter(k => w.days[k] === d).map(k => `문장 쓰기 Day ${k}`), n = Object.values(j.words || {}).filter(x => x.last === d).length, r = k => row[k], nth = t => String(t || '').replace(/(\d+)번째/, '모두 $1번 들음');
+  if (e.day && (w.days || {})[e.day] !== d) out.push(`문장 쓰기 Day ${e.day}${e.state === 'done' ? '' : ' 하는 중'}`);
+  if (r('아는 단어 고르기')) out.push(`단어 고르기 ${r('아는 단어 고르기').total}개(아는 단어 ${r('아는 단어 고르기').right}개)`);
+  if (n || r('단어')) out.push(`단어 ${n || parseInt(r('단어').prog, 10)}개${r('단어') ? '' : ' 하는 중'}`);
+  if (r('단어 확인')) out.push(`단어 확인 ${r('단어 확인').right}/${r('단어 확인').total}`);
+  if (r('이야기 듣기')) out.push(`이야기 듣기(${nth(r('이야기 듣기').prog)})`); else if (((rd('dad-eng').daily || {})[d] || {}).story) out.push('이야기 듣기');
+  if (r('장면 말하기')) out.push(`장면 말하기(${r('장면 말하기').prog})`);
+  return out.join(' · ').replace(/[⟦⟧]/g, '') || (e.state === 'done' && new Date(d + 'T00:00:00').getDay() === 6 ? '토요일은 쉬는 날' : ''); } catch (x) { return ''; } }
 // 영어 대비책(12/21): 아이폰 홈 화면 앱은 저장 공간이 사파리·다른 아이콘과 따로일 수 있어 eng-write를 못 읽을 수 있다.
 // 자동으로 못 읽으면(none·unknown) 아이가 「영어 Day 했어요」를 직접 눌러 대신한다(하루 요약에 '직접 체크'). 자동으로 읽히면 버튼은 숨긴다.
 const ENG_URL = '../3dho-lab-english/mid.html'; // 1/2부터 「오늘 10분」(차장님 1/2 결정, 1/11에서 당김)
@@ -1611,7 +1623,7 @@ function todayText(p, d) {
   const lines = [`[3Dho 오늘 보고] ${p.nick} ${md(d)}`,
     `수학: ${TD_T.st[m.state]}${row ? ` · ${row.label} 혼자 ${row.correct} / 힌트 ${row.half} / 전체 ${row.total}` : ''}`,
     `국어 구몬: ${g.n ? (g.n >= 3 ? '3장 이상' : g.n + '장') : TD_T.st.none}${g.photo ? ' · 사진 있음' : ''}`,
-    `영어 문장 쓰기: ${e.day !== '' && e.day != null ? `Day ${e.day} ` : ''}${TD_T.st[e.state]}${e.src === 'self' ? ' (직접 체크)' : ''}`,
+    `영어: ${TD_T.st[e.state]}${e.src === 'self' ? ' (직접 체크)' : ''}${engMore(d) ? ' · ' + engMore(d) : ''}`,
     `집중 연습: 오늘 ${(p.focus && p.focus.sets[d]) || 0}세트 · 이번 주 ${weekFocus(p, d)}/4`,
     `수학·구몬·영어 다 한 날: 이번 주 ${weekFull(p, d)}/${weekOpen(d)}일`];
   return lines.join('\n');
@@ -1640,8 +1652,8 @@ function todayReport(p) {
     $('#trDone').onclick = () => {
       const D = tdDay(p, d), m = mathOf(p, d), g = gumonOf(p, d), e = engEff(p, d);
       D.report = { at: new Date().toISOString() }; save();
-      const sum = { d, math: m.state, label: m.label || '', gumon: g.n, gumonPhoto: g.photo, eng: e.state, engDay: e.day != null ? e.day : '', ...(e.src === 'self' ? { engSelf: true } : {}), focus: (p.focus && p.focus.sets[d]) || 0, mathPhoto: !!TD_FILES.math || !!(p.sets && p.sets.daily && p.sets.daily.date === d && p.sets.daily.photo), week: weekFull(p, d), focusWeek: weekFocus(p, d), trial: !tdLive() };
-      sendRow({ date: d, nick: p.nick, kind: '하루 요약', unit: '', label: d, correct: '', half: '', total: '', score: '', hints: '', mins: '', words: '', note: `수학 ${TD_T.st[m.state]} · 구몬 ${g.n}장 · 영어 ${TD_T.st[e.state]}${e.src === 'self' ? '(직접 체크)' : ''} · 집중 ${sum.focus}세트 ⟦${JSON.stringify(sum)}⟧` });
+      const sum = { d, math: m.state, label: m.label || '', gumon: g.n, gumonPhoto: g.photo, eng: e.state, engDay: e.day != null ? e.day : '', engMore: engMore(d), ...(e.src === 'self' ? { engSelf: true } : {}), focus: (p.focus && p.focus.sets[d]) || 0, mathPhoto: !!TD_FILES.math || !!(p.sets && p.sets.daily && p.sets.daily.date === d && p.sets.daily.photo), week: weekFull(p, d), focusWeek: weekFocus(p, d), trial: !tdLive() };
+      sendRow({ date: d, nick: p.nick, kind: '하루 요약', unit: '', label: d, correct: '', half: '', total: '', score: '', hints: '', mins: '', words: '', note: `수학 ${TD_T.st[m.state]} · 구몬 ${g.n}장 · 영어 ${TD_T.st[e.state]}${e.src === 'self' ? '(직접 체크)' : ''}${sum.engMore ? ` (${sum.engMore})` : ''} · 집중 ${sum.focus}세트 ⟦${JSON.stringify(sum)}⟧` });
       closeSheet(); toast(TD_T.rSaved); if ((location.hash.slice(1) || 'home') === 'home') vHome(); else go('home');
     };
   };
