@@ -207,6 +207,12 @@ function firmMig1229(p) {
 function seedForType(u, lv, t, s0) { if (!t) return s0; let s = s0; for (let k = 0; k < 80; k++) { if (G.make(u, lv, s).t === t) return s; s = (Math.imul(s, 31) + 7) >>> 0; } return s0; }
 // 지난 단원: 통과(복습 대기)했거나 배지를 받은 단원(진단으로 건너뛴 단원 포함). 지금 단원은 빼고.
 const pastUnits = (p, cur) => G.UNITS.filter(u => u.id !== cur && (p.units[u.id].badge || ['review', 'done'].includes(p.units[u.id].st)));
+// 잊을 때쯤 한 번 더: 통과한 지 7일·21일이 된 지난 단원(오래된 것부터). 통과한 날(pd)이 없으면 다지기·빠른 점검·진단 날짜, 그것도 없으면 오늘부터 센다
+// sp = {n: 한 번수, last: 마지막 날}. 늦게 시작해도 두 번 사이는 7일 이상. 세트를 끝낸 날에만 센다(finish)
+function spacedDue(p, past, d) {
+  return past.map(u => { const o = p.units[u.id]; o.pd = o.pd || (o.firmPass || o.qc || {}).date || (o.viaDiag && p.diag && p.diag.date) || d; const n = (o.sp || {}).n || 0;
+    return { u, pd: o.pd, due: n === 0 ? addDays(o.pd, 7) <= d : n === 1 ? addDays(o.pd, 21) <= d && addDays(o.sp.last, 7) <= d : false }; }).filter(x => x.due).sort((a, b) => a.pd < b.pd ? -1 : a.pd > b.pd ? 1 : 0).map(x => x.u);
+}
 // 추가 연습지 10문제: 지난 단원 4(보통) + 이번 단원 보통 3·어려움 3. 지난 단원이 없으면 이번 단원 보통 5·어려움 5.
 // 씨앗 하나(xs)로 모두 다시 만들 수 있어 연습지 링크(#dv)에 짧게 담는다.
 function extraItems(uid, past, xs) {
@@ -243,7 +249,8 @@ function todaySet(p) {
   const mix = past.length ? 2 : 0;
   for (let k = 0; k < mix; k++) { const i = plan.indexOf(k === 0 && plan.includes('easy') ? 'easy' : 'mid'); plan.splice(i >= 0 ? i : 0, 1); }
   plan.forEach((lv, i) => items.push({ u: u.id, lv, seed: H32(`${p.id}|d|${u.id}|${day}|${i}`) }));
-  for (let k = 0; k < mix; k++) { const sd = H32(`${p.id}|dp|${d}|${k}`); items.push({ u: past[sd % past.length].id, lv: 'mid', seed: sd, past: true }); }
+  const sp = spacedDue(p, past, d); // 잊을 때쯤 된 단원이 먼저, 없으면 전처럼 무작위
+  for (let k = 0; k < mix; k++) { const sd = H32(`${p.id}|dp|${d}|${k}`), s = sp[k]; items.push({ u: (s || past[sd % past.length]).id, lv: 'mid', seed: sd, past: true, ...(s ? { sp: 1 } : {}) }); }
   // 서술형 1문제: 이번 단원 보통(없으면 마지막) 문제 하나를 바꿔 맨 뒤로. 단계는 서술형을 푼 날 수로(7일=1주)
   { let k = items.map((x, i) => x.u === u.id && !x.wi && !x.past && x.lv === 'mid' ? i : -1).filter(i => i >= 0).pop(); if (k == null) k = items.map((x, i) => x.u === u.id && !x.wi && !x.past ? i : -1).filter(i => i >= 0).pop();
     if (k != null) { const e = items.splice(k, 1)[0]; items.push({ ...e, es: essayStage(p) }); } }
@@ -440,6 +447,7 @@ function finishRun() {
     else { U0.st = 'learn'; title = '좋아요, 이 단원을 같이 해 봐요'; msg = '내일부터 「오늘의 문제」에서 차근차근 연습해요.'; }
   } else if (r.kind === 'daily') {
     const U0 = p.units[r.u]; U0.days++; p.sets.daily.done = true;
+    r.items.forEach(x => { if (x.sp) { const o = p.units[x.u]; o.sp = { n: ((o.sp || {}).n || 0) + 1, last: d }; } });
     const rvI = r.items.map((x, i) => x.rv ? i : -1).filter(i => i >= 0);
     if (rvI.length) { const rid = r.items[rvI[0]].rv, R0 = p.units[rid], rs = rvI.map(i => r.res[i]).filter(Boolean), rsc = rs.reduce((a, x) => a + x.sc, 0);
       sendRow({ date: d, nick: p.nick, kind: KIND.review, unit: U(rid).title, label: r.label, correct: rs.filter(x => x.sc === 1).length, half: rs.filter(x => x.sc === 0.5).length, total: rs.length, score: rsc, hints: rs.filter(x => x.hint).length, mins: '', words: '', note: '복습 날(오늘의 문제 앞 5문제)' });
@@ -832,13 +840,26 @@ const CONCEPT = {
   u2: { title: '약분', lead: '분수를 더 간단하게 바꾸는 법이에요.', see: 'mid', solve: ['easy', 'mid'],
     follow: pr => { const v = pr.v; return { top: `{${v.a}/${v.b}}을 [[약분]]해요.`, sub: '분자(위)와 분모(아래)를 같은 수로 나눠요.',
       rows: [[`${v.a}과 ${v.b}를 둘 다 딱 나눌 수 있는 가장 큰 수`, 'k', v.k], [`분자: ${v.a} ÷ (방금 찾은 수) =`, 'x', v.x], [`분모: ${v.b} ÷ (방금 찾은 수) =`, 'y', v.y]],
-      hint: { k: `${v.a}와 ${v.b}를 둘 다 나눌 수 있는 수 중 가장 큰 수예요.`, x: `${v.a}을 나눌 수로 나눠요.`, y: `${v.b}를 나눌 수로 나눠요.` }, end: `{${v.a}/${v.b}} = {${v.x}/${v.y}} 🎉`, after: '분자와 분모를 1 말고 같은 수로 더 나눌 수 없으면 [[기약분수]]예요.' }; } }
+      hint: { k: `${v.a}와 ${v.b}를 둘 다 나눌 수 있는 수 중 가장 큰 수예요.`, x: `${v.a}을 나눌 수로 나눠요.`, y: `${v.b}를 나눌 수로 나눠요.` }, end: `{${v.a}/${v.b}} = {${v.x}/${v.y}} 🎉`, after: '분자와 분모를 1 말고 같은 수로 더 나눌 수 없으면 [[기약분수]]예요.' }; } },
+  // t: 그림·따라 하기·혼자 풀기에서 쓸 문제 유형(한 난이도에 유형이 섞여 있을 때)
+  u3: { title: '통분', lead: '조각 크기를 똑같이 맞추는 법이에요.', see: 'mid', solve: ['easy', 'mid'], t: { see: 'lcd', follow: 'lcd', solve: ['fill', 'lcd'] },
+    follow: pr => { const v = pr.v, A = v.a * v.L / v.b, C = v.c * v.L / v.d; return { top: `{${v.a}/${v.b}}과 {${v.c}/${v.d}}을 [[통분]]해요.`, sub: '아래에 곱한 수를 위에도 똑같이 곱해요.',
+      rows: [[`${v.b}의 배수에도 ${v.d}의 배수에도 있는 가장 작은 수`, 'L', v.L], [`{${v.a}/${v.b}}의 아래를 그 수로 바꾸면 위 숫자는`, 'A', A], [`{${v.c}/${v.d}}의 아래를 그 수로 바꾸면 위 숫자는`, 'C', C]],
+      hint: { L: `${v.b}씩 커지는 수와 ${v.d}씩 커지는 수를 써 보고 처음 같아지는 수를 찾아요.`, A: `아래가 ${v.b}에서 ${v.L}이 됐어요. 몇을 곱했을까요? ${v.a}에도 똑같이 곱해요.`, C: `아래가 ${v.d}에서 ${v.L}이 됐어요. 몇을 곱했을까요? ${v.c}에도 똑같이 곱해요.` }, end: `{${v.a}/${v.b}} = {${A}/${v.L}}, {${v.c}/${v.d}} = {${C}/${v.L}} 🎉`, after: '위와 아래에 같은 수를 곱하면 조각만 더 잘게 나뉘고 크기는 그대로예요.' }; } },
+  u7: { title: '최대공약수', lead: '둘 다 나눌 수 있는 가장 큰 수를 찾는 법이에요.', see: 'mid', solve: ['mid', 'mid'],
+    follow: pr => { const v = pr.v; return { top: `사탕 ${v.a}개와 젤리 ${v.b}개를 남김없이 똑같이 나눠 줘요.`, sub: '가장 많은 친구에게 나눠 주려면 몇 명일까요?',
+      rows: [['나눠 줄 수 있는 가장 많은 친구 수', 'g', v.g], ['그때 한 명이 받는 사탕 수', 'x', v.a / v.g], ['그때 한 명이 받는 젤리 수', 'y', v.b / v.g]],
+      hint: { g: `${v.a}의 약수와 ${v.b}의 약수를 써 보고, 둘 다에 있는 가장 큰 수를 찾아요.`, x: `사탕 ${v.a}개를 친구 수로 나눠요.`, y: `젤리 ${v.b}개를 친구 수로 나눠요.` }, end: `${v.a}와 ${v.b}의 [[최대공약수]]는 ${v.g} 🎉`, after: `그래서 {${v.a}/${v.b}}을 한 번에 약분하면 {${v.a / v.g}/${v.b / v.g}}이 돼요.` }; } },
+  u9: { title: '분수 ÷ 분수', lead: '나누는 분수가 몇 번 들어가는지 찾는 법이에요.', see: 'hard', fo: 'hard', solve: ['hard', 'hard'], t: { see: 'fDivF', follow: 'fDivF2', solve: ['fDivF', 'fDivF2'] },
+    follow: pr => { const v = pr.v, L = v.b * v.d, A = v.a * v.d, C = v.c * v.b, g = G.gcd(A, C), q = C === g ? `${A / g}` : `{${A / g}/${C / g}}`; return { top: `{${v.a}/${v.b}} ÷ {${v.c}/${v.d}}을 계산해요.`, sub: `조각 크기가 같으면 조각 수끼리 나누면 돼요. 아래를 ${L}로 맞춰요.`,
+      rows: [[`{${v.a}/${v.b}}의 아래를 ${L}로 바꾸면 위 숫자는`, 'A', A], [`{${v.c}/${v.d}}의 아래를 ${L}로 바꾸면 위 숫자는`, 'C', C]],
+      hint: { A: `아래에 ${v.d}를 곱했어요. 위 숫자 ${v.a}에도 똑같이 곱해요.`, C: `아래에 ${v.b}를 곱했어요. 위 숫자 ${v.c}에도 똑같이 곱해요.` }, end: `${A} ÷ ${C} = ${q} 🎉`, after: `뒤집어서 곱해도 똑같아요. {${v.a}/${v.b}} × {${v.d}/${v.c}} = ${q}. 이게 빠른 방법이에요.` }; } }
 };
 function vConcept(uid, step) {
   const C = CONCEPT[uid], u = U(uid), p = P(); if (!C || !u) return go('home');
-  const seed = H32(`${p.id}|concept|${uid}|${today()}`), ex = G.make(uid, C.see, seed);
-  let fs0 = (seed ^ 0x51ed) >>> 0; for (let k = 0; k < 30 && G.make(uid, 'mid', fs0).q === ex.q; k++) fs0 = (Math.imul(fs0, 31) + 7) >>> 0; // 따라 하기는 그림 예제와 다른 수로
-  const fPr = G.make(uid, 'mid', fs0), fo = C.follow(fPr);
+  const T = C.t || {}, fl = C.fo || 'mid', seed = seedForType(uid, C.see, T.see, H32(`${p.id}|concept|${uid}|${today()}`)), ex = G.make(uid, C.see, seed);
+  let fs0 = seedForType(uid, fl, T.follow, (seed ^ 0x51ed) >>> 0); for (let k = 0; k < 30 && G.make(uid, fl, fs0).q === ex.q; k++) fs0 = seedForType(uid, fl, T.follow, (Math.imul(fs0, 31) + 7) >>> 0); // 따라 하기는 그림 예제와 다른 수로
+  const fPr = G.make(uid, fl, fs0), fo = C.follow(fPr);
   const bar = k => `<div class="cstep">${['그림으로 보기', '따라 하기', '혼자 풀기'].map((t, i) => `<span class="${i === k ? 'on' : i < k ? 'done' : ''}">${'①②③'[i]} ${t}</span>`).join('')}</div>`;
   if (step !== 'follow') {
     app.innerHTML = head('home') + `<h1>${u.icon} 개념 카드 · ${C.title}</h1>${bar(0)}<p class="sub" style="margin:0 0 8px">${H(C.lead)}</p><div id="pl" class="player"></div>
@@ -862,7 +883,7 @@ function vConcept(uid, step) {
     if (all) { $('#cEnd').hidden = false; $('#cChk').hidden = true; $('#cSolve').hidden = false; nudge($('#cSolve')); speak(G.speech(fo.end)); } };
   // 혼자 풀기: 그림·따라 하기 예제와 같은 문제가 나오지 않게 씨앗을 바꿔 가며 고른다
   const usedQ = new Set([ex.q, fPr.q]);
-  $('#cSolve').onclick = () => startRun('concept', uid, uniq(C.solve.map((lv, i) => { let sd = H32(`${p.id}|cs|${uid}|${today()}|${i}`); for (let k = 0; k < 30 && usedQ.has(G.make(uid, lv, sd).q); k++) sd = (Math.imul(sd, 31) + 7) >>> 0; usedQ.add(G.make(uid, lv, sd).q); return { u: uid, lv, seed: sd }; })), `${u.no}단원 개념`);
+  $('#cSolve').onclick = () => startRun('concept', uid, uniq(C.solve.map((lv, i) => { const st = (T.solve || [])[i]; let sd = seedForType(uid, lv, st, H32(`${p.id}|cs|${uid}|${today()}|${i}`)); for (let k = 0; k < 30 && usedQ.has(G.make(uid, lv, sd).q); k++) sd = seedForType(uid, lv, st, (Math.imul(sd, 31) + 7) >>> 0); usedQ.add(G.make(uid, lv, sd).q); return { u: uid, lv, seed: sd }; })), `${u.no}단원 개념`);
 }
 function vMap() {
   const p = P();

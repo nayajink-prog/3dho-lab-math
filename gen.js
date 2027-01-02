@@ -313,7 +313,7 @@ const G = (() => {
           steps: [{ fig: bars([{ n: b, f: fill(b, a), lab: [a, b] }]), say: `${b}조각 중 ${a}조각이에요.` }, { fig: bars([{ n: b, f: fill(b, a), lab: [a, b] }, { n: L, f: fill(L, a * m), lab: [a * m, L] }]), say: `한 조각을 ${m}조각으로 더 자르면, 전체는 ${b}×${m} = ${L}조각이 돼요.` }, { fig: bars([{ n: L, f: fill(L, a * m), lab: [a * m, L] }]), say: `칠한 조각도 ${a}×${m} = ${a * m}조각! 그래서 답은 ${a * m}이에요 🎉` }] };
       }
       const a = coprimeUnder(R, b), c = coprimeUnder(R, d);
-      return { t: 'lcd', q: `{${a}/${b}}과 {${c}/${d}}을 [[통분]]할 때, 가장 작은 [[공통분모]]는 얼마일까요?`, easy: `${b}조각짜리 막대와 ${d}조각짜리 막대를, 둘 다 똑같은 조각 수로 자르려면 가장 적게 몇 조각으로 자르면 될까?`,
+      return { t: 'lcd', v: { a, b, c, d, L }, q: `{${a}/${b}}과 {${c}/${d}}을 [[통분]]할 때, 가장 작은 [[공통분모]]는 얼마일까요?`, easy: `${b}조각짜리 막대와 ${d}조각짜리 막대를, 둘 다 똑같은 조각 수로 자르려면 가장 적게 몇 조각으로 자르면 될까?`,
         inp: 'int', ans: { n: L, d: 1 }, rule: 'int', ansT: `${L}`, hint1: `${b}의 [[배수]]와 ${d}의 [[배수]]를 차례로 써 보고, 처음 같아지는 수를 찾아요.`,
         steps: [{ fig: bars([{ n: b, f: fill(b, a), lab: [a, b] }, { n: d, f: fill(d, c, 'b'), lab: [c, d] }]), say: `조각 크기가 달라요. 똑같이 맞춰 볼게요.` }, { fig: multiples(b, d, L), say: `${b}의 배수와 ${d}의 배수를 써 보면, 처음 같아지는 수는 ${L}이에요.` }, { fig: bars([{ n: L, f: fill(L, a * L / b), lab: [a * L / b, L] }, { n: L, f: fill(L, c * L / d, 'b'), lab: [c * L / d, L] }]), say: `둘 다 ${L}조각으로 자르면 조각 크기가 같아져요. 가장 작은 공통분모는 ${L} 🎉` }] };
     },
@@ -395,7 +395,7 @@ const G = (() => {
       if (lv === 'mid') {
         const g = pick(R, [2, 3, 4, 5, 6]); let x, y; do { x = ri(R, 2, 6); y = ri(R, 2, 7); } while (x === y || gcd(x, y) !== 1);
         const a = g * x, b = g * y, da = divisors(a), db = divisors(b), common = da.filter(v => db.includes(v));
-        return { t: 'gcd', q: `${a}과 ${b}의 [[최대공약수]]는?`, easy: `${a}도 나누고 ${b}도 나누는 수 중에서 가장 큰 수를 찾는 거예요.`,
+        return { t: 'gcd', v: { a, b, g }, q: `${a}과 ${b}의 [[최대공약수]]는?`, easy: `${a}도 나누고 ${b}도 나누는 수 중에서 가장 큰 수를 찾는 거예요.`,
           inp: 'int', ans: { n: g, d: 1 }, rule: 'int', ansT: `${g}`, hint1: `${a}의 약수와 ${b}의 약수를 모두 써 보고, 둘 다에 있는 수 중 가장 큰 수를 골라요.`,
           steps: [{ fig: chipRows([{ lab: `${a}의 약수`, nums: da }, { lab: `${b}의 약수`, nums: db }]), say: `${a}의 약수와 ${b}의 약수를 써 봤어요.` }, { fig: chipRows([{ lab: `${a}의 약수`, nums: da, hit: common }, { lab: `${b}의 약수`, nums: db, hit: common }]), say: `둘 다에 있는 수(공약수)는 ${common.join(', ')}. 그중 가장 큰 ${g}가 최대공약수예요 🎉` }] };
       }
@@ -454,7 +454,7 @@ const G = (() => {
       const b = pick(R, [2, 3, 4, 5]), d = pick(R, [2, 3, 4, 6].filter(x => x !== b)), a = coprimeUnder(R, b), c = coprimeUnder(R, d);
       const N = a * d, D = b * c, g = gcd(N, D), rn = N / g, rd = D / g;
       const ansT = rd === 1 ? `${rn}` : rn > rd ? `{${rn}/${rd}} = {${Math.floor(rn / rd)} ${rn % rd}/${rd}}` : `{${rn}/${rd}}`;
-      return { t: 'fDivF2', q: `{${a}/${b}} ÷ {${c}/${d}} = ?`, easy: `{${a}/${b}} 안에 {${c}/${d}}이 몇 번 들어가는지 묻는 거예요.`,
+      return { t: 'fDivF2', v: { a, b, c, d }, q: `{${a}/${b}} ÷ {${c}/${d}} = ?`, easy: `{${a}/${b}} 안에 {${c}/${d}}이 몇 번 들어가는지 묻는 거예요.`,
         inp: 'mixed', ans: { n: N, d: D }, rule: 'any', ansT, hint1: `나누는 분수를 뒤집어서 곱해요. {${a}/${b}} × {${d}/${c}}`,
         steps: [{ fig: board([`${a}/${b} ÷ ${c}/${d}`, `= ${a}/${b} × ${d}/${c}`, `= ${N}/${D}`]), say: `÷ {${c}/${d}}은 × {${d}/${c}}과 같아요. 뒤집어서 곱하면 {${N}/${D}}이에요.` }, { fig: board([`${N}/${D}`, rd === 1 ? `= ${rn}` : g > 1 ? `= ${rn}/${rd}` : '', rn > rd && rd > 1 ? `= ${Math.floor(rn / rd)}와 ${rn % rd}/${rd}` : ''].filter(Boolean)), say: `${g > 1 ? `[[약분]]하면 ` : ''}답은 ${ansT} 🎉` }] };
     },
@@ -692,6 +692,12 @@ const G = (() => {
     u5(R) { const w = ri(R, 1, 3), d = pick(R, [3, 4, 5]), n = ri(R, 1, d - 1), N = w * d + n;
       return { q: `${fr(N, d)}과 {${w} ${n}/${d}}은 같은 수예요. 왜 같은지 막대 그림이나 말로 설명해 보세요.`, inp: 'none', ansT: '', model: `${d}조각이 모이면 막대 1개예요. ${N}조각은 막대 ${w}개를 채우고 ${n}조각이 남아요.`,
         fig: bars([...Array(w)].map(() => ({ n: d, f: 'a'.repeat(d) })).concat([{ n: d, f: fill(d, n, 'b'), lab: [n, d] }])) }; },
+    u6(R) { const [t, h] = pick(R, [[3, 25], [4, 38], [6, 52], [2, 15], [3, 35], [4, 47], [6, 68]]), big = t * 10 > h;
+      return { q: `0.${t}과 0.${h} 중 어느 쪽이 클까요? 친구는 "${h}가 ${t}보다 크니까 0.${h}"라고 해요. 친구처럼 비교해도 되는지 까닭도 써 보세요.`, inp: 'choice', choices: [`0.${t}`, `0.${h}`], ans: { c: big ? 0 : 1 }, ansT: big ? `0.${t}` : `0.${h}`,
+        model: `0.${t}은 0.${t}0과 같아요. 100칸 중 ${t}0칸과 ${h}칸을 비교하면 ${big ? `0.${t}` : `0.${h}`} 쪽이 더 커요. 소수점 뒤 자리 수를 맞춘 다음 비교해야 해요.`, fig: board([`0.${t} = 0.${t}0`, `${t}0칸 ${big ? '>' : '<'} ${h}칸`]) }; },
+    u7(R) { const [a, b] = pick(R, [[8, 11], [12, 13], [16, 17], [18, 19], [20, 23]]), da = divisors(a);
+      return { q: `친구가 "큰 수일수록 약수도 많아"라고 했어요. ${a}와 ${b}의 약수를 모두 써 보고, 맞는 말인지 까닭을 써 보세요.`, inp: 'choice', choices: ['맞아요', '틀렸어요'], ans: { c: 1 }, ansT: '틀렸어요',
+        model: `틀렸어요. ${a}의 약수는 ${da.join(', ')}으로 ${da.length}개인데, 더 큰 ${b}의 약수는 1, ${b}뿐이에요.`, fig: board([`${a}: ${da.join(', ')}`, `${b}: 1, ${b}`]) }; },
     u8(R) { const b = pick(R, [3, 4, 5]), a = ri(R, 1, b - 1), big = R() < 0.35, [c, d] = big ? pick(R, [[5, 4], [3, 2], [4, 3]]) : pick(R, [[4, 5], [2, 3], [3, 4], [1, 2]]);
       return { q: `계산하지 말고 답해요. ${fr(a, b)} × ${fr(c, d)}는 ${fr(a, b)}보다 클까요, 작을까요? 그 까닭은?`, inp: 'choice', choices: ['커요', '작아요'], ans: { c: big ? 0 : 1 }, ansT: big ? '커요' : '작아요',
         model: big ? `커요. 1보다 큰 수를 곱하면 ${fr(a, b)}보다 더 많이 가지는 거니까요.` : `작아요. 1보다 작은 수를 곱하면 ${fr(a, b)}의 일부만 가지는 거니까요.`, fig: board([`${a}/${b} × ${c}/${d}`, big ? `${c}/${d} > 1` : `${c}/${d} < 1`]) }; },
@@ -701,6 +707,29 @@ const G = (() => {
       const k = ri(R, 2, 5), m = pick(R, [2, 3, 4]);
       return { q: `${k} ÷ ${fr(1, m)} = ${k * m}이에요. 나눴는데 왜 더 커졌을까요? ${fr(1, m)} L 컵으로 물 ${k} L를 퍼 담는 이야기로 설명해 보세요.`, inp: 'none', ansT: '', model: `÷${fr(1, m)}은 '${fr(1, m)}이 몇 번 들어가나'를 묻는 거예요. 1 L에 ${m}컵이니 ${k} L에는 ${k * m}컵이에요.`, fig: board([`1 L = ${m}컵`, `${k} L = ${k} × ${m} = ${k * m}컵`]) }; }
   };
+  THINK.u10 = R => { const a = ri(R, 3, 9), big = R() < 0.4, b = big ? pick(R, [12, 15, 11]) : ri(R, 2, 9), A = F(a / 10), B = F(b / 10);
+    return { q: `계산하지 말고 답해요. ${A} × ${B}의 답은 ${A}보다 클까요, 작을까요? 그 까닭은?`, inp: 'choice', choices: ['커요', '작아요'], ans: { c: big ? 0 : 1 }, ansT: big ? '커요' : '작아요',
+      model: big ? `커요. 1보다 큰 수를 곱하면 처음 수보다 커져요.` : `작아요. 1보다 작은 수를 곱하면 처음 수의 일부만 가지는 거예요.`, fig: board([`${A} × ${B}`, `${B} ${big ? '>' : '<'} 1`]) }; };
+  /* 틀린 풀이 찾기: 생각 문제와 같은 자리에 반쯤 번갈아 나온다. 줄 3개 중 처음 틀린 줄 고르기 + 까닭. at: 처음 틀린 줄(0~2), 넷 중 하나쯤은 틀린 곳 없음
+     숫자·정답은 모두 여기서 계산한다. [풀 것, 맞는 줄 3개, 틀린 줄 3개, at, 틀린 까닭, 맞는 까닭] */
+  const ERR = {
+    u2(R) { const [x, y] = pick(R, [[2, 3], [3, 4], [3, 5], [2, 5]]), g = pick(R, [2, 3]), a = x * g, b = y * g;
+      return [`${fr(a, b)}을 약분하기`, [`둘 다 ${g}로 나눌 수 있어요.`, `${a} ÷ ${g} = ${x}, ${b} ÷ ${g} = ${y}`, `답은 ${fr(x, y)}`], [`둘 다 ${g}로 나눌 수 있어요.`, `${a} − ${g} = ${a - g}, ${b} − ${g} = ${b - g}`, `답은 ${fr(a - g, b - g)}`], 1, `약분은 위와 아래를 같은 수로 나누는 거예요. 빼면 크기가 달라져요. 바른 답은 ${fr(x, y)}이에요.`, `위와 아래를 같은 수 ${g}로 나눴으니 크기가 그대로예요.`]; },
+    u3(R) { const [b, d] = pick(R, [[4, 6], [3, 4], [2, 5], [6, 9]]), L = lcm(b, d), a = pick(R, [1, b - 1]), m = L / b;
+      return [`${fr(a, b)}을 분모가 ${L}인 분수로 바꾸기`, [`${b} × ${m} = ${L}`, `${a} × ${m} = ${a * m}`, `답은 ${fr(a * m, L)}`], [`${b} × ${m} = ${L}`, `위 숫자 ${a}는 그대로 둬요.`, `답은 ${fr(a, L)}`], 1, `아래에 ${m}을 곱했으면 위에도 ${m}을 곱해야 크기가 같아요. 바른 답은 ${fr(a * m, L)}이에요.`, `위와 아래에 같은 수 ${m}을 곱했으니 크기가 그대로예요.`]; },
+    u5(R) { const w = ri(R, 2, 4), d = pick(R, [3, 4, 5]), n = ri(R, 1, d - 1);
+      return [`{${w} ${n}/${d}}을 가분수로 바꾸기`, [`막대 1개는 ${d}조각, 막대 ${w}개는 ${w * d}조각`, `${w * d} + ${n} = ${w * d + n}`, `답은 ${fr(w * d + n, d)}`], [`막대 1개는 ${d}조각, 막대 ${w}개는 ${w + d}조각`, `${w + d} + ${n} = ${w + d + n}`, `답은 ${fr(w + d + n, d)}`], 0, `막대 ${w}개는 ${w} × ${d} = ${w * d}조각이에요. 더하면 안 돼요. 바른 답은 ${fr(w * d + n, d)}이에요.`, `통째 막대를 모두 조각으로 바꾼 다음 남은 ${n}조각을 더했어요.`]; },
+    u6(R) { const [n, d] = pick(R, [[1, 4], [3, 4], [1, 20], [7, 20], [2, 25]]), m = 100 / d;
+      return [`${fr(n, d)}을 소수로 바꾸기`, [`${d} × ${m} = 100`, `${n} × ${m} = ${n * m}이니까 ${fr(n * m, 100)}`, `답은 ${F(n * m / 100)}`], [`${d} × ${m} = 100`, `아래만 바꿔서 ${fr(n, 100)}`, `답은 ${F(n / 100)}`], 1, `아래에 ${m}을 곱했으면 위에도 ${m}을 곱해야 해요. 바른 답은 ${F(n * m / 100)}이에요.`, `위와 아래에 같은 수를 곱해서 100칸짜리로 바꿨어요.`]; },
+    u7(R) { const [a, b] = pick(R, [[12, 18], [8, 12], [16, 24], [18, 24], [20, 30]]), c = divisors(gcd(a, b)), g = c[c.length - 1], z = c[c.length - 2];
+      return [`${a}와 ${b}의 최대공약수 구하기`, [`${a}의 약수: ${divisors(a).join(', ')}`, `${b}의 약수: ${divisors(b).join(', ')}`, `둘 다에 있는 가장 큰 수는 ${g}`], [`${a}의 약수: ${divisors(a).join(', ')}`, `${b}의 약수: ${divisors(b).join(', ')}`, `둘 다에 있는 가장 큰 수는 ${z}`], 2, `둘 다에 있는 수는 ${c.join(', ')}이에요. 가장 큰 수는 ${g}예요.`, `약수를 모두 쓰고 둘 다에 있는 수 중 가장 큰 수를 골랐어요.`]; },
+    u9(R) { const b = pick(R, [4, 5, 7]), a = pick(R, [1, 3]), k = 2;
+      return [`우유 ${fr(a, b)} L를 ${k}명이 똑같이 나눌 때 한 명의 양 구하기`, [`식은 ${fr(a, b)} ÷ ${k}`, `${fr(a, b)} × ${fr(1, k)}로 바꿔요.`, `답은 ${fr(a, b * k)} L`], [`식은 ${fr(a, b)} × ${k}`, `위 숫자에 ${k}를 곱해요.`, `답은 ${fr(a * k, b)} L`], 0, `똑같이 나누는 거니까 ${k}로 나눠야 해요. 곱하면 처음보다 많아져요. 바른 답은 ${fr(a, b * k)} L예요.`, `똑같이 나누는 상황이라 나눗셈식이 맞고, ÷ ${k}는 × ${fr(1, k)}과 같아요.`]; },
+    u10(R) { let a, b; do { a = ri(R, 2, 9); b = ri(R, 2, 9); } while (a * b < 10 || a * b % 10 === 0); const P = a * b;
+      return [`0.${a} × 0.${b} 계산하기`, [`${a} × ${b} = ${P}`, `소수점 아래는 1자리 + 1자리 = 2자리`, `답은 ${F(P / 100)}`], [`${a} × ${b} = ${P}`, `소수점 아래는 1자리`, `답은 ${F(P / 10)}`], 1, `두 수 모두 소수점 아래가 1자리라서 답은 2자리예요. 바른 답은 ${F(P / 100)}이에요.`, `소수점 아래 자리 수를 더해서 2자리로 찍었어요.`]; }
+  };
+  const errOf = (R, unit) => { const [what, ok, bad, at, why, okWhy] = ERR[unit](R), fine = R() < 0.25, L = fine ? ok : bad, c = fine ? 3 : at, CH = ['①', '②', '③', '틀린 곳이 없어요'], tx = s => s.replace(/\{(\d+)\/(\d+)\}/g, '$1/$2');
+    return { q: `친구의 풀이예요. ${what}. ① ${L[0]} ② ${L[1]} ③ ${L[2]} 처음으로 틀린 곳은 어디일까요?`, inp: 'choice', choices: CH, ans: { c }, ansT: CH[c], model: fine ? `틀린 곳이 없어요. ${okWhy}` : `${CH[c]}이 틀렸어요. ${why}`, fig: board(ok.map((s, i) => `${CH[i]} ${tx(s)}`)) }; };
   const THINK_UNITS = Object.keys(THINK);
   /* ---------- 🎯 집중 연습(겨울방학) 문제: 진도 문제(GEN)와 따로. item = {u:'u12', lv:'ccd', seed} 처럼 lv에 유형 코드 ----------
      원(u12): cpi 원주율 뜻 · ccd 지름→원주 · ccr 반지름→원주 · cdc 원주→지름 · cad 지름→넓이 · car 반지름→넓이 · cra 넓이→반지름
@@ -781,7 +810,7 @@ const G = (() => {
   };
 
   function think(unit, seed, th) {
-    const R = rng((seed ^ 0x7a1c3) >>> 0), e = (th === 2 && THINK_F[unit] ? THINK_F : THINK)[unit](R);
+    const R = rng((seed ^ 0x7a1c3) >>> 0), e = th === 1 && ERR[unit] && rng((seed ^ 0x5e21d) >>> 0)() < 0.5 ? errOf(R, unit) : (th === 2 && THINK_F[unit] ? THINK_F : THINK)[unit](R);
     e.q = josa(e.q); e.model = josa(e.model); // 숫자 뒤 조사(6이/4가)를 글 자체에서 바로잡음(기록·보호자 화면도 같은 글)
     return { t: 'think', q: e.q, easy: '답만 쓰는 게 아니라, 왜 그런지 내 말로 써 보는 문제예요. 종이에 먼저 쓰고 앱 칸에 옮겨 써요.', inp: e.inp, choices: e.choices, ans: e.ans, rule: e.rule || 'any', ansT: e.ansT,
       hint1: '그림으로 그려 보거나, 쉬운 숫자로 바꿔서 생각해 봐요.', steps: [{ fig: e.fig, say: e.model }], th: { model: e.model, auto: e.inp === 'choice' ? 'choice' : e.inp === 'none' ? null : 'ans' } };
