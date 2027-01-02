@@ -483,10 +483,11 @@ function finishRun() {
     const U0 = p.units[r.u]; U0.qc = { date: d, score: full };
     if (full >= 4) { title = '빠른 점검 통과! ✨'; msg = `「${U(r.u).title}」은 잘 기억하고 있어요.`; }
     else { const wr = sc.filter(x => x.sc < 1), types = [...new Set(wr.map(x => x.t).filter(Boolean))];
-      U0.st = 'open'; U0.badge = false; U0.viaDiag = false; U0.days = 0; U0.reopened = d; U0.firm = { date: d, types, n: wr.length }; // 진행률은 그대로, '다지는 중'
+      U0.st = 'open'; U0.badge = false; U0.viaDiag = false; U0.days = 0; delete U0.pd; delete U0.sp; U0.reopened = d; U0.firm = { date: d, types, n: wr.length }; // 진행률은 그대로, '다지는 중'
       title = '이 단원은 조금 더 다져요'; msg = `「${U(r.u).title}」에서 ${types.length ? G.josaOf(types.map(t => PROG.typeName(r.u, t)).join(', '), '을') + ' ' : ''}다시 다져요. 그림 설명과 미리보기부터 해요. 지금 단원은 그대로 남아 있어요.`; }
   } else if (r.kind === 'concept') { title = '개념 카드 끝! 👏'; msg = full === total ? '혼자서 다 맞혔어요. 이제 오늘의 문제에서도 할 수 있어요.' : '틀린 건 괜찮아요. 그림으로 보기를 한 번 더 봐도 좋아요.';
   } else { title = '복습 끝! 👍'; msg = '한 번 더 풀어 보는 게 진짜 실력이에요.'; }
+  spacedDue(p, pastUnits(p), d); // 오늘 통과한 단원의 통과한 날(pd) 기록
   save();
   const row = { date: d, nick: p.nick, kind: KIND[r.kind], unit: r.kind === 'focus' && r.focus ? FOCUS_C[r.focus.c].name : r.u ? U(r.u).title : '전체', label: r.label, correct: full, half, total, score, hints, mins: Math.round(secs / 60 * 10) / 10, words: [...r.words].join(','), note: title.replace(/[^\p{L}\p{N}\s!]/gu, '').trim() + (sc.some(x => x.fixed) ? ` · 약분 안 한 정답 ${sc.filter(x => x.fixed).length}개` : '') + (r.kind === 'daily' && r.fa ? (r.fa.passed ? ` · 다지기 통과 → 다음 단원${r.fa.next ? ' ' + r.fa.next.title : ''}` : ` · 다지기 ${r.fa.n}/${FIRM_PASS.days}`) : '') + (r.kind === 'quick' && p.units[r.u].firm && p.units[r.u].firm.date === d && p.units[r.u].st !== 'done' ? ` · 다지는 중 · ${p.units[r.u].firm.types.map(t => PROG.typeName(r.u, t)).join(', ')}` : '') };
   sendRow(row);
@@ -842,7 +843,7 @@ const CONCEPT = {
       rows: [[`${v.a}과 ${v.b}를 둘 다 딱 나눌 수 있는 가장 큰 수`, 'k', v.k], [`분자: ${v.a} ÷ (방금 찾은 수) =`, 'x', v.x], [`분모: ${v.b} ÷ (방금 찾은 수) =`, 'y', v.y]],
       hint: { k: `${v.a}와 ${v.b}를 둘 다 나눌 수 있는 수 중 가장 큰 수예요.`, x: `${v.a}을 나눌 수로 나눠요.`, y: `${v.b}를 나눌 수로 나눠요.` }, end: `{${v.a}/${v.b}} = {${v.x}/${v.y}} 🎉`, after: '분자와 분모를 1 말고 같은 수로 더 나눌 수 없으면 [[기약분수]]예요.' }; } },
   // t: 그림·따라 하기·혼자 풀기에서 쓸 문제 유형(한 난이도에 유형이 섞여 있을 때)
-  u3: { title: '통분', lead: '조각 크기를 똑같이 맞추는 법이에요.', see: 'mid', solve: ['easy', 'mid'], t: { see: 'lcd', follow: 'lcd', solve: ['fill', 'lcd'] },
+  u3: { title: '통분', lead: '조각 크기를 똑같이 맞추는 법이에요.', see: 'mid', fo: 'hard', solve: ['easy', 'mid'], t: { see: 'lcd', follow: 'lcd', solve: ['fill', 'lcd'] },
     follow: pr => { const v = pr.v, A = v.a * v.L / v.b, C = v.c * v.L / v.d; return { top: `{${v.a}/${v.b}}과 {${v.c}/${v.d}}을 [[통분]]해요.`, sub: '아래에 곱한 수를 위에도 똑같이 곱해요.',
       rows: [[`${v.b}의 배수에도 ${v.d}의 배수에도 있는 가장 작은 수`, 'L', v.L], [`{${v.a}/${v.b}}의 아래를 그 수로 바꾸면 위 숫자는`, 'A', A], [`{${v.c}/${v.d}}의 아래를 그 수로 바꾸면 위 숫자는`, 'C', C]],
       hint: { L: `${v.b}씩 커지는 수와 ${v.d}씩 커지는 수를 써 보고 처음 같아지는 수를 찾아요.`, A: `아래가 ${v.b}에서 ${v.L}이 됐어요. 몇을 곱했을까요? ${v.a}에도 똑같이 곱해요.`, C: `아래가 ${v.d}에서 ${v.L}이 됐어요. 몇을 곱했을까요? ${v.c}에도 똑같이 곱해요.` }, end: `{${v.a}/${v.b}} = {${A}/${v.L}}, {${v.c}/${v.d}} = {${C}/${v.L}} 🎉`, after: '위와 아래에 같은 수를 곱하면 조각만 더 잘게 나뉘고 크기는 그대로예요.' }; } },
