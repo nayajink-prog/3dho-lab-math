@@ -72,7 +72,7 @@ function courseSteps(p) {
   if (tdOn()) {
     const g = gumonOf(p, d), e = engEff(p, d), rep = !!tdDay(p, d).report;
     add('gumon', 9, '국어 구몬', '2장 풀고 사진 보내기', '구몬 기록하기', done.gumon || (g.state === 'done' && g.photo), () => go('gumon'), { skip: '구몬은 넘기기', end: g.n === 1 ? '1장' : '' });
-    add('eng', 10, '영어 문장 쓰기', '영어 앱에서 하루치 쓰기', '영어 하러 가기', e.state === 'done' || done.eng, () => go('eng'), { skip: '영어는 넘기기' });
+    add('eng', 10, '영어', '오늘 10분', '영어 하러 가기', e.state === 'done' || done.eng, () => go('eng'), { skip: '영어는 넘기기' });
     add('report', 11, '오늘 보고 보내기', '가족 단톡방에 오늘 한 일 보내기', '오늘 보고 보내기', rep, () => todayReport(p));
   }
   add('wrap', 12, '1분 마무리', '내일 계획 · 약속 체크 · 밥 주기', '마무리 시작', !!wrapOf(p).fed, () => keyOpen(p) ? go('wrap') : toast('수학을 끝내면 열려요'), { lock: !keyOpen(p) });
@@ -227,8 +227,8 @@ function gumonSheet(file, onSent) {
 }
 function vCourseEng() {
   const p = P(), d = today(), e = engEff(p, d), c = courseDay(p), went = !!c.done.went || e.state === 'done'; if (!tdOn()) return go('home'); // 영어 앱에 다녀왔으면 파란 버튼을 「다 했어요」로
-  app.innerHTML = head('home') + `<h1>영어 문장 쓰기</h1><section class="card hl"><h2>① 영어 앱에서 하루치를 써요</h2><a class="${went ? 'ghost' : 'primary'} cbig" href="${ENG_URL}" id="tdEngOpen">영어 앱 열기</a>
-  <h2 style="margin-top:20px">② 다 쓰면 이 화면으로 돌아와요</h2><button class="${went ? 'primary' : 'ghost'} cbig" id="ceOk">다 했어요</button></section>`;
+  app.innerHTML = head('home') + `<h1>영어</h1><section class="card hl"><h2>① 영어 오늘 10분을 해요</h2><a class="${went ? 'ghost' : 'primary'} cbig" href="${ENG_URL}" id="tdEngOpen">영어 열기</a>
+  <h2 style="margin-top:20px">② 다 하면 「오늘 코스로」를 눌러 돌아와요</h2><button class="${went ? 'primary' : 'ghost'} cbig" id="ceOk">다 했어요</button></section>`;
   wire(); nudge(app.querySelector('.card .primary'));
   $('#tdEngOpen').onclick = () => { c.done.went = { ok: true }; save(); };
   // 영어 앱 기록이 '일부'여도 아이가 다 했다고 하면 다음으로 간다(보고에는 영어 앱 기록대로 '일부'로 나감)
@@ -251,6 +251,45 @@ function vCourseMenu() {
   wire(); $('#cmPhoto').onclick = () => { const s = p.sets && p.sets.daily; pickMedia(s && s.date === today() && !s.done ? s.label : ''); };
 }
 const COURSE_VIEWS = { today: vCourseToday, gumon: vCourseGumon, eng: vCourseEng, focus: vCourseFocus, menu: vCourseMenu };
+
+// 영어를 수학 앱 안의 전체 화면 틀(iframe)로 연다(1/2 차장님 승인). 홈 화면 앱에서 영어 주소로 바로 가면 아이폰이 웹 창을 따로 띄워서다.
+// 같은 주소라 틀 안에서도 기록 저장 공간이 같다. 닫을 때 영어가 오늘 끝났으면 코스 칸을 바로 채운다.
+function engClose(draw = true) {
+  const b = document.getElementById('engBox'); if (!b) return; b.remove(); document.documentElement.style.overflow = '';
+  const p = P(), d = today(); if (!draw || !p) return;
+  if (courseOn(p) && engOf(d).state === 'done') { courseDay(p).done.eng = { ok: true }; save(); if (location.hash === '#eng') return go('home'); }
+  route();
+}
+function engOpen(url) {
+  if (document.getElementById('engBox')) return; hush();
+  const b = document.createElement('div'); b.id = 'engBox'; b.setAttribute('role', 'dialog'); b.setAttribute('aria-modal', 'true'); b.setAttribute('aria-label', '영어');
+  b.style.cssText = 'position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)'; b.style.background = getComputedStyle(document.body).backgroundColor;
+  b.innerHTML = '<div style="flex:none;padding:6px 12px;border-bottom:1px solid rgba(128,136,148,.35)"><button type="button" class="ghost sm" id="engBack">◀ 오늘 코스로</button></div><iframe title="영어" allow="microphone; autoplay" style="flex:1;width:100%;min-height:0;border:0;display:block"></iframe>';
+  const f = b.querySelector('iframe'); b.querySelector('#engBack').onclick = () => engClose();
+  f.onload = () => { try {
+    const w = f.contentWindow, doc = f.contentDocument; if (w.location.href === 'about:blank') return; if (/\/3dho-lab-math\//.test(w.location.pathname)) return engClose(); // 틀 안에서 수학이 또 열리지 않게
+    const s = doc.createElement('style'); s.textContent = ':root{padding-top:0!important}header{top:0!important}body::before{display:none!important}a[href*="3dho-lab-math"].back{display:none!important}'; doc.head.appendChild(s);
+    doc.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href]'); if (a && /\/3dho-lab-math\//.test(a.pathname)) { e.preventDefault(); engClose(); } }, true);
+  } catch (e) { } };
+  document.body.appendChild(b); document.documentElement.style.overflow = 'hidden'; f.src = url;
+}
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('#tdEngOpen'); if (a && !VIEW) { e.preventDefault(); engOpen(a.getAttribute('href')); } });
+window.addEventListener('hashchange', () => engClose(false));
+// 새 폰: 처음 화면 맨 아래에 「쓰던 기록 되살리기」(영어의 백업 화면을 그대로 쓴다)
+window.addEventListener('load', () => {
+  if (VIEW || typeof ENGSYNC === 'undefined') return; const draw = vStart, add = () => {
+    if (document.getElementById('stRestore') || (S.profiles && S.profiles.length)) return;
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'stRestore'; b.className = 'ghost'; b.style.cssText = 'width:100%;margin-top:14px'; b.textContent = '쓰던 기록 되살리기'; b.onclick = () => engOpen('../3dho-lab-english/write.html?from=mid#backup'); app.appendChild(b); };
+  vStart = function () { const r = draw.apply(this, arguments); add(); return r; }; if (!P()) add();
+  // 백업: 공부하는 동안 2분마다 바뀐 것만 보낸다(앱을 내리거나 켤 때는 sync.js가 보냄). 멈췄으면 홈 맨 위에 알린다
+  setInterval(() => { if (document.visibilityState === 'visible' && !document.getElementById('engBox')) ENGSYNC.push(); }, 120000);
+  const home = vHome, warn = () => {
+    const c = ENGSYNC._.conf(); if (!c || !(c.st === 'ask' || c.bad || (c.since && Date.now() - c.since > 3 * 864e5)) || document.getElementById('bkWarn') || (location.hash && location.hash !== '#home')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'bkWarn'; b.className = 'ghost'; b.style.cssText = 'width:100%;margin-bottom:12px'; b.textContent = '백업이 멈췄어요. 아빠에게 보여 주세요'; b.onclick = () => engOpen('../3dho-lab-english/write.html?from=mid#backup'); const t = app.querySelector('header'); if (t) t.after(b); else app.prepend(b); };
+  vHome = function () { const r = home.apply(this, arguments); warn(); return r; }; if (P()) warn();
+});
+// 영어 화면에서 백업을 되살리면 수학 기록도 바뀐다: 메모리에 든 예전 기록이 덮어쓰지 않게 바로 바꾸고 다시 연다
+window.addEventListener('storage', e => { if (e.key !== KEY || !e.newValue || !document.getElementById('engBox')) return; try { S = JSON.parse(e.newValue); } catch (x) { return; } location.reload(); });
 
 // 영어 앱에 갔다가 뒤로 와서 화면이 그대로 복원되면 다시 그린다(파란 버튼이 「다 했어요」로 옮겨 가게)
 window.addEventListener('pageshow', e => { if (e.persisted && courseOn(P()) && ['#eng', '#home', ''].includes(location.hash) && !RUN) route(); });
