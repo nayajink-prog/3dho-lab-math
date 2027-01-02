@@ -729,7 +729,7 @@ const G = (() => {
       return [`0.${a} × 0.${b} 계산하기`, [`${a} × ${b} = ${P}`, `소수점 아래는 1자리 + 1자리 = 2자리`, `답은 ${F(P / 100)}`], [`${a} × ${b} = ${P}`, `소수점 아래는 1자리`, `답은 ${F(P / 10)}`], 1, `두 수 모두 소수점 아래가 1자리라서 답은 2자리예요. 바른 답은 ${F(P / 100)}이에요.`, `소수점 아래 자리 수를 더해서 2자리로 찍었어요.`]; }
   };
   const errOf = (R, unit) => { const [what, ok, bad, at, why, okWhy] = ERR[unit](R), fine = R() < 0.25, L = fine ? ok : bad, c = fine ? 3 : at, CH = ['①', '②', '③', '틀린 곳이 없어요'], tx = s => s.replace(/\{(\d+)\/(\d+)\}/g, '$1/$2');
-    return { q: `친구의 풀이예요. ${what}. ① ${L[0]} ② ${L[1]} ③ ${L[2]} 처음으로 틀린 곳은 어디일까요?`, inp: 'choice', choices: CH, ans: { c }, ansT: CH[c], model: fine ? `틀린 곳이 없어요. ${okWhy}` : `${CH[c]}이 틀렸어요. ${why}`, say: '바르게 풀면 이렇게 돼요. 친구의 풀이와 한 줄씩 견줘 봐요.', fig: board(ok.map((s, i) => `${CH[i]} ${tx(s)}`)) }; };
+    return { q: `친구의 풀이예요. ${what}. 처음으로 틀린 줄을 골라요.`, inp: 'choice', choices: [...L.map((s, i) => `${CH[i]} ${s}`), CH[3]], ans: { c }, ansT: fine ? CH[3] : `${CH[c]} ${L[c]}`, model: fine ? `틀린 곳이 없어요. ${okWhy}` : `${CH[c]}이 틀렸어요. ${why}`, more: L.map((s, i) => `${CH[i]} ${s}`).join(' '), say: '바르게 풀면 이렇게 돼요. 친구의 풀이와 한 줄씩 견줘 봐요.', fig: board(ok.map((s, i) => `${CH[i]} ${tx(s)}`)) }; };
   const THINK_UNITS = Object.keys(THINK);
   /* ---------- 🎯 집중 연습(겨울방학) 문제: 진도 문제(GEN)와 따로. item = {u:'u12', lv:'ccd', seed} 처럼 lv에 유형 코드 ----------
      원(u12): cpi 원주율 뜻 · ccd 지름→원주 · ccr 반지름→원주 · cdc 원주→지름 · cad 지름→넓이 · car 반지름→넓이 · cra 넓이→반지름
@@ -813,7 +813,7 @@ const G = (() => {
     const R = rng((seed ^ 0x7a1c3) >>> 0), e = th === 1 && ERR[unit] && rng((seed ^ 0x5e21d) >>> 0)() < 0.5 ? errOf(R, unit) : (th === 2 && THINK_F[unit] ? THINK_F : THINK)[unit](R);
     e.q = josa(e.q); e.model = josa(e.model); // 숫자 뒤 조사(6이/4가)를 글 자체에서 바로잡음(기록·보호자 화면도 같은 글)
     return { t: 'think', q: e.q, easy: '답만 쓰는 게 아니라, 왜 그런지 내 말로 써 보는 문제예요. 종이에 먼저 쓰고 앱 칸에 옮겨 써요.', inp: e.inp, choices: e.choices, ans: e.ans, rule: e.rule || 'any', ansT: e.ansT,
-      hint1: '그림으로 그려 보거나, 쉬운 숫자로 바꿔서 생각해 봐요.', steps: [{ fig: e.fig, say: e.say || e.model }], th: { model: e.model, auto: e.inp === 'choice' ? 'choice' : e.inp === 'none' ? null : 'ans' } };
+      hint1: '그림으로 그려 보거나, 쉬운 숫자로 바꿔서 생각해 봐요.', steps: [{ fig: e.fig, say: e.say || e.model }], th: { model: e.model, ...(e.more ? { more: e.more } : {}), auto: e.inp === 'choice' ? 'choice' : e.inp === 'none' ? null : 'ans' } };
   }
   /* ---------- 문장제: 구하는 것(askQ)·조건(cond) 구간. 앱은 정답 확인 뒤에 색으로 표시, 연습지는 "구하는 것" 칸 ---------- */
   const WORD = { 'u1.meaning': 1, 'u7.bus': 1, 'u9.nDivN': 1, 'u11.tri': 1, 'u11.quad': 1, 'u11.line': 1, 'u11.iso': 1, 'u12.rect': 1, 'u12.par': 1, 'u12.tri': 1, 'u12.circle': 1, 'u12.trap': 1, 'u13.vol': 1, 'u13.cubeV': 1, 'u13.cubeS': 1, 'u13.surf': 1, 'u14.ratio': 1, 'u14.pct': 1, 'u15.share': 1, 'u16.max': 1, 'u16.count': 1, 'u16.len': 1 };

@@ -499,7 +499,7 @@ function finishRun() {
     if (x.es) { p.essay = p.essay || { days: [] }; if (!p.essay.days.includes(d)) p.essay.days.push(d); }
     p.reviewLog = p.reviewLog || {}; p.reviewLog[rid] = { kind, d, cols: x.wr.cols, self: x.wr.self };
     const keys = Object.keys(p.reviewLog).sort(); while (keys.length > 40) delete p.reviewLog[keys.shift()];
-    const data = { rid, k: x.es ? 'es' : 'th', u: x.u, q: pr.q, cols: x.wr.cols, m: x.wr.m, a: x.wr.a, s: x.wr.self, auto: x.es || (pr.th && pr.th.auto) ? (x.sc === 1 ? 1 : x.sc === 0.5 ? 0.5 : 0) : null };
+    const data = { rid, k: x.es ? 'es' : 'th', u: x.u, q: pr.q + (pr.th && pr.th.more ? ' ' + pr.th.more : ''), cols: x.wr.cols, m: x.wr.m, a: x.wr.a, s: x.wr.self, auto: x.es || (pr.th && pr.th.auto) ? (x.sc === 1 ? 1 : x.sc === 0.5 ? 0.5 : 0) : null };
     const selfT = x.wr.self.reduce((a, v) => a + v, 0);
     sendRow({ date: d, nick: p.nick, kind, unit: U(x.u).title, label: r.label, correct: x.sc === 1 ? 1 : 0, half: x.sc === 0.5 ? 1 : 0, total: x.wr.cols.length, score: '', hints: x.hint ? 1 : 0, mins: Math.round(x.secs / 6) / 10, words: '',
       note: `${kind} · 아빠 검토 중 · 자기체크 ${x.wr.self.map(mk).join('')} (${selfT}/${x.wr.cols.length})${x.es ? ' · ' + (ES_STAGE[x.stage] || '') : ''} ⟦${JSON.stringify(data)}⟧` });
