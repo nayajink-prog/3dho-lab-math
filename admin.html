@@ -55,9 +55,10 @@
 <section data-r="strategy"><div id="stgFrame"></div></section>
 <section data-r="settings"><div class="panel"><h2>설정</h2><div><h3 style="margin:0 0 6px;font-size:15px">글자 크기</h3><div id="fzBox"></div></div>
 <div class="kv"><span>관리자 코드</span><span class="row"><span id="setCode"></span><button type="button" id="delCode">지우기</button></span>
+<span>보호자 코드</span><span class="row" style="gap:6px"><b class="num" id="gcV" style="font-size:16px"></b><button type="button" id="gcShow">보기</button><button type="button" id="gcCopy" style="display:none">복사</button></span>
 <span>자료</span><span id="setData"></span>
 <span>화면 테마</span><div class="seg" role="group" aria-label="화면 테마" style="max-width:300px"><button type="button" data-th="system">시스템</button><button type="button" data-th="light">라이트</button><button type="button" data-th="dark">다크</button></div></div>
-<p class="muted small" style="margin:0">관리자 코드는 이 기기에만 저장돼요. 저장소·코드에는 없어요.</p></div></section>
+<p class="muted small" style="margin:0">관리자 코드는 이 기기에만 저장돼요. 저장소·코드에는 없어요.</p><p class="small" id="gcMsg" role="status" style="margin:0"></p></div></section>
 </main>
 
 <script src="changelog.js"></script>
@@ -73,7 +74,7 @@ const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){return null}};
 const normCode=c=>String(c||'').toUpperCase().replace(/[^0-9A-Z]/g,'');
 const SHEET_URL='https://script.google.com/macros/s/AKfycbwRlINQhM3iQJ7LNaBxaE5-kQNvwWnZOuUxF4GslGtlgZ86mlL4i3nY2K2wp0yyLIs6/exec';
-const ADMIN_VER='v1.4';
+const ADMIN_VER='v1.5';
 // 오류 자동 기록(errlog.js): 출처 "관리 앱". 이 기기에 앱 비밀 코드(아이 앱 설정·보호자 앱 g3-key)가 있으면 기존 기록 경로 {key,rows},
 // 없으면 관리자 코드로 {admin, action:'log', rows} (Apps Script에 같은 분기가 있어야 기록됨)
 const appKey=()=>{try{return (JSON.parse(localStorage.getItem('m3dho-v1')||'{}').set||{}).key||''}catch(e){return''}};
@@ -180,19 +181,25 @@ function renderErrors(){
   ${hot.map(errCard).join('')}${ok.length?`<details class="errok"><summary>조치 필요 없는 오류 ${c.ok}건</summary>${ok.map(errCard).join('')}</details>`:''}${gs.length?'':'<div class="panel"><p class="empty">오류가 없어요 👍</p></div>'}`;
 }
 /* ---- 홈 ---- */
+// 잊을 때쯤 한 번 더(7일·21일) 푸는 날: app.js spacedDue와 같은 규칙. 통과한 날(pd)이 아직 안 온 단원은 뺀다
+function nextReviews(us){const add=(d,n)=>{const x=new Date(d+'T00:00:00');x.setDate(x.getDate()+n);return PROG.ymd(x)};
+  return us.map(([id,u])=>{const n=(u.sp||{}).n||0;if(!u.pd||n>1)return null;const a=add(u.pd,n?21:7),b=n?add(u.sp.last,7):a;return{id,k:n?21:7,at:a>b?a:b}}).filter(Boolean).sort((x,y)=>x.at<y.at?-1:x.at>y.at?1:0)}
 function renderHome(){
   const gs=errGroups(),n=gs.reduce((a,x)=>a+x.n,0),si=STATE_INFO||{},sp=si.snap,p=sp&&sp.prof;
   const us=p&&p.units?Object.entries(p.units):[],no=id=>id.replace('u','')+'단원',stOf=u=>PROG.unitState(u);
   const lrn=us.find(([,u])=>stOf(u)==='연습'),nw=us.find(([,u])=>stOf(u)==='시작'),firm=us.filter(([,u])=>stOf(u)==='다지기').map(([k,u])=>no(k)+((u.firm&&u.firm.types||[]).length?' ('+u.firm.types.map(t=>PROG.typeName(k,t)).join(', ')+')':''));
   const curTxt=[lrn?no(lrn[0])+' 연습 중':nw?no(nw[0])+' 시작 전':'',firm.length?'다지는 중: '+firm.join(', '):''].filter(Boolean).join(' · ')||'–';
-  $('#home').innerHTML=`<div class="cols">
-  <div class="panel"><h2>아이 앱 상태</h2>${sp?`<div class="kv"><span>마지막 상태</span><span>${esc(atTxt(sp.at))}${si.st&&si.st.at?` <span class="muted small">(받은 시각 ${esc(si.st.at)})</span>`:''}</span><span>앱 버전</span><span class="num">${esc(sp.ver||'')}</span><span>별명</span><span>${esc(p.nick||'')}</span><span>지금 단원</span><span>${esc(curTxt)}</span></div><div><a class="btn" href="#child">아이 화면 그대로 보기 →</a></div>`:`<p class="muted">아직 받은 상태가 없어요.</p><p class="muted small">아이 폰에서 앱을 새 버전으로 한 번 열면 「상태」 줄이 와요.</p>`}</div>
+  const rvN=writesAll().filter(x=>!x.review&&!sentOf(x.rid)).length,askN=ASK_ON?asksAll().filter(x=>x.stage==='dad'&&!x.reply&&!sentOf(x.qid+'#qa')).length:0,actN=ERRJUDGE.counts(gs).act;
+  const todo=[rvN&&['#review',`서술형 검토 ${rvN}건`],askN&&['#ask',`질문 답장 ${askN}건`],actN&&['#errors',`조치할 오류 ${actN}건`]].filter(Boolean);
+  const nx=nextReviews(us.filter(([,u])=>['완료','진단'].includes(stOf(u)))).slice(0,3).map(x=>`${no(x.id)} ${x.at<=PROG.ymd(new Date())?'오늘부터':`${+x.at.slice(5,7)}/${+x.at.slice(8)}`} (${x.k}일 복습)`).join(', ');
+  $('#home').innerHTML=`<div class="panel"><h2>할 일</h2>${todo.length?`<div class="row">${todo.map(([h,t])=>`<a class="btn primary" href="${h}">${t} →</a>`).join('')}</div>`:'<p style="margin:0">지금 하실 일이 없어요 👍</p>'}</div>
+  <div class="cols">
+  <div class="panel"><h2>아이 앱 상태</h2>${sp?`<div class="kv"><span>마지막 상태</span><span>${esc(atTxt(sp.at))}${si.st&&si.st.at?` <span class="muted small">(받은 시각 ${esc(si.st.at)})</span>`:''}</span><span>앱 버전</span><span class="num">${esc(sp.ver||'')}</span><span>별명</span><span>${esc(p.nick||'')}</span><span>지금 단원</span><span>${esc(curTxt)}</span><span>다음 복습</span><span>${esc(nx||'–')}</span></div><div><a class="btn" href="#child">아이 화면 그대로 보기 →</a></div>`:`<p class="muted">아직 받은 상태가 없어요.</p><p class="muted small">아이 폰에서 앱을 새 버전으로 한 번 열면 「상태」 줄이 와요.</p>`}</div>
   <div class="panel"><h2>오류</h2><p class="errsum" style="margin:0">${errSum(ERRJUDGE.counts(gs))}</p><p class="muted small" style="margin:0">14일 동안 ${n}건 · ${gs.length}종류</p>${gs[0]?`<p class="small" style="margin:0">${gs[0].badge} ${esc((gs[0].note?gs[0].note.title:gs[0].msg).slice(0,80))} <span class="muted">· ${esc(gs[0].last)}</span></p>`:''}<div><a class="btn" href="#errors">오류 목록 →</a></div></div>
   </div>
   ${ASK_ON?`<div class="panel"><h2>🙋 질문함</h2><p style="margin:0">${(()=>{const a=asksAll(),w=a.filter(x=>x.stage==='dad'&&!x.reply&&!sentOf(x.qid+'#qa')).length;return w?`<b>${w}건</b> 아빠 답장을 기다려요`:a.length?`최근 질문 ${a.length}건 · 기다리는 건 없어요 👍`:'아직 질문이 없어요'})()}</p><div><a class="btn" href="#ask">질문함 →</a></div></div>`:''}
   ${weekHomeHtml()}
-  <div class="panel"><h2>서술형 검토</h2><p style="margin:0">${(()=>{const w=writesAll(),n=w.filter(x=>!x.review&&!sentOf(x.rid)).length;return n?`<b>${n}건</b> 아빠 확인을 기다려요`:'기다리는 건이 없어요 👍'})()}</p><div><a class="btn" href="#review">서술형 검토 →</a></div></div>
-  <div class="panel"><h2>바로 가기</h2><div class="row"><span id="rptBox" style="display:contents">${rptBtn()}</span><a class="btn" href="#test">🧪 시험 모드</a><a class="btn" href="#guide">보호자 화면</a><button type="button" id="hRe">새로고침</button></div></div>
+  <div class="panel"><h2>바로 가기</h2><div class="row"><span id="rptBox" style="display:contents">${rptBtn()}</span><a class="btn" href="#review">서술형 검토</a><a class="btn" href="#test">🧪 시험 모드</a><a class="btn" href="#guide">보호자 화면</a><a class="btn" href="#settings">보호자 코드 보기</a><button type="button" id="hRe">새로고침</button></div></div>
   <p class="muted small">실시간 · ${hm(CHECKED)} 확인 · 관리 ${ADMIN_VER}</p>`;
   $('#hRe').onclick=()=>load(true);
 }
@@ -306,6 +313,18 @@ $('#tReload').onclick=loadTest;
 /* ---- ④ 보호자 화면 ---- */
 function showGuide(){const f=$('#guideFrame');if(!f.src||f.dataset.at!==String(CHECKED)){f.dataset.at=String(CHECKED);f.src='guide.html?admin=1#home'}}
 /* ---- 설정 ---- */
+/* ---- 보호자 코드 보기: POST {a:'gcode', admin}. 시트 「보호자」 탭 B1을 그대로 읽어 화면에만 띄우고 기기에 저장하지 않음 ---- */
+const GC_WHERE='지금은 「3Dho 수학 기록」 시트에서 볼 수 있어요. PC로 시트를 열고 메뉴 「보기 → 숨겨진 시트 → 보호자」를 누르면 B1 칸에 있어요.';
+let GC='';
+function gcDraw(msg){$('#gcV').textContent=GC;$('#gcShow').textContent=GC?'가리기':'보기';$('#gcCopy').style.display=GC?'':'none';$('#gcMsg').textContent=msg||''}
+$('#gcShow').onclick=async()=>{if(GC){GC='';return gcDraw()}
+  const a=LS('g3-admin');if(!a)return gcDraw('홈에서 관리자 코드를 먼저 넣어 주세요.');
+  $('#gcShow').disabled=true;gcDraw('불러오는 중이에요.');let j=null;const ac=new AbortController(),to=setTimeout(()=>ac.abort(),20000);
+  try{const r=await fetch(SHEET_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({a:'gcode',admin:a}),signal:ac.signal});j=await r.json()}catch(e){}finally{clearTimeout(to);$('#gcShow').disabled=false}
+  if(j&&j.ok&&j.code){GC=String(j.code);return gcDraw('이 코드를 보호자 앱 첫 화면에 넣으면 열려요.')}
+  gcDraw(j&&j.error==='CODE'?'관리자 코드가 맞지 않아요. 홈에서 다시 넣어 주세요.':j&&j.error==='NONE'?'시트 「보호자」 탭 B1 칸이 비어 있어요.':!navigator.onLine?'인터넷을 확인하고 다시 눌러 주세요.':'백업 순서표 1부를 마치면 여기서 바로 보여요. '+GC_WHERE)};
+$('#gcCopy').onclick=async()=>toast(await copyText(GC)?'복사했어요':'복사하지 못했어요. 코드를 길게 눌러 주세요.');
+addEventListener('hashchange',()=>{if(GC&&location.hash!=='#settings'){GC='';gcDraw()}});
 function renderSettings(){$('#setCode').textContent=LS('g3-admin')?'저장됨':'없음';$('#delCode').hidden=!LS('g3-admin');$('#setData').textContent=RESP?`실시간 · ${hm(CHECKED)} 확인`:'없음'}
 $('#delCode').onclick=()=>{LS('g3-admin',null);RESP=null;RPTD=null;RPTP=null;rptSync();window.ADMIN_RESP=null;window.ADMIN_STATE=null;renderSettings();codePanel()};
 
