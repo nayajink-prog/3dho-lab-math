@@ -729,7 +729,7 @@ const G = (() => {
       return [`0.${a} × 0.${b} 계산하기`, [`${a} × ${b} = ${P}`, `소수점 아래는 1자리 + 1자리 = 2자리`, `답은 ${F(P / 100)}`], [`${a} × ${b} = ${P}`, `소수점 아래는 1자리`, `답은 ${F(P / 10)}`], 1, `두 수 모두 소수점 아래가 1자리라서 답은 2자리예요. 바른 답은 ${F(P / 100)}이에요.`, `소수점 아래 자리 수를 더해서 2자리로 찍었어요.`]; }
   };
   const errOf = (R, unit) => { const [what, ok, bad, at, why, okWhy] = ERR[unit](R), fine = R() < 0.25, L = fine ? ok : bad, c = fine ? 3 : at, CH = ['①', '②', '③', '틀린 곳이 없어요'], tx = s => s.replace(/\{(\d+)\/(\d+)\}/g, '$1/$2');
-    return { q: `친구의 풀이예요. ${what}. 처음으로 틀린 줄을 골라요.`, inp: 'choice', choices: [...L.map((s, i) => `${CH[i]} ${s}`), CH[3]], ans: { c }, ansT: fine ? CH[3] : `${CH[c]} ${L[c]}`, model: fine ? `틀린 곳이 없어요. ${okWhy}` : `${CH[c]}이 틀렸어요. ${why}`, more: L.map((s, i) => `${CH[i]} ${s}`).join(' '), say: '바르게 풀면 이렇게 돼요. 친구의 풀이와 한 줄씩 견줘 봐요.', fig: board(ok.map((s, i) => `${CH[i]} ${tx(s)}`)) }; };
+    return { q: `누군가의 풀이예요. ${what}. 처음으로 틀린 줄을 골라요.`, inp: 'choice', choices: [...L.map((s, i) => `${CH[i]} ${s}`), CH[3]], ans: { c }, ansT: fine ? CH[3] : `${CH[c]} ${L[c]}`, model: fine ? `틀린 곳이 없어요. ${okWhy}` : `${CH[c]}이 틀렸어요. ${why}`, more: L.map((s, i) => `${CH[i]} ${s}`).join(' '), say: '바르게 풀면 이렇게 돼요. 누군가의 풀이와 한 줄씩 견줘 봐요.', fig: board(ok.map((s, i) => `${CH[i]} ${tx(s)}`)) }; };
   const THINK_UNITS = Object.keys(THINK);
   /* ---------- 🎯 집중 연습(겨울방학) 문제: 진도 문제(GEN)와 따로. item = {u:'u12', lv:'ccd', seed} 처럼 lv에 유형 코드 ----------
      원(u12): cpi 원주율 뜻 · ccd 지름→원주 · ccr 반지름→원주 · cdc 원주→지름 · cad 지름→넓이 · car 반지름→넓이 · cra 넓이→반지름
