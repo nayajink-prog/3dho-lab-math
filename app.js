@@ -1569,7 +1569,7 @@ function engOf(d) { try { const raw = localStorage.getItem('eng-write'); if (!ra
   const e = j.log && j.log[d]; if (!e) return { state: 'none' }; return { state: e.status === 'done' ? 'done' : 'part', day: e.day != null ? e.day : '' }; } catch (e) { return { state: 'unknown' }; } }
 // 영어 대비책(12/21): 아이폰 홈 화면 앱은 저장 공간이 사파리·다른 아이콘과 따로일 수 있어 eng-write를 못 읽을 수 있다.
 // 자동으로 못 읽으면(none·unknown) 아이가 「영어 Day 했어요」를 직접 눌러 대신한다(하루 요약에 '직접 체크'). 자동으로 읽히면 버튼은 숨긴다.
-const ENG_URL = '../3dho-lab-english/write.html';
+const ENG_URL = '../3dho-lab-english/mid.html'; // 1/2부터 「오늘 10분」(차장님 1/2 결정, 1/11에서 당김)
 function engEff(p, d) { const a = engOf(d); if (a.state === 'done' || a.state === 'part') return { ...a, src: 'auto' };
   const D = (tdLog(p)[d] || {}); return D.engSelf ? { state: 'done', day: '', src: 'self', auto: a.state } : { ...a, src: 'none' }; }
 function mathOf(p, d) { const s0 = p.sets && p.sets.daily; if (s0 && s0.date === d) return { state: s0.done && s0.photo ? 'done' : s0.done || (RUN && RUN.kind === 'daily') ? 'part' : 'none', label: s0.label };
